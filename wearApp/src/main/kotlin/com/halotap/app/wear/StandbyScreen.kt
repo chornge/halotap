@@ -42,7 +42,7 @@ import com.halotap.app.appearance
 import com.halotap.app.shouldStandDown
 import com.halotap.app.settings.ArmedMarkerStore
 import com.halotap.app.settings.StandDownPenaltyStore
-import com.halotap.app.wear.alarm.BreachCoordinator
+import com.halotap.app.wear.alarm.Breaches
 import kotlinx.coroutines.delay
 
 /**
@@ -55,7 +55,7 @@ import kotlinx.coroutines.delay
 fun StandbyScreen(
     secret: DisarmSecret,
     duressSecret: DisarmSecret?,
-    breaches: BreachCoordinator,
+    breaches: Breaches,
     armedMarkers: ArmedMarkerStore,
     standDownPenalties: StandDownPenaltyStore,
     onOpenSettings: () -> Unit,

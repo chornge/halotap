@@ -38,6 +38,13 @@ dependencies {
     // than through WorkManager's scheduler. The alarm and worker path is the app's headline
     // durability claim and had no test of its own at all.
     androidTestImplementation(libs.androidx.work.testing)
+    // The screens are the app: every state the user can be in is a composable, and the one
+    // invariant that has broken twice -- a duress code must be indistinguishable from a real
+    // disarm -- is only observable by looking at what gets drawn.
+    androidTestImplementation(libs.androidx.composeUi.testJunit4)
+    // Supplies the empty ComponentActivity that createComposeRule() hosts the content in.
+    // Without it the rule fails at startup with "Activity not found".
+    debugImplementation(libs.androidx.composeUi.testManifest)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)

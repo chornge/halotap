@@ -212,6 +212,9 @@ struct StandbyView: View {
                                     .foregroundColor(.gray)
                             }
                             .buttonStyle(.plain)
+                            // The gear is an SF Symbol with no text, so without this it
+                            // announces nothing to VoiceOver and cannot be addressed by name.
+                            .accessibilityLabel("Settings")
                         }
                         Spacer()
                     }

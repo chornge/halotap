@@ -85,6 +85,21 @@ targets:
           - -framework
           - SharedLogic
 
+  HalotapUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Halotap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app.watch.uitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: watchos watchsimulator
+        TEST_TARGET_NAME: Halotap
+
 # xcodegen generates a build-only scheme by default; the test action has to be declared or
 # `xcodebuild test` reports the scheme is not configured for it.
 schemes:
@@ -93,6 +108,8 @@ schemes:
       targets:
         Halotap: all
         HalotapTests: [test]
+        HalotapUITests: [test]
     test:
       targets:
         - HalotapTests
+        - HalotapUITests

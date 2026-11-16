@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
  * is the whole point: the previous design sent the alert from inside the composition, so
  * powering the watch off during the challenge meant no alert at all.
  */
-class BreachCoordinator(private val context: Context) {
+class BreachCoordinator(private val context: Context) : Breaches {
 
     private val alarms = BreachAlarms(context)
 
@@ -33,13 +33,13 @@ class BreachCoordinator(private val context: Context) {
      * which already ignores finished work, so nothing had to be cleared for the next breach
      * to enqueue; [summaries] is what keeps a finished run from being read as this one's.
      */
-    fun challengeOpened(deadlineElapsedRealtime: Long) {
+    override fun challengeOpened(deadlineElapsedRealtime: Long) {
         tokens.open(deadlineElapsedRealtime)
         alarms.schedule(deadlineElapsedRealtime, BreachReason.DEADLINE_PASSED)
     }
 
     /** Disarmed, or never challenged. Nothing should fire. */
-    fun standDown() {
+    override fun standDown() {
         alarms.cancel()
         EscalationWorker.reset(context)
         // Must clear, or the next boot would see an open token with nothing handled and
@@ -54,7 +54,7 @@ class BreachCoordinator(private val context: Context) {
      * loss. The worker is deliberately left running: it may still be waiting on the radio
      * to confirm a text, and cancelling it would abandon a message mid-send.
      */
-    fun alertCleared() {
+    override fun alertCleared() {
         tokens.clearOpen()
     }
 
@@ -64,7 +64,7 @@ class BreachCoordinator(private val context: Context) {
      * Goes through the same worker as the alarm would, under the same unique name, so the
      * two routes cannot both send.
      */
-    fun breachNow(reason: BreachReason) {
+    override fun breachNow(reason: BreachReason) {
         alarms.cancel()
         EscalationWorker.enqueue(context, reason, tokens.openToken())
     }
@@ -81,7 +81,7 @@ class BreachCoordinator(private val context: Context) {
      * this one's -- telling a user their contacts had been reached when the current attempt
      * was still in flight.
      */
-    fun summaries(): Flow<String?> =
+    override fun summaries(): Flow<String?> =
         WorkManager.getInstance(context)
             .getWorkInfosForUniqueWorkFlow(EscalationWorker.UNIQUE_NAME)
             .map { infos ->
