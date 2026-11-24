@@ -1,5 +1,6 @@
 package com.halotap.app.settings
 
+import com.halotap.app.escalation.BreachMessages
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
 
@@ -7,9 +8,13 @@ import com.halotap.app.escalation.HttpEscalationConfig
  * What the phone sends to the watch, and how the watch applies it.
  *
  * The phone is the source of truth for the things a watch cannot collect: emergency contacts,
- * because neither Wear OS nor watchOS has a contact picker, and the alert endpoint, because
- * typing a URL or a Twilio token on a watch is not reasonable. Without this the watch has
- * nobody to alert, which made the whole alarm path moot.
+ * because neither Wear OS nor watchOS has a contact picker; the alert endpoint, because typing
+ * a URL or a Twilio token on a watch is not reasonable; and the alert message, for the same
+ * reason -- it is a sentence or two of prose, and Wear OS has no sensible way to enter one.
+ * Without this the watch has nobody to alert, which made the whole alarm path moot.
+ *
+ * Each of those has exactly one writer, the phone, which is what keeps them simple. Apple
+ * Watch has no companion at all and so writes its own; nothing here is involved in that.
  *
  * **Neither code travels.** The watch asks for its own PIN on first run and sets its own duress
  * code from its settings screen, and those are the secrets that should not move between
@@ -39,6 +44,18 @@ object SettingsSync {
     const val KEY_HTTP_SID: String = "httpSid"
     const val KEY_HTTP_TOKEN: String = "httpToken"
     const val KEY_HTTP_FROM: String = "httpFrom"
+
+    /**
+     * The user's own alert wording, as an empty string when they have not set one.
+     *
+     * Empty rather than absent, and absent rather than null, because those are three different
+     * things here and only two of them are the same. [SettingsPublisher] drops a null value
+     * from the `DataMap` entirely, so "the user cleared their message" and "this phone is too
+     * old to know about messages" would arrive looking identical -- and treating the second as
+     * the first is exactly how the duress code used to get deleted. A new phone always sends
+     * the key; an old one never does; [apply] writes the field only when it is present.
+     */
+    const val KEY_ALERT_MESSAGE: String = "alertMessage"
 
     /** Bumped whenever the payload shape changes, so an old watch can refuse a new phone. */
     const val KEY_VERSION: String = "version"
@@ -76,6 +93,7 @@ object SettingsSync {
         KEY_HTTP_SID to (settings.http as? HttpEscalationConfig.Twilio)?.accountSid,
         KEY_HTTP_TOKEN to (settings.http as? HttpEscalationConfig.Twilio)?.authToken,
         KEY_HTTP_FROM to (settings.http as? HttpEscalationConfig.Twilio)?.fromNumber,
+        KEY_ALERT_MESSAGE to settings.alertMessage.orEmpty(),
     )
 
     /**
@@ -93,6 +111,12 @@ object SettingsSync {
 
         store.saveContacts(contacts)
         store.saveHttpConfig(values.decodeHttp())
+        // Only when the phone actually said something about it. A payload from a phone that
+        // predates the custom message carries no key at all, and reading that as "cleared"
+        // would quietly throw away wording the user wrote.
+        if (values.containsKey(KEY_ALERT_MESSAGE)) {
+            store.saveAlertMessage(BreachMessages.sanitize(values[KEY_ALERT_MESSAGE] as? String))
+        }
         // Nothing touches the secrets, and nothing may be added here that does. A payload from
         // an older phone still carries a duress code; it is ignored rather than applied, so a
         // watch on this version cannot have its own code overwritten during a staged update.

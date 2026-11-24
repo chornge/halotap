@@ -88,17 +88,19 @@ class StandbyScreenTest {
     }
 
     @Test
-    fun theDeadlineIsHandedOverBeforeTheKeypadIsEvenDrawn() {
+    fun releasingOpensTheChallengeWithTheDeadlineAlreadyHandedOver() {
         startScreen()
 
         hold()
         release()
 
-        // The order is the point. If the screen drew the keypad first and told the system
-        // afterwards, a watch switched off in that window would never breach at all.
-        assertEquals(listOf("challengeOpened"), breaches.calls)
         compose.onNodeWithText("2 tries left").assertIsDisplayed()
         compose.onNodeWithText(PIN_PLACEHOLDER).assertIsDisplayed()
+        // By the time the keypad is on screen the system has been told when the deadline is,
+        // so a watch switched off during the next ten seconds still breaches. Handing it over
+        // any later than this -- on the first tick, say -- would leave that window uncovered,
+        // and this is the assertion that would notice.
+        assertEquals(listOf("challengeOpened"), breaches.calls)
     }
 
     @Test

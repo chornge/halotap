@@ -12,6 +12,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var settings: HalotapSettings
     @State private var pickingContact = false
+    @State private var editingMessage = false
     @State private var editing: CodeEditorView.Mode?
     @State private var lastAlert: AlertRecord?
     #if DEBUG
@@ -72,6 +73,19 @@ struct SettingsView: View {
                     .font(.system(size: 13))
             } header: {
                 Text("Disarm PIN")
+            }
+
+            Section {
+                // Shown, not just offered. A user who wrote their own wording months ago
+                // should be able to see what their contacts would actually receive without
+                // having to open the editor to find out.
+                Text(settings.alertMessage ?? "Built-in wording")
+                    .font(.system(size: 11))
+                    .foregroundColor(settings.alertMessage == nil ? .gray : .primary)
+                Button("Edit message") { editingMessage = true }
+                    .font(.system(size: 13))
+            } header: {
+                Text("Alert message")
             }
 
             if let alert = lastAlert {
@@ -135,6 +149,11 @@ struct SettingsView: View {
                     store.saveDuressSecret(secret: done.duress)
                 }
                 reload()
+            }
+        }
+        .sheet(isPresented: $editingMessage) {
+            NavigationStack {
+                AlertMessageView(store: store, onChanged: reload)
             }
         }
         .sheet(isPresented: $pickingContact) {

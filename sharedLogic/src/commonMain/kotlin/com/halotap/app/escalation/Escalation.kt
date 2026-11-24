@@ -21,15 +21,71 @@ data class EmergencyContact(
  * device raised the alarm, and wording this blunt is easier to get right once.
  */
 object BreachMessages {
+
+    /**
+     * The longest custom message accepted.
+     *
+     * Not arbitrary: a GSM-7 text is 160 characters, or 153 each once a message is split across
+     * several, so this is two segments with the duress warning below still able to fit. Past
+     * that, cost and the chance of a gateway truncating it both grow, and a message nobody
+     * finishes reading is not a better message.
+     */
+    const val MAX_CUSTOM_LENGTH: Int = 280
+
+    /**
+     * What a duress breach adds, whatever else the message says.
+     *
+     * Held separately because it is the one sentence that is never the user's to drop. See
+     * [forBreach].
+     */
+    const val DURESS_WARNING: String =
+        "They are being forced to disarm and cannot speak freely. " +
+            "Treat this as an emergency in progress."
+
     fun default(reason: BreachReason): String = when (reason) {
         BreachReason.WRONG_SECRET ->
             "Halotap alert: the disarm code was entered incorrectly. This may be a real emergency."
         BreachReason.DEADLINE_PASSED ->
             "Halotap alert: no disarm code was entered in time. This may be a real emergency."
         BreachReason.DURESS ->
-            "Halotap alert: the duress code was entered. They are being forced to disarm and " +
-                "cannot speak freely. Treat this as an emergency in progress."
+            "Halotap alert: the duress code was entered. $DURESS_WARNING"
     }
+
+    /**
+     * The text to send, given whatever the user wrote.
+     *
+     * A null or blank [custom] means they never set one, and the built-in wording is used. The
+     * defaults are deliberately clinical, and a user who wants to say "this is Dana, I walk
+     * home past the station, call me before you call anyone else" is saying something the app
+     * could never have written for them.
+     *
+     * **A duress breach always carries [DURESS_WARNING], custom message or not.** That sentence
+     * is not a description of the alarm, it is an instruction to the person reading it: do not
+     * phone them back expecting a normal conversation. The recipient cannot infer it, and the
+     * user cannot be relied on to have written it, because they wrote their message calmly
+     * months earlier and duress is the case where being misread costs the most. Appending it
+     * is the one place this overrides what the user asked for, and both editors show the
+     * finished text for every reason so that it is visible rather than a surprise.
+     */
+    fun forBreach(reason: BreachReason, custom: String?): String {
+        val message = sanitize(custom) ?: return default(reason)
+        if (reason != BreachReason.DURESS) return message
+        return "${message.endingInStop()} $DURESS_WARNING"
+    }
+
+    /**
+     * A custom message as it will be stored, or null for "use the default".
+     *
+     * Applied on the way in by every editor, so what is stored is already what will be sent and
+     * the preview cannot disagree with the text. Whitespace-only is null rather than an empty
+     * message: a user who clears the box means "go back to the default", not "send nothing".
+     */
+    fun sanitize(custom: String?): String? =
+        custom?.trim()?.take(MAX_CUSTOM_LENGTH)?.ifBlank { null }
+
+    /** So the appended warning does not run into the end of the user's own sentence. */
+    private fun String.endingInStop(): String =
+        if (last() in ".!?") this else "$this."
 }
 
 /** Everything a channel needs to raise the alarm. */

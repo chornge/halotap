@@ -50,6 +50,7 @@ class KeystoreSettingsStore(
         duressSecret = read(KEY_DURESS)?.let(DisarmSecret::ofEncoded),
         contacts = loadContacts(),
         http = loadHttpConfig(),
+        alertMessage = read(KEY_ALERT_MESSAGE),
     )
 
     override fun saveSecret(secret: DisarmSecret?) = write(KEY_SECRET, secret?.encoded)
@@ -82,6 +83,8 @@ class KeystoreSettingsStore(
             }
         }
     }
+
+    override fun saveAlertMessage(message: String?) = write(KEY_ALERT_MESSAGE, message)
 
     override fun loadLastAlert(): AlertRecord? = read(KEY_ALERT)?.let(AlertRecords::decode)
 
@@ -220,6 +223,15 @@ class KeystoreSettingsStore(
         const val PREFIX_CONTACT = "contact."
         const val PREFIX_HTTP = "http."
         const val KEY_ALERT = "alert.last"
+
+        /**
+         * Encrypted like everything else here, though it is not a secret.
+         *
+         * It is free text the user wrote, and it names the people and places that matter to
+         * them: "call Dana first", "I walk home past the station". That is worth no less
+         * protection at rest than the contact list beside it.
+         */
+        const val KEY_ALERT_MESSAGE = "alert.message"
         const val KIND_WEBHOOK = "webhook"
         const val KIND_TWILIO = "twilio"
     }

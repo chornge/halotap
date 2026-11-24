@@ -87,8 +87,8 @@ make wear-avd       # once: install the Wear system image, create the AVD
 make wear-emulator  # boot it (blocks, so give it its own terminal)
 make wear-run       # build, install, launch on the watch
 make watch-build    # regenerate the Xcode project and build for the watch simulator
-make test-watch     # Keychain and contacts tests on the watch simulator
-make test-device    # Keystore, SMS and sync tests on a connected watch
+make test-watch     # watch unit and UI tests on the watch simulator
+make test-device    # Wear unit and UI tests on a connected watch or emulator
 ```
 
 Targets that depend on the host architecture — which Kotlin/Native target the tests run on,
@@ -134,6 +134,23 @@ That asymmetry is not an oversight. `MFMessageComposeViewController` is iOS-only
 there it needs a human to tap Send — useless at the moment someone cannot act. Dialling is the
 only alarm watchOS raises without a server, and it reaches one person, which is why configuring
 a bring-your-own channel matters much more on Apple Watch.
+
+### What the contacts are told
+
+The built-in wording is deliberately clinical and says only what happened: the code was wrong,
+or no code came in time, or the duress code was used. That is the right default and the wrong
+only option, so the message is yours to write. The useful parts are the ones the app cannot
+know: who to call first, which way the walk home goes, what name the reader will recognise.
+
+Written on the phone, where there is a keyboard, and pushed to Wear OS along with the contacts.
+Apple Watch has no companion, so it edits its own copy in its settings screen by dictation.
+Leave it empty and the built-in wording is used, which also means improving that default still
+reaches everyone who never wrote their own. Capped at 280 characters, or two SMS segments.
+
+**A duress breach always carries its warning, whatever you wrote.** "They are being forced to
+disarm and cannot speak freely" is not a description of the alarm, it is an instruction to the
+person reading it, and they cannot infer it. It is appended rather than substituted, and both
+editors preview the finished text for every reason before it can be saved.
 
 **Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
 credentials and reaches everyone. Unconfigured, it reports `NotConfigured`, which is treated as
@@ -181,6 +198,10 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
 - **The sync transport has not been exercised on paired hardware.** The payload, the
   `DataMap` round trip and the watch applying it are all tested on a device; delivering it
   between a real phone and a real watch is the one link checked only by inspection.
+- **Wear OS cannot edit the alert message on the watch.** It is prose, and there is no
+  sensible way to type a sentence on a watch, so the phone writes it and the watch shows it
+  read-only, exactly as with contacts. Apple Watch has no companion at all and so edits its own
+  by dictation. A Wear OS user with no phone to hand gets the built-in wording.
 - **Apple Watch has no setup surface for the bring-your-own channel.** The channel works and
   the Keychain can hold its configuration; nothing on the watch writes one, and there is no
   iPhone companion. Until that exists, an Apple Watch breach reaches exactly one contact, by
@@ -191,8 +212,11 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
   Halotap their default responder for that session type; a local notification covers the
   rest, and can only buzz rather than send. A breach is guaranteed to be *noticed* on Apple
   Watch, not *sent* — see [SECURITY.md](SECURITY.md).
-- **No UI tests on either platform.** Every claim about what a screen shows rests on
-  screenshots, and those have twice hidden real bugs here.
+- **The UI tests do not cover the settings screens.** Both watches now drive their real
+  screens -- setup, arming, the challenge, duress, the alert and the way back out -- but
+  editing contacts, the PIN, the alert message and the bring-your-own channel is still only
+  read by eye. The message's own rules are covered in `:sharedLogic`; what is untested is the
+  two editors that call them.
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
 - **Launching fast.** A tile, complication, or long-press shortcut beats finding an icon in the

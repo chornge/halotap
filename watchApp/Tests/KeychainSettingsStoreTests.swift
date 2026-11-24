@@ -24,6 +24,32 @@ final class KeychainSettingsStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testTheAlertMessageRoundTripsAndClears() {
+        XCTAssertNil(store.load().alertMessage, "a fresh store has no custom wording")
+
+        store.saveAlertMessage(message: "This is Dana. Call me before anyone else.")
+        XCTAssertEqual(store.load().alertMessage, "This is Dana. Call me before anyone else.")
+
+        // Nil is a real value: it means "go back to the built-in wording", and a user who asks
+        // for that must not find their old message still being sent.
+        store.saveAlertMessage(message: nil)
+        XCTAssertNil(store.load().alertMessage)
+    }
+
+    func testChangingTheAlertMessageLeavesTheCodesAlone() {
+        // The watch is the only writer of all three here, so an edit to one must not disturb
+        // the others. Apple Watch has no companion to put them back.
+        store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821"))
+        store.saveDuressSecret(secret: DisarmSecret.companion.ofPin(digits: "9876"))
+
+        store.saveAlertMessage(message: "Call Dana first")
+
+        let loaded = store.load()
+        XCTAssertTrue(loaded.secret?.matches(entry: "4821") == true)
+        XCTAssertTrue(loaded.duressSecret?.matches(entry: "9876") == true)
+        XCTAssertEqual(loaded.alertMessage, "Call Dana first")
+    }
+
     func testAFreshStoreIsUnconfigured() {
         let settings = store.load()
         XCTAssertNil(settings.secret)

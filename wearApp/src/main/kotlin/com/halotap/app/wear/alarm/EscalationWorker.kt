@@ -92,7 +92,7 @@ class EscalationWorker internal constructor(
                 reason = reason,
                 occurredAtMillis = occurredAtMillis,
                 contacts = configured.contacts,
-                message = BreachMessages.default(reason),
+                message = BreachMessages.forBreach(reason, configured.alertMessage),
             ),
         )
 

@@ -11,7 +11,75 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **The alert message is the user's to write.** What the contacts receive was three fixed
+  sentences compiled in. They are deliberately clinical, which is right as a default and wrong
+  as the only option: the useful things are the ones the app cannot know, like who to call
+  first, which way the walk home goes, or what name the recipient will recognise. It is also
+  the only part of this app a stranger ever reads, and they read it once, having just been told
+  that someone they care about may be in trouble.
+
+  Written on the phone, where there is a keyboard, and pushed to Wear OS with the contacts and
+  the endpoint. Apple Watch has no companion at all, so it edits its own copy in its own
+  settings screen, by dictation or Scribble. Both editors preview the finished text for all
+  three breach reasons before it can be saved, and Wear OS shows the current wording read-only
+  so it can be checked without going to find the phone. Empty means the built-in wording, so
+  improving the default still reaches everyone who never wrote their own.
+
+  **A duress breach always carries its warning, custom message or not.** "They are being forced
+  to disarm and cannot speak freely" is not a description of the alarm, it is an instruction to
+  whoever is reading: do not call back expecting a normal conversation. The recipient cannot
+  infer it, and the user cannot be relied on to have thought of it, because they wrote their
+  message calmly months earlier and duress is the case where being misread costs the most. It
+  is appended rather than replaced, and both previews show it, so it is visible rather than
+  discovered.
+
+  Capped at 280 characters: two concatenated SMS segments with the duress warning still able to
+  fit. Over-long text is trimmed rather than refused, because on a watch it arrived by
+  dictation and losing the whole thing at the moment of saving would be worse. The editors show
+  the count and preview exactly what survives.
+
+- **UI tests on both watches.** The two worst bugs this project has had were both invisible to
+  the state machine and obvious on the screen. The duress code is meant to draw an ordinary
+  disarm and alert silently; on Apple Watch the escalation was hung off the red alert view,
+  which a duress breach never draws, so it showed a perfect disarm and sent nothing at all.
+  `StandbySession` was right the whole time. Nothing until now said what was *drawn*.
+
+  Wear OS uses Compose UI tests with the clock frozen, which is what lets the duress invariant
+  be asserted as an equality rather than a resemblance: the rendered tree after a duress code
+  and after a real disarm must match exactly, position for position. watchOS uses XCUITest,
+  which does now run on the watch -- `XCUIAutomation` ships for the watch simulator -- and
+  asserts the same invariant through what another process can see: the same banner, a return
+  to idle rather than an alert, and an alert record in settings afterwards proving the alarm
+  was raised anyway.
+
+  Twelve tests on Wear OS, eight on watchOS, covering first-run setup, arming, the challenge,
+  both disarm codes, running out of attempts and the way back out of an alert. Each claim they
+  exist to defend was checked by breaking the app three ways -- drawing duress differently,
+  letting duress alert nothing, moving the interrupted-hold restore into an effect -- and
+  confirming exactly one test failed each time.
+
+### Changed
+
+- **The standby screen reaches escalation through a `Breaches` interface.** It depended on
+  `BreachCoordinator` directly, which schedules a real exact alarm and enqueues real work, so a
+  test that armed the watch had to either let that alarm fire into a genuine escalation attempt
+  or say nothing about whether an alert was raised at all. Saying nothing is not an option for
+  the duress tests, where "it alerted" is half the assertion. The interface is the five calls
+  the screen makes and nothing more.
+
+- **The Apple Watch settings button announces itself.** It is an SF Symbol with no text, so it
+  had no accessibility label and VoiceOver read nothing for it.
+
+- **Two DEBUG-only launch hooks on watchOS**, collected in `UITestHooks` so the whole test-only
+  surface is one file. `uiTestReset` clears the Keychain and the app's defaults, because the
+  Keychain outlives deleting an app and the second test to run would otherwise find the PIN the
+  first one chose. `uiTestSlowMotion` stretches the standby screen's timings, because XCUITest
+  taps a watch simulator at about a second and a half per key and polls for an element about
+  once a second: at full speed a four-digit PIN does not fit in the ten-second window, and the
+  600ms disarm confirmation can pass between two looks. Neither is compiled into a release
+  build, and the one UI test that opens a challenge without typing into it runs at full speed.
 
 ## [0.2.4] - 2026-11-05
 

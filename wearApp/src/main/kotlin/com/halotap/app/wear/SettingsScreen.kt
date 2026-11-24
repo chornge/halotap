@@ -43,7 +43,9 @@ import java.util.Date
  *
  * Contacts are shown but not editable: Wear OS has no contact picker, so they arrive from
  * the phone. Showing them anyway matters — a user with none needs to know a breach currently
- * reaches nobody.
+ * reaches nobody. The alert message is shown on the same terms and for the same reason: it is
+ * prose, there is no sensible way to type it here, and a user should still be able to see what
+ * their contacts would actually be told.
  */
 @Composable
 fun SettingsScreen(
@@ -133,6 +135,18 @@ private fun Overview(
                 color = Dim,
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,
+            )
+        }
+
+        // What those contacts would actually be told. Set on the phone, like the contacts
+        // themselves, and shown here so a user can check it without going to find their phone.
+        settings.alertMessage?.let { message ->
+            Text(
+                text = "\u201c$message\u201d",
+                color = Dim,
+                fontSize = 9.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
 

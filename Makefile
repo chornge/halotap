@@ -109,7 +109,7 @@ help:
 	@echo "    test                Run the shared tests on this host ($(KN_TEST_TARGET)) and the JVM"
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
-	@echo "    test-device         Keystore, marker and sync tests on a connected watch"
+	@echo "    test-device         Wear unit and UI tests on a connected watch"
 	@echo ""
 	@echo "  Wear OS"
 	@echo "    wear-avd            Install the Wear system image and create the '$(AVD_NAME)' AVD"
@@ -122,7 +122,7 @@ help:
 	@echo "  Apple Watch"
 	@echo "    watch-project       Regenerate the Xcode project from project.yml"
 	@echo "    watch-build         Build for the watch simulator ($(WATCH_SIM_ARCH))"
-	@echo "    test-watch          Keychain and contacts tests on the watch simulator"
+	@echo "    test-watch          Watch unit and UI tests on the watch simulator"
 	@echo "    watch-build-device  Build the arm64_32 device slice"
 	@echo ""
 	@echo "  Other"
@@ -192,7 +192,7 @@ lint:
 # against one. Regenerating only when something it reads has changed removes that trigger, and
 # saves the work besides.
 #
-# Sources and Tests are listed as directories on purpose. project.yml globs them, so a file
+# Sources, Tests and UITests are listed as directories on purpose. project.yml globs them, so a file
 # being added or removed has to regenerate the project or it would never be compiled -- and a
 # directory's timestamp moves when its contents are added or removed, though not when an
 # existing file is merely edited, which is exactly the distinction wanted here.
@@ -202,7 +202,7 @@ WATCH_XCCONFIG := $(WATCH_DIR)/Configuration/Version.xcconfig
 $(WATCH_XCCONFIG): gradle/libs.versions.toml build.gradle.kts
 	./gradlew generateWatchVersionConfig
 
-$(WATCH_PBXPROJ): $(WATCH_DIR)/project.yml $(WATCH_XCCONFIG) $(WATCH_DIR)/Sources $(WATCH_DIR)/Tests
+$(WATCH_PBXPROJ): $(WATCH_DIR)/project.yml $(WATCH_XCCONFIG) $(WATCH_DIR)/Sources $(WATCH_DIR)/Tests $(WATCH_DIR)/UITests
 	cd $(WATCH_DIR) && xcodegen generate
 
 watch-project: $(WATCH_PBXPROJ)

@@ -186,4 +186,57 @@ class SettingsSyncTest {
         assertFalse(values.contains("9876"), "the duress code must not travel under any key")
         assertFalse(values.contains("1234"), "the disarm PIN must not travel under any key")
     }
+
+    @Test
+    fun theAlertMessageReachesTheWatch() {
+        // The watch is where the text is actually sent from, so wording the user wrote on
+        // their phone is worth nothing until it arrives here.
+        val written = "This is Dana. Call me before anyone else."
+        val watch = roundTrip(phoneSettings.copy(alertMessage = written))
+
+        assertEquals(written, watch.alertMessage)
+    }
+
+    @Test
+    fun clearingTheMessageOnThePhoneClearsItOnTheWatch() {
+        // The phone is the only writer of this field, so "I went back to the default" has to
+        // travel as surely as the message itself did.
+        val watch = InMemorySettingsStore()
+        watch.saveAlertMessage("an older message")
+
+        assertTrue(SettingsSync.apply(SettingsSync.encode(phoneSettings, stampMillis = 2), watch))
+
+        assertNull(watch.load().alertMessage)
+    }
+
+    @Test
+    fun aPhoneThatPredatesTheAlertMessageLeavesTheWatchsAlone() {
+        // The same shape of bug that once deleted duress codes, caught before it could happen
+        // twice. A phone too old to know about the message sends no key at all, and a missing
+        // key is not the user clearing anything. The publisher drops nulls from the DataMap,
+        // so absent and empty would otherwise be impossible to tell apart on this side.
+        val watch = InMemorySettingsStore()
+        watch.saveAlertMessage("written months ago and still wanted")
+
+        val fromOldPhone = SettingsSync.encode(phoneSettings, stampMillis = 1)
+            .toMutableMap()
+            .apply { remove(SettingsSync.KEY_ALERT_MESSAGE) }
+
+        assertTrue(SettingsSync.apply(fromOldPhone, watch))
+
+        assertEquals(
+            "written months ago and still wanted",
+            watch.load().alertMessage,
+            "an old phone silently deleted the user's own wording",
+        )
+    }
+
+    @Test
+    fun aMessageArrivesAlreadyTrimmedToWhatWillBeSent() {
+        // Sanitised on the way in, so the watch cannot hold a value its own preview would
+        // disagree with.
+        val watch = roundTrip(phoneSettings.copy(alertMessage = "  padded  "))
+
+        assertEquals("padded", watch.alertMessage)
+    }
 }

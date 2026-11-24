@@ -101,7 +101,7 @@ struct StandbyView: View {
         let newSession = StandbySession(
             secret: secret,
             maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
-            graceMillis: StandbySession.companion.DEFAULT_GRACE_MILLIS,
+            graceMillis: UITestHooks.graceMillis,
             duressSecret: duressSecret,
             // Persisted, not held in the session: force-quitting the app used to hand back a
             // fresh set of stand-down attempts, which made the doubling delay worthless.
@@ -154,7 +154,9 @@ struct StandbyView: View {
                     // delay. Its escalation is started by the task on the container and is
                     // deliberately not cancelled here.
                     .task(id: ObjectIdentifier(state as AnyObject)) {
-                        try? await Task.sleep(for: .seconds(0.6))
+                        try? await Task.sleep(
+                            for: .seconds(UITestHooks.disarmConfirmationSeconds)
+                        )
                         entry = ""
                         attemptSummary = nil
                         markers.save(sinceMillis: nil)
@@ -403,11 +405,17 @@ struct StandbyView: View {
         // One wall-clock reading for both the outgoing alert and the stored record, so a user
         // comparing the two is not told two different times for one breach.
         let occurredAt = AppClock.epochMillis()
+        // Read once, here, rather than captured when this screen appeared: a message or a
+        // channel the user edited a moment ago is the one that should go out.
+        let configured = store.load()
         let context = BreachContext(
             reason: breached.reason,
             occurredAtMillis: occurredAt,
             contacts: contacts,
-            message: BreachMessages.shared.default(reason: breached.reason)
+            message: BreachMessages.shared.forBreach(
+                reason: breached.reason,
+                custom: configured.alertMessage
+            )
         )
         markers.save(sinceMillis: nil)
         scheduler.standDown()
@@ -416,7 +424,7 @@ struct StandbyView: View {
         // screen appeared is still used.
         let escalator = makeEscalator(
             callObserver: callObserver,
-            httpConfig: store.load().http
+            httpConfig: configured.http
         )
         do {
             let attempts = try await escalator.escalate(context: context)

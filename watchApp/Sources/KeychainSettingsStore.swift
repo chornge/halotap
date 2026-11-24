@@ -17,12 +17,19 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
 
     private let service = "com.halotap.app.settings"
 
-    private enum Key {
-        static let secret = "secret"
-        static let duress = "duress"
-        static let contacts = "contacts"
-        static let http = "http"
-        static let lastAlert = "alert.last"
+    /// Every account this store writes.
+    ///
+    /// An enum rather than a handful of constants, so [removeAll] can walk `allCases` instead
+    /// of a second list someone has to remember to extend. It was a second list, and the first
+    /// field added after that forgot to join it: a reset left the user's alert message behind
+    /// on a watch that was supposed to have been wiped.
+    private enum Key: String, CaseIterable {
+        case secret
+        case duress
+        case contacts
+        case http
+        case lastAlert = "alert.last"
+        case alertMessage = "alert.message"
     }
 
     // MARK: - SettingsStore
@@ -33,6 +40,7 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
             duressSecret: read(Key.duress).map { DisarmSecret.companion.ofEncoded(encoded: $0) },
             contacts: loadContacts(),
             http: loadHttp(),
+            alertMessage: read(Key.alertMessage),
             maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
             graceMillis: StandbySession.companion.DEFAULT_GRACE_MILLIS
         )
@@ -52,6 +60,10 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         guard !contacts.isEmpty else { return write(Key.contacts, nil) }
         let rows = contacts.map { ["name": $0.name, "phone": $0.phoneNumber] }
         write(Key.contacts, json(from: rows))
+    }
+
+    func saveAlertMessage(message: String?) {
+        write(Key.alertMessage, message)
     }
 
     func saveHttpConfig(config: HttpEscalationConfig?) {
@@ -122,22 +134,22 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
 
     // MARK: - Keychain
 
-    private func baseQuery(_ account: String) -> [String: Any] {
+    private func baseQuery(_ key: Key) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: key.rawValue,
         ]
     }
 
-    private func write(_ account: String, _ value: String?) {
+    private func write(_ key: Key, _ value: String?) {
         // Delete first rather than branching on add-versus-update: the Keychain has no upsert,
         // and a stale item would otherwise make SecItemAdd fail with errSecDuplicateItem and
         // silently leave the old value in place.
-        SecItemDelete(baseQuery(account) as CFDictionary)
+        SecItemDelete(baseQuery(key) as CFDictionary)
 
         guard let value else { return }
-        var item = baseQuery(account)
+        var item = baseQuery(key)
         item[kSecValueData as String] = Data(value.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 
@@ -147,12 +159,12 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         let status = SecItemAdd(item as CFDictionary, nil)
         if status != errSecSuccess {
             Logger(subsystem: "com.halotap.app", category: "keychain")
-                .error("could not store \(account, privacy: .public): OSStatus \(status)")
+                .error("could not store \(key.rawValue, privacy: .public): OSStatus \(status)")
         }
     }
 
-    private func read(_ account: String) -> String? {
-        var query = baseQuery(account)
+    private func read(_ key: Key) -> String? {
+        var query = baseQuery(key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -168,7 +180,6 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
     /// Test-only. The app never calls this: the alert record in particular has no clear, so
     /// that nobody who takes the watch can erase the sign that an alert went out.
     func removeAll() {
-        [Key.secret, Key.duress, Key.contacts, Key.http, Key.lastAlert]
-            .forEach { write($0, nil) }
+        Key.allCases.forEach { write($0, nil) }
     }
 }

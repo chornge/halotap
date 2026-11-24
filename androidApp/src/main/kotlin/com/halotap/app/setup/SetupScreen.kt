@@ -29,6 +29,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.halotap.app.DisarmSecret
+import com.halotap.app.BreachReason
+import com.halotap.app.escalation.BreachMessages
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
 import com.halotap.app.settings.HalotapSettings
@@ -79,7 +81,94 @@ fun SetupScreen(
                 onSettingsChanged()
             },
         )
+        AlertMessageCard(settings = settings, store = store, onChanged = onSettingsChanged)
         EndpointCard(settings = settings, store = store, onChanged = onSettingsChanged)
+    }
+}
+
+/**
+ * What the contacts are actually told.
+ *
+ * Here rather than on Wear OS for the same reason the contacts are: this is prose, and a watch
+ * has no sensible way to enter a sentence. The phone stays the only writer, so the field has no
+ * second owner to disagree with, and it reaches the watch over the usual settings push. Apple
+ * Watch has no companion and so edits its own copy, in its own settings screen.
+ *
+ * The preview is not decoration. The default wording is deliberately clinical and a user
+ * replacing it is the point of the feature, but a duress breach appends its warning whatever
+ * they wrote, and that must be visible before it is sent rather than discovered afterwards.
+ */
+@Composable
+private fun AlertMessageCard(
+    settings: HalotapSettings,
+    store: SettingsStore,
+    onChanged: () -> Unit,
+) {
+    // Keyed on the stored value so a change arriving from elsewhere is picked up rather than
+    // leaving a stale draft on screen.
+    var draft by remember(settings.alertMessage) {
+        mutableStateOf(settings.alertMessage.orEmpty())
+    }
+    val saved = BreachMessages.sanitize(draft) == settings.alertMessage
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Alert message", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "What your contacts receive. Leave it empty to use the built-in wording. " +
+                    "Say the things the app cannot know: your name, where you usually walk, " +
+                    "who to call first.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = draft,
+                // Capped here as well as on save, so the counter can never show an over-length
+                // number the user is then silently trimmed down from.
+                onValueChange = { draft = it.take(BreachMessages.MAX_CUSTOM_LENGTH) },
+                label = { Text("Your message") },
+                minLines = 3,
+                supportingText = {
+                    Text("${draft.length} / ${BreachMessages.MAX_CUSTOM_LENGTH}")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            HorizontalDivider()
+            Text("What gets sent", style = MaterialTheme.typography.labelLarge)
+            val preview = BreachMessages.sanitize(draft)
+            listOf(
+                "If the code is wrong" to BreachReason.WRONG_SECRET,
+                "If no code is entered in time" to BreachReason.DEADLINE_PASSED,
+                "If the duress code is entered" to BreachReason.DURESS,
+            ).forEach { (label, reason) ->
+                Text(label, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    BreachMessages.forBreach(reason, preview),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = {
+                        store.saveAlertMessage(BreachMessages.sanitize(draft))
+                        onChanged()
+                    },
+                    enabled = !saved,
+                ) { Text("Save message") }
+                TextButton(
+                    onClick = {
+                        draft = ""
+                        store.saveAlertMessage(null)
+                        onChanged()
+                    },
+                    enabled = settings.alertMessage != null,
+                ) { Text("Use default") }
+            }
+        }
     }
 }
 
