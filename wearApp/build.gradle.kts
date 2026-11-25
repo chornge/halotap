@@ -28,6 +28,13 @@ dependencies {
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.navigation)
 
+    // The tile, which is the fast way in: one swipe from the watch face rather than finding an
+    // icon in a launcher in the dark. ProtoLayout rather than Compose because the system
+    // renders a tile in its own process.
+    implementation(libs.wear.tiles)
+    implementation(libs.wear.protolayout)
+    implementation(libs.androidx.concurrentFutures)
+
     implementation(libs.wear.toolingPreview)
     // The JUnit variant: a plain Android module has no multiplatform test runner,
     // so kotlin.test needs to be mapped onto JUnit4 explicitly.

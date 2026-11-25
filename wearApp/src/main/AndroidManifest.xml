@@ -57,6 +57,28 @@
             android:value="true" />
 
         <!--
+          The tile, which is the fast way in: one swipe from the watch face instead of hunting
+          for an icon in a launcher in the dark.
+
+          Exported, and necessarily so: the system launcher renders tiles in its own process,
+          which is also why this is ProtoLayout rather than Compose. The BIND_TILE_PROVIDER
+          permission is what keeps the binding to the system rather than to any app that asks.
+        -->
+        <service
+            android:name=".tile.HalotapTileService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <!-- Shown while the user is choosing which tiles to keep. -->
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@mipmap/ic_launcher" />
+        </service>
+
+        <!--
           Receives settings pushed from the phone. Exported because Google Play services
           delivers Data Layer events from outside the app; the intent filter restricts it to
           this app's own data path.
