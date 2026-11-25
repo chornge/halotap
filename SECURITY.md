@@ -26,7 +26,9 @@ In scope, and worth reporting:
 - Anything that lets a breach be suppressed without the correct code
 - Anything that erases or forges the stored record of an alert that was sent
 - Anything that distinguishes a duress entry from a real disarm, from the outside — a
-  different screen, a different delay, a different counter
+  different screen, a different delay, a different counter, a buzz on one and not the other.
+  The list is open on purpose: the test for this compares what the two draw, so anything the
+  watch does through a channel other than its screen is outside what that test can see
 - Reading the stored PIN, duress code, or emergency contacts off the device
 - Escalation failing to send when it should, or sending twice
 - The deadline being extendable by changing the device clock, or by any other means --

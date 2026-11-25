@@ -1,6 +1,7 @@
 package com.halotap.app.wear
 
 import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -20,10 +21,34 @@ import com.halotap.app.settings.StandDownPenaltyStore
 import com.halotap.app.wear.alarm.BreachCoordinator
 import com.halotap.app.wear.sync.SettingsCatchUp
 
+/**
+ * Everything this app has to ask the user for, and nothing it does not.
+ *
+ * A function taking the API level rather than reading [Build.VERSION] inline, so the branch is
+ * testable. `POST_NOTIFICATIONS` did not exist before API 33 and asking for it on an older
+ * watch would be a dialog the user cannot answer.
+ *
+ * `POST_NOTIFICATIONS` is the one that was missing, and its absence was silent. It is declared
+ * in the manifest, but nothing ever requested it, and from API 33 an ungranted
+ * `NotificationManager.notify` is simply dropped. That took [BootReceiver]'s notice with it:
+ * the only thing that tells a user their watch died mid-walk and sent nothing. An app that
+ * quietly stops covering someone is the failure that notice exists to prevent, so it has to be
+ * asked for here, while there is a screen to ask on. A receiver running after a reboot has no
+ * way to ask for anything.
+ */
+internal fun permissionsNeeded(sdkInt: Int = Build.VERSION.SDK_INT): Array<String> = buildList {
+    add(Manifest.permission.SEND_SMS)
+    if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}.toTypedArray()
+
 class MainActivity : ComponentActivity() {
 
-    private val requestSms =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* best effort */ }
+    private val requestPermissions =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) { /* best effort */ }
 
     private lateinit var store: SettingsStore
     private lateinit var armedMarkers: ArmedMarkerStore
@@ -44,7 +69,7 @@ class MainActivity : ComponentActivity() {
 
         // Asked for up front, not at the moment of a breach. A permission dialog appearing
         // during an emergency would be both useless and dangerous.
-        requestSms.launch(Manifest.permission.SEND_SMS)
+        requestPermissions.launch(permissionsNeeded())
 
         setContent {
             var settings by remember { mutableStateOf(store.load()) }

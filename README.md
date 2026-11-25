@@ -212,6 +212,21 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
   Halotap their default responder for that session type; a local notification covers the
   rest, and can only buzz rather than send. A breach is guaranteed to be *noticed* on Apple
   Watch, not *sent* — see [SECURITY.md](SECURITY.md).
+
+  Two parts of that paragraph are measured and one is not. On the simulator a session
+  scheduled 90 seconds out fired at 90 seconds, and the SDK's own limit is 36 hours
+  (`ScheduledTooFarInAdvance`), so scheduling and firing are real. **Relaunching a dead app is
+  unverified.** Terminating the app with a session due ten seconds later did not bring it back
+  inside a minute, but a test harness terminating an app is a force-quit, which Apple documents
+  as suppressing background relaunch anyway, so that proves little. The open question is
+  narrower than the paragraph above suggests: does a scheduled `alarm` session relaunch an app
+  the *system* evicted, as opposed to one the user killed? That needs a wrist.
+
+  Also unverified, and pulling the other way: `requestAutoLaunchAuthorizationStatus` returns
+  `UnsupportedSessionType` for the `alarm` type, which would mean the default-responder
+  condition above does not apply to this app at all, and that
+  `BreachScheduler.scheduledSessionsAvailable` can never return true. It is dead code today,
+  so nothing depends on the answer yet.
 - **The UI tests do not cover the settings screens.** Both watches now drive their real
   screens -- setup, arming, the challenge, duress, the alert and the way back out -- but
   editing contacts, the PIN, the alert message and the bring-your-own channel is still only
@@ -220,13 +235,56 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
 - **Launching fast.** A tile, complication, or long-press shortcut beats finding an icon in the
-  dark.
+  dark. It is also the gap people work around by leaving the app open, which on Wear OS means
+  `FLAG_KEEP_SCREEN_ON` burning battery for the length of a walk, and a watch that dies on watch
+  sends nothing.
+- **An expected-return timer, for activities where a finger cannot stay on the screen.**
+  Hold-to-arm works because the alarm fires when the user *stops* affirming, which covers being
+  grabbed, dropping the watch, or going unconscious with no presence of mind required. Running
+  breaks that: arms swing, so the only thing left is a panic button, and a panic button asks for
+  five successful actions at the worst possible moment. "Back in 40 minutes" keeps the dead-man
+  property with no interaction during the activity at all: come back and disarm, or the alarm
+  goes out.
+
+  Most of it is already built. The expiry simply *is* the release, so it opens the same
+  challenge and runs the same escalation path, and a long deadline is only correct because the
+  clock already counts time the watch spent asleep. What is new: the armed marker has to persist
+  an until-time on both platforms, and Wear OS needs a second alarm kind, which means its own
+  request code because `BreachAlarms` deliberately uses a constant one so `cancel` addresses
+  what `schedule` set.
+
+  Four decisions already reasoned through, recorded so they are not re-litigated:
+  - **One session at T plus grace, one notification at T.** Not two scheduling stages.
+    `MustBeActiveToStartOrSchedule` means the app must be foreground-active to schedule, and at
+    T a woken app may not be, so it could not arrange its own second stage. Notifications fire
+    with the app dead, so the buzz at T does not depend on any of this.
+  - **The grace at expiry must not be ten seconds.** That number is right for someone standing
+    still with a finger on the screen, not for someone whose watch is on a charger across the
+    room. A minute or two, which is the job `HalotapSettings.graceMillis` was declared for and
+    does not currently do.
+  - **Presets, not a dial.** Four taps beats a crown-driven picker on that screen in the dark,
+    and nobody needs 37 minutes.
+  - **Extending must cost the PIN.** A "+15 min" action on the T notification is the obvious
+    kindness and it is a suppression hole: anyone holding the watch could extend forever and the
+    alarm would never fire. She enters her PIN and re-arms.
+
+  The platform asymmetry is the thing to go in with open eyes. On Wear OS this is a real
+  unattended alarm. On Apple Watch the app will certainly have been evicted forty minutes in, so
+  the feature is only as good as the relaunch question in the durability note above; until that
+  is answered on hardware, assume it buzzes at T and sends nothing by itself.
 - **Telling the contacts it is over.** The alert screen can now be stood down with the disarm
   PIN, but that only clears the watch. Nobody has told the people who were texted, and doing
   that is the same delivery problem as sending the alert in the first place.
-- **Nothing buzzes on a breach while the app is on screen.** The wrist is only tapped when the
-  deadline wakes a backgrounded app. If the user is looking at the keypad, the alert goes out
-  in silence.
+- **Wear OS never buzzes; Apple Watch always does, and not by choice.** There is no `Vibrator`
+  call anywhere in the Wear app, so a breach there is silent and only visible. Apple Watch taps
+  the wrist whenever the deadline arrives, foreground or background, because watchOS treats a
+  scheduled extended runtime session that played no alarm as a misbehaving app and offers to
+  disable the app's background tasks, which would take the durability with it. So the haptic
+  there is a platform requirement rather than a product decision, and copying it to Wear OS for
+  symmetry would be copying someone else's workaround.
+  **If a Wear haptic is ever added, a duress breach must stay silent.** A buzz is as observable
+  as a pixel: if duress taps the wrist and an ordinary disarm does not, an onlooker who sees it
+  twice has learned the tell. The duress UI test compares rendered trees and cannot see this.
 - **Changing the PIN does not ask for the old one.** Anyone holding the unlocked watch can set
   their own PIN and duress code from Settings, which defeats the duress code for the next walk.
 - **The alert screen does not survive a force-quit.** Killing the app returns it to standby

@@ -60,6 +60,25 @@ refuses a tag that disagrees with the catalog.
   letting duress alert nothing, moving the interrupted-hold restore into an effect -- and
   confirming exactly one test failed each time.
 
+### Fixed
+
+- **Wear OS asked for notification permission nowhere, so the one notice that admits the app
+  stopped covering you could never appear.** `POST_NOTIFICATIONS` was declared in the manifest
+  and never requested: `MainActivity` registered a single-permission launcher and used it for
+  `SEND_SMS` only. From API 33 an ungranted `notify` is not an error, it is dropped, and a fresh
+  install on a Wear OS 4 watch confirms it: `granted=false`, and the appop reads `ignore`.
+
+  What that silenced is `BootReceiver`'s "Halotap stopped watching. The watch lost power while
+  on watch. No alert was sent." A watch dying mid-walk is the most ordinary failure this app
+  has, and that notice is the only thing that tells anyone it happened. Someone could believe
+  they were covered for an entire walk and never learn otherwise, which is the exact failure the
+  notice was written to prevent.
+
+  Both permissions are now requested together, up front, for the reason the SMS one already
+  was: a receiver running after a reboot has no screen to ask on. The set lives in
+  `permissionsNeeded(sdkInt)` rather than inline, so the API 33 branch is testable on one watch
+  and so adding a prompt has to be a decision rather than a drift.
+
 ### Changed
 
 - **The standby screen reaches escalation through a `Breaches` interface.** It depended on
