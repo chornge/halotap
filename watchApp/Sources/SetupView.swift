@@ -97,7 +97,10 @@ struct SetupView: View {
         // Asked for here rather than at a deadline. A permission prompt appearing during a
         // breach would be both useless and dangerous, and without it the only mechanism that
         // survives the app being closed is gone.
-        BreachScheduler.requestNotificationAuthorization()
+        //
+        // Not awaited. Setup is finished whatever the answer, and the answer is shown where
+        // every new user goes next anyway: Settings, to add the contacts setup never asks for.
+        Task { await BreachScheduler.requestNotificationAuthorization() }
         onFinished()
     }
 }

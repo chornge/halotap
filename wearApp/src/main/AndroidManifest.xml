@@ -20,9 +20,10 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
 
     <!--
-      The breach deadline is ten seconds, which only an exact alarm can honour; inexact
-      alarms are batched and may be minutes late. SCHEDULE_EXACT_ALARM can be revoked by the
-      user, so BreachAlarms falls back to an inexact alarm rather than failing silently.
+      Asked for so the breach alarm is exact. From API 34 it is not granted to a fresh install
+      and nothing requests it, so BreachAlarms usually takes its inexact fallback, which is on
+      time for a ten-second deadline only because AlarmManager does not fuzz one that short.
+      See the comment there before adding any longer deadline.
     -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 

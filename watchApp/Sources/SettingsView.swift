@@ -10,7 +10,11 @@ struct SettingsView: View {
     let onChanged: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var settings: HalotapSettings
+    /// Nil until the system has answered, which takes a moment. Saying nothing for that moment
+    /// beats flashing a warning that turns out to be wrong.
+    @State private var reach: NotificationReach?
     @State private var pickingContact = false
     @State private var editingMessage = false
     @State private var editing: CodeEditorView.Mode?
@@ -66,6 +70,16 @@ struct SettingsView: View {
                     .font(.system(size: 13))
             } header: {
                 Text("Emergency contacts")
+            }
+
+            // Straight after the contacts, because it is the same kind of fact: whether a
+            // breach reaches anyone. The notification is what Apple Watch's whole promise rests
+            // on when the app is closed, and refusing it at setup used to change nothing that
+            // anybody could see.
+            Section {
+                notificationStatus
+            } header: {
+                Text("Notifications")
             }
 
             Section {
@@ -167,7 +181,53 @@ struct SettingsView: View {
             NavigationStack { ClockProbeView() }
         }
         #endif
+        .task { reach = await BreachScheduler.notificationReach() }
+        // Read again on the way back in. Turning notifications on happens outside this app,
+        // and a warning still showing after the user has fixed it would teach them to ignore
+        // the next one.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { reach = await BreachScheduler.notificationReach() }
+        }
     }
+
+    /// Stated as a consequence, like the empty contact list, because "Off" alone would not tell
+    /// anyone that a breach with the app closed now reaches nobody.
+    @ViewBuilder
+    private var notificationStatus: some View {
+        switch reach {
+        case nil:
+            EmptyView()
+        case .tapsWrist?:
+            Text("On")
+                .font(.system(size: 12))
+                .foregroundColor(.gray)
+        case .refused?:
+            consequence("Off. \(Self.unnoticed)")
+            // No button: watchOS shows the permission prompt once, and asking again after a
+            // refusal returns the refusal without showing anything.
+            Text("Turn them on for Halotap in notification settings.")
+                .font(.system(size: 11))
+                .foregroundColor(.gray)
+        case .silent?:
+            consequence("Alerts are off. \(Self.unnoticed)")
+        case .unanswered?:
+            consequence("Not allowed yet. \(Self.unnoticed)")
+            Button("Allow notifications") {
+                Task { reach = await BreachScheduler.requestNotificationAuthorization() }
+            }
+            .font(.system(size: 13))
+        }
+    }
+
+    private func consequence(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundColor(.red)
+    }
+
+    private static let unnoticed =
+        "If Halotap is closed when time runs out, nothing will tell you to send the alert."
 
     private func add(_ contact: EmergencyContact) {
         // The same number twice would text the person twice on a breach.

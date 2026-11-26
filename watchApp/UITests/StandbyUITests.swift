@@ -124,8 +124,12 @@ final class StandbyUITests: HalotapUITestCase {
             line: line
         )
         gear.tap()
+        // The first header, because it is the only one guaranteed to be on screen when the
+        // sheet opens. This looked for "Disarm PIN" until the notification section above it
+        // pushed it below the fold, and how far depends on the simulator's notification
+        // permission, which is a property of the machine rather than of the app.
         XCTAssertTrue(
-            app.staticTexts["Disarm PIN"].waitForExistence(timeout: timeout),
+            app.staticTexts["Emergency contacts"].waitForExistence(timeout: timeout),
             "settings did not open",
             file: file,
             line: line

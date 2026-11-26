@@ -84,6 +84,10 @@ not surprises:
   alert. On relaunch the app escalates a breach whose deadline passed within the last two
   minutes. Beyond that it says a breach was missed rather than alerting contacts about a
   walk that is over. **So on Apple Watch a breach is guaranteed to be noticed, not sent.**
+  That guarantee needs notification permission. Refused at setup, a breach with the app closed
+  tells nobody, the user included; Settings says so in red rather than letting it lapse
+  silently, which until recently it did. A Focus may also hold the notification back, which is
+  unmeasured; see `docs/hardware-test-plan.md`.
 - **An Apple Watch breach reaches one contact, by dialling.** watchOS cannot send a text at
   all, so the built-in channel places a call to the first contact — and `openSystemURL`
   reports nothing back, so even that is recorded as unconfirmed rather than delivered. The

@@ -32,9 +32,15 @@ class BreachAlarms(private val context: Context) {
                     intent,
                 )
             } else {
-                // Exact alarms can be refused by the user on API 31+. Inexact still fires,
-                // just late, and a late alarm beats none at all. The app surfaces this in
-                // setup rather than failing silently here.
+                // Not a rare branch. From API 34 SCHEDULE_EXACT_ALARM is not granted to a fresh
+                // install, so this is the path a new Wear OS 5 watch takes, and nothing in the
+                // app asks for or reports the permission. It is on time anyway, but only by
+                // coincidence: AlarmManager does not fuzz an inexact alarm less than ten seconds
+                // out, so this one gets a zero window. Measured on an API 34 emulator with exact
+                // alarms refused: delivered at 11.3s awake and 10.5s in forced Doze. A longer
+                // deadline, such as an expected-return timer, must not rely on this: by
+                // AlarmManagerService.maxTriggerTime (read, not measured) it would get a window
+                // of three quarters of its length, so forty minutes could arrive at seventy.
                 manager.setAndAllowWhileIdle(
                     AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     deadlineElapsedRealtime,

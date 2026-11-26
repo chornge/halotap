@@ -89,6 +89,32 @@ refuses a tag that disagrees with the catalog.
 
 ### Fixed
 
+- **Apple Watch threw away its notification permission, so refusing it quietly withdrew the
+  one guarantee that platform makes.** Setup asked with a completion handler of `{ _, _ in }`
+  and nothing read the settings back afterwards. That notification is the only part of the
+  breach machinery that works with the app dead, and "a breach is guaranteed to be noticed on
+  Apple Watch" rests on it entirely. Tapping Don't Allow made that sentence false with nothing
+  on screen to say so. The development simulator was found in exactly that state: refused, and
+  nothing anywhere had noticed.
+
+  Settings now says what the notification will do, straight after the contacts and in the same
+  register as "No one will be alerted yet": "On", or what refusing it costs. A watch that never
+  answered the prompt gets a button to ask, because that prompt can still be shown; one that
+  refused is told to turn it on in notification settings, because watchOS shows the prompt once.
+  The answer is read back from the settings rather than taken from the prompt's Bool, since
+  "allowed, with alerts turned off" is a yes that never reaches the wrist.
+
+  The reading is `NotificationReach`, built from two raw values because `UNNotificationSettings`
+  has no public initialiser, so every case is unit tested without a prompt. The three live
+  states were also checked on the simulator by answering the real system prompt: refused, never
+  answered and then allowed from the new button, and allowed.
+
+  **Not done: the time-sensitive interruption level.** A Focus can hold the notification back,
+  and `.timeSensitive` exists to get past that, but it needs an entitlement. Whether a free
+  Apple ID can sign it is unclear, and so is what happens without it: one report has the
+  notification not appearing at all, which is the worst outcome on offer. Both are questions for
+  a real watch and are in `docs/hardware-test-plan.md`.
+
 - **Wear OS asked for notification permission nowhere, so the one notice that admits the app
   stopped covering you could never appear.** `POST_NOTIFICATIONS` was declared in the manifest
   and never requested: `MainActivity` registered a single-permission launcher and used it for

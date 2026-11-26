@@ -213,6 +213,9 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
 
 ## Open decisions
 
+Several of these can only be settled on a real watch. Those questions are collected, with steps
+and the claim each answer would change, in [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
+
 - **The sync transport has not been exercised on paired hardware.** The payload, the
   `DataMap` round trip and the watch applying it are all tested on a device; delivering it
   between a real phone and a real watch is the one link checked only by inspection.
@@ -230,6 +233,9 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
   Halotap their default responder for that session type; a local notification covers the
   rest, and can only buzz rather than send. A breach is guaranteed to be *noticed* on Apple
   Watch, not *sent* — see [SECURITY.md](SECURITY.md).
+  Noticed only if notifications are allowed, which Settings shows, and possibly not through a
+  Focus, which nothing measures yet: `.timeSensitive` would get past one but needs an
+  entitlement a free Apple ID may not be able to sign.
 
   Two parts of that paragraph are measured and one is not. On the simulator a session
   scheduled 90 seconds out fired at 90 seconds, and the SDK's own limit is 36 hours
@@ -269,7 +275,9 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
   clock already counts time the watch spent asleep. What is new: the armed marker has to persist
   an until-time on both platforms, and Wear OS needs a second alarm kind, which means its own
   request code because `BreachAlarms` deliberately uses a constant one so `cancel` addresses
-  what `schedule` set.
+  what `schedule` set. It also needs exact alarms, which the ten-second deadline does not: a
+  fresh install on API 34 is refused them, and the inexact fallback is only on time because
+  AlarmManager leaves an alarm under ten seconds out unfuzzed. A forty-minute one would not be.
 
   Four decisions already reasoned through, recorded so they are not re-litigated:
   - **One session at T plus grace, one notification at T.** Not two scheduling stages.
