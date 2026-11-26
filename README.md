@@ -152,6 +152,24 @@ disarm and cannot speak freely" is not a description of the alarm, it is an inst
 person reading it, and they cannot infer it. It is appended rather than substituted, and both
 editors preview the finished text for every reason before it can be saved.
 
+### Getting to it quickly
+
+An app nobody can open in time is not a safety app. Both watches now have a way in from the
+face itself: a tile on Wear OS, one swipe across, and a WidgetKit complication on Apple Watch,
+one tap. Tapping either opens the hold screen.
+
+**Neither shows whether the watch is armed, on purpose.** It would be the most useful thing on
+that screen and the most dangerous. Neither surface decides when it is redrawn: the system does,
+and WidgetKit budgets it outright. So the only thing either could honestly promise is that its
+text was true at some point, and a face still reading ON WATCH over a session that ended twenty
+minutes ago is a lie exactly where somebody would rely on it, with nothing to tell them. The app
+itself is the only honest answer to "am I covered", so both surfaces exist to reach it rather
+than to replace it. The Wear tile's wording is asserted in a test for that reason.
+
+This also removes a reason to leave the app sitting open, which on Wear OS means
+`FLAG_KEEP_SCREEN_ON` draining the battery for the length of a walk, on an app whose documented
+failure is that a dead watch sends nothing.
+
 **Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
 credentials and reaches everyone. Unconfigured, it reports `NotConfigured`, which is treated as
 a non-event rather than a failure. It is written against a small `HttpPoster` interface, so
@@ -234,10 +252,10 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
   two editors that call them.
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
-- **Launching fast.** A tile, complication, or long-press shortcut beats finding an icon in the
-  dark. It is also the gap people work around by leaving the app open, which on Wear OS means
-  `FLAG_KEEP_SCREEN_ON` burning battery for the length of a walk, and a watch that dies on watch
-  sends nothing.
+- **Launching fast is done; a Wear OS watch-face complication is not.** Wear OS has a tile one
+  swipe from the face, and Apple Watch a WidgetKit complication one tap from it. What is still
+  missing is a Wear OS *complication*, which would be one tap there too. The tile is a swipe
+  plus a tap, and the gap is small enough that it has not been worth a second surface yet.
 - **An expected-return timer, for activities where a finger cannot stay on the screen.**
   Hold-to-arm works because the alarm fires when the user *stops* affirming, which covers being
   grabbed, dropping the watch, or going unconscious with no presence of mind required. Running

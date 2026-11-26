@@ -13,6 +13,33 @@ refuses a tag that disagrees with the catalog.
 
 ### Added
 
+- **A way in from the watch face on both platforms.** The app could only be opened by finding
+  its icon, which on a watch means scrolling a grid in the dark at the moment somebody has
+  decided to walk home a different way. Wear OS now has a tile, one swipe from the face;
+  Apple Watch has a WidgetKit complication, one tap, in the circular, corner, rectangular and
+  inline families. Tapping either opens the hold screen.
+
+  **Neither shows whether the watch is armed, and that is the decision rather than an
+  omission.** A tile or complication reading ON WATCH would be the most useful thing on that
+  screen and the most dangerous: neither surface decides when it is redrawn, the system does,
+  and WidgetKit budgets reloads outright. The only thing either could honestly promise is that
+  its text was true at some point, and a face still reading ON WATCH over a session that ended
+  twenty minutes ago is a lie exactly where somebody would rely on it. The app is the only
+  honest answer to "am I covered". The tile's rendered words are asserted in a test, so adding
+  state has to break it and be argued for; the complication serves a single timeline entry with
+  a `.never` reload policy for the same reason.
+
+  It also removes the reason to leave the app open through a walk, which on Wear OS means
+  `FLAG_KEEP_SCREEN_ON` draining a battery whose failure mode is that no alert is sent at all.
+
+  On Wear the tile is ProtoLayout, because the system renders tiles in its own process, and its
+  colours are read from `Ui.kt` rather than written out again so it cannot drift from the screen
+  it leads to. On Apple Watch it is WidgetKit rather than ClockKit, which is deprecated for new
+  work from watchOS 9, and the extension links no `SharedLogic`: it holds no state and answers
+  no questions, so the Kotlin framework stays out of a second bundle. Its version comes from the
+  same generated `Version.xcconfig` as the app, because an extension whose version disagrees
+  with its container is rejected at upload.
+
 - **The alert message is the user's to write.** What the contacts receive was three fixed
   sentences compiled in. They are deliberately clinical, which is right as a default and wrong
   as the only option: the useful things are the ones the app cannot know, like who to call

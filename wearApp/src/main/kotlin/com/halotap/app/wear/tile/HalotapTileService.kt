@@ -1,7 +1,7 @@
 package com.halotap.app.wear.tile
 
 import androidx.compose.ui.graphics.toArgb
-import androidx.concurrent.futures.ResolvableFuture
+import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
 import androidx.wear.protolayout.DimensionBuilders.expand
@@ -50,8 +50,19 @@ class HalotapTileService : TileService() {
         ResourceBuilders.Resources.Builder().setVersion(RESOURCES_VERSION).build(),
     )
 
-    private fun <T> immediate(value: T): ListenableFuture<T> =
-        ResolvableFuture.create<T>().apply { set(value) }
+    /**
+     * A future that is already finished, because nothing here is computed asynchronously.
+     *
+     * `CallbackToFutureAdapter` rather than `ResolvableFuture`, which is the shorter spelling
+     * and is annotated `@RestrictTo(LIBRARY_GROUP_PREFIX)`: AndroidX-internal, and Android lint
+     * refuses it from app code. The tag is what shows up if one of these is ever left pending,
+     * which these cannot be.
+     */
+    private fun <T : Any> immediate(value: T): ListenableFuture<T> =
+        CallbackToFutureAdapter.getFuture { completer ->
+            completer.set(value)
+            "halotap.tile"
+        }
 
     internal companion object {
 

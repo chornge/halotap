@@ -192,7 +192,7 @@ lint:
 # against one. Regenerating only when something it reads has changed removes that trigger, and
 # saves the work besides.
 #
-# Sources, Tests and UITests are listed as directories on purpose. project.yml globs them, so a file
+# Sources, Tests, UITests and Complication are listed as directories on purpose. project.yml globs them, so a file
 # being added or removed has to regenerate the project or it would never be compiled -- and a
 # directory's timestamp moves when its contents are added or removed, though not when an
 # existing file is merely edited, which is exactly the distinction wanted here.
@@ -202,7 +202,7 @@ WATCH_XCCONFIG := $(WATCH_DIR)/Configuration/Version.xcconfig
 $(WATCH_XCCONFIG): gradle/libs.versions.toml build.gradle.kts
 	./gradlew generateWatchVersionConfig
 
-$(WATCH_PBXPROJ): $(WATCH_DIR)/project.yml $(WATCH_XCCONFIG) $(WATCH_DIR)/Sources $(WATCH_DIR)/Tests $(WATCH_DIR)/UITests
+$(WATCH_PBXPROJ): $(WATCH_DIR)/project.yml $(WATCH_XCCONFIG) $(WATCH_DIR)/Sources $(WATCH_DIR)/Tests $(WATCH_DIR)/UITests $(WATCH_DIR)/Complication
 	cd $(WATCH_DIR) && xcodegen generate
 
 watch-project: $(WATCH_PBXPROJ)

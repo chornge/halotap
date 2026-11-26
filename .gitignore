@@ -24,6 +24,7 @@ node_modules/
 # unmergeable conflicts on every regeneration.
 watchApp/watchApp.xcodeproj/
 watchApp/Info.plist
+watchApp/Complication-Info.plist
 watchApp/Configuration/Version.xcconfig
 
 # Kotlin/Native and Xcode staging
