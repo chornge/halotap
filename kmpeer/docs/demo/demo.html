@@ -73,6 +73,8 @@
   #halo { border-radius: 999px; border: 2px solid #b35cff; }
   #waiting { font-size: 13px; color: var(--muted); transform: translateX(-50%); }
   #transport { left: 425px; width: 338px; top: 352px; text-align: center; font-size: 14px; color: var(--muted); }
+  #watchgroup { inset: 0; transform-origin: 900px 330px; }
+  #same { left: 0; right: 0; top: 574px; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #b35cff; }
   .devlabel { top: 562px; width: 300px; text-align: center; font-size: 15px; font-weight: 500; color: var(--muted); }
 
   #code { left: 50%; top: 600px; transform: translateX(-50%); height: 42px; padding: 0 18px 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 12px;
@@ -116,6 +118,7 @@
     <div class="abs" id="camera"></div>
   </div>
 
+  <div id="watchgroup" class="abs">
   <div id="strap" class="abs"></div>
   <div id="crown" class="abs"></div><div id="button" class="abs"></div>
   <div id="watch" class="abs bezel">
@@ -129,6 +132,8 @@
     </div>
   </div>
 
+  </div>
+
   <div class="abs devlabel" id="plabel" style="left: 150px"></div>
   <div class="abs devlabel" id="wlabel" style="left: 750px"></div>
 
@@ -138,11 +143,12 @@
   <div class="abs chip mono" id="chip2"></div>
   <div class="abs chip mono" id="chip3"></div>
 
+  <div id="same" class="abs">✓ same code</div>
   <div id="code" class="abs"><span id="side"></span><span id="src" class="mono"></span></div>
 </div>
 
 <script>
-const DURATION = 16;
+const DURATION = 18;
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -185,7 +191,8 @@ function code(src) {
 }
 
 // Scenes, in seconds.
-const A = 0, B = 3.6, M = 7.2, Cs = 8.4, Dd = 12.2, R = 15.2;
+const A = 0, B = 3.6, M = 7.2, Cs = 10.4, Dd = 14.2, R = 17.2;
+const FLIP = 0.9;
 const CAPTIONS = [
   [A, "Set it on the phone, use it on the watch"],
   [B, "Last write wins"],
@@ -193,6 +200,20 @@ const CAPTIONS = [
   [Cs, "Delivered when the watch is back"],
   [Dd, "And from the watch to the phone"],
 ];
+
+function flip(t, start) {
+  const k = lin(t, start, start + FLIP);
+  const angle = k < 0.5
+    ? 90 * (1 - Math.cos(k * Math.PI))
+    : 90 * (1 - Math.sin((k - 0.5) * Math.PI));
+  return { angle: k <= 0 || k >= 1 ? 0 : angle, swapped: k >= 0.5 ? 1 : 0 };
+}
+
+function turn(el, angle) {
+  const shade = 1 - 0.35 * Math.sin(angle * Math.PI / 180);
+  el.style.transform = angle ? `perspective(1100px) rotateY(${angle}deg)` : "none";
+  el.style.filter = angle ? `brightness(${shade})` : "none";
+}
 
 function show(el, o) { el.style.opacity = o; el.style.visibility = o <= 0.001 ? "hidden" : "visible"; }
 
@@ -243,14 +264,16 @@ function render(t) {
   $("caption").textContent = CAPTIONS[ci][1];
   show($("caption"), Math.min(ramp(t, cStart, cStart + 0.3), 1 - ramp(t, cEnd - 0.25, cEnd)) || (ci === 0 && t < 0.3 ? 1 : 0));
 
-  // Platform: Wear OS, then Apple from the morph on.
-  const m = ramp(t, M, M + 0.9);
+  const phoneFlip = flip(t, M + 0.5), watchFlip = flip(t, M + 0.8);
+  const mp = phoneFlip.swapped, m = watchFlip.swapped;
   const phone = $("phone");
-  phone.style.borderRadius = `${mix(38, 44, m)}px`;
-  phone.querySelector(".screen").style.borderRadius = `${mix(29, 35, m)}px`;
+  turn(phone, phoneFlip.angle);
+  turn($("watchgroup"), watchFlip.angle);
+  phone.style.borderRadius = `${mix(38, 44, mp)}px`;
+  phone.querySelector(".screen").style.borderRadius = `${mix(29, 35, mp)}px`;
   const cam = $("camera");
-  cam.style.width = `${mix(12, 74, m)}px`; cam.style.height = `${mix(12, 22, m)}px`; cam.style.borderRadius = `${mix(6, 11, m)}px`;
-  cam.style.top = `${mix(19, 17, m)}px`;
+  cam.style.width = `${mix(12, 74, mp)}px`; cam.style.height = `${mix(12, 22, mp)}px`; cam.style.borderRadius = `${mix(6, 11, mp)}px`;
+  cam.style.top = `${mix(19, 17, mp)}px`;
 
   const ww = mix(254, 230, m), wh = mix(254, 272, m), wr = mix(127, 66, m);
   const watch = $("watch");
@@ -262,13 +285,17 @@ function render(t) {
   Object.assign($("button").style, { left: `${900 + ww / 2 - 3}px`, top: `${mix(330, 330, m)}px`, width: `${mix(0, 8, m)}px`, height: `${mix(0, 50, m)}px`, opacity: m });
   $("strap").style.width = `${mix(150, 140, m)}px`; $("strap").style.left = `${900 - mix(150, 140, m) / 2}px`;
 
-  // Labels swap halfway through the morph.
-  const apple = t >= M + 0.45;
-  $("plabel").textContent = apple ? "iPhone" : "Android phone";
-  $("wlabel").textContent = apple ? "Apple Watch" : "Wear OS watch";
-  $("transport").textContent = apple ? "WatchConnectivity" : "Wearable Data Layer";
-  const swap = within(t, M, M + 0.9) ? Math.abs(Math.cos(Math.PI * lin(t, M, M + 0.9))) : 1;
-  [$("plabel"), $("wlabel"), $("transport")].forEach((el) => show(el, swap));
+  $("plabel").textContent = mp ? "iPhone" : "Android phone";
+  $("wlabel").textContent = m ? "Apple Watch" : "Wear OS watch";
+  $("transport").textContent = m ? "WatchConnectivity" : "Wearable Data Layer";
+  show($("plabel"), Math.cos(phoneFlip.angle * Math.PI / 180));
+  show($("wlabel"), Math.cos(watchFlip.angle * Math.PI / 180));
+  show($("transport"), Math.cos(watchFlip.angle * Math.PI / 180));
+
+  const same = within(t, M, Cs) ? Math.min(ramp(t, M + 0.35, M + 0.65), 1 - ramp(t, Cs - 0.3, Cs)) : 0;
+  show($("same"), same);
+  $("code").style.boxShadow = `0 0 0 1px var(--pill-edge), 0 0 0 ${2 * same}px rgba(179, 92, 255, ${0.9 * same}), ` +
+    `0 0 ${28 * same}px rgba(179, 92, 255, ${0.45 * same})`;
 
   // Phone state.
   const miOn = ramp(t, 0.55, 0.8);
