@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -25,10 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.halotap.app.DisarmSecret
 import com.halotap.app.BreachReason
 import com.halotap.app.escalation.BreachMessages
 import com.halotap.app.escalation.ChannelForm
@@ -66,7 +63,6 @@ fun SetupScreen(
             )
         }
 
-        PinCard(settings = settings, store = store, onChanged = onSettingsChanged)
         ContactsCard(
             contacts = settings.contacts,
             onAdd = onPickContact,
@@ -152,46 +148,6 @@ private fun AlertMessageCard(
                     enabled = settings.alertMessage != null,
                 ) { Text("Use default") }
             }
-        }
-    }
-}
-
-@Composable
-private fun PinCard(settings: HalotapSettings, store: SettingsStore, onChanged: () -> Unit) {
-    var entry by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Disarm PIN", style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (settings.isConfigured) "A PIN is set." else "No PIN set. The watch cannot arm.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            OutlinedTextField(
-                value = entry,
-                onValueChange = { entry = it.filter(Char::isDigit); error = null },
-                label = { Text("New PIN") },
-                singleLine = true,
-                isError = error != null,
-                supportingText = error?.let { { Text(it) } },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = {
-                    // DisarmSecret owns the PIN rules; the UI does not restate them.
-                    runCatching { DisarmSecret.ofPin(entry) }
-                        .onSuccess {
-                            store.saveSecret(it)
-                            entry = ""
-                            onChanged()
-                        }
-                        .onFailure { error = it.message }
-                },
-                enabled = entry.isNotEmpty(),
-            ) { Text("Save PIN") }
         }
     }
 }

@@ -44,14 +44,11 @@ If the watch dies while on watch, no alert is sent — nothing runs on a powered
 Halotap warns below 15% battery and, on the next boot, tells you it stopped watching rather
 than letting you assume it had you covered.
 
-An interruption is not a release, and it does not end the watch either: the armed moment is
-persisted, so a call that tears the app down leaves you still on watch when you return. The
-marker is dropped after an hour or a reboot, so a walk that ended days ago cannot arm the app
-behind your back.
-
 An interruption is not a release. If the screen is taken — an incoming call, a wrist dropping —
-the session stays armed rather than starting a challenge nobody can see. A tap releases
-normally once you are back. Only a genuine lift of the finger ends the hold.
+the session stays armed rather than starting a challenge nobody can see; once you are back, a
+tap releases normally. Even a call that tears the app down leaves you on watch, because the
+armed moment is persisted. That marker is dropped after an hour or a reboot, so a walk that
+ended days ago cannot arm the app behind your back.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself — `WKApplication` exposes no such call and `exit()` is forbidden by the HIG —
@@ -208,7 +205,9 @@ flow instead of arming — a compiled-in fallback is exactly the thing that ends
 
 - **On the watch**, first run asks for a PIN twice. A PIN mistyped once during setup is one the
   user cannot enter under pressure later, and the only way out of that would be clearing app
-  data. The optional duress code is set here too, from Settings.
+  data. The optional duress code is set here too, from Settings. Changing either code later
+  asks for the current PIN first, so someone holding the unlocked watch cannot swap in codes of
+  their own before the next walk.
 - **On the phone** (`androidApp`), choose emergency contacts and an optional alert endpoint.
   This lives on the phone because neither watch can do it: Wear OS has no contact picker and
   watchOS ships no `ContactsUI`. It uses the system picker rather than `READ_CONTACTS`, so the
@@ -337,8 +336,6 @@ and the claim each answer would change, in [docs/hardware-test-plan.md](docs/har
   **If a Wear haptic is ever added, a duress breach must stay silent.** A buzz is as observable
   as a pixel: if duress taps the wrist and an ordinary disarm does not, an onlooker who sees it
   twice has learned the tell. The duress UI test compares rendered trees and cannot see this.
-- **Changing the PIN does not ask for the old one.** Anyone holding the unlocked watch can set
-  their own PIN and duress code from Settings, which defeats the duress code for the next walk.
 - **The alert screen does not survive a force-quit.** Killing the app returns it to standby
   with the red screen gone, and no in-app gate can prevent that. The *delay* is no longer
   skippable with it — the wrong-code count and its doubling wait are persisted, so relaunching

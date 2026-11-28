@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.halotap.app.CodeGate
 import com.halotap.app.settings.AndroidArmedMarkerStore
 import com.halotap.app.settings.AndroidStandDownPenaltyStore
 import com.halotap.app.settings.ArmedMarkerStore
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = settings,
                         lastAlert = store.loadLastAlert(),
+                        codeGate = remember(secret) { CodeGate(secret, standDownPenalties) },
                         onSecretChanged = { chosen ->
                             store.saveSecret(chosen)
                             settings = store.load()

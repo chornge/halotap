@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var editingMessage = false
     @State private var editing: CodeEditorView.Mode?
     @State private var lastAlert: AlertRecord?
+    private let penalties = UserDefaultsStandDownPenaltyStore(defaults: .standard)
     #if DEBUG
     @State private var showingClockProbe = false
     #endif
@@ -133,8 +134,7 @@ struct SettingsView: View {
                 }
                 if settings.duressSecret != nil {
                     Button("Remove duress code", role: .destructive) {
-                        store.saveDuressSecret(secret: nil)
-                        reload()
+                        editing = .removeDuress
                     }
                     .font(.system(size: 13))
                 }
@@ -153,15 +153,19 @@ struct SettingsView: View {
             #endif
         }
         .sheet(item: $editing) { mode in
-            CodeEditorView(mode: mode) { done in
-                switch mode {
-                case .changePin:
-                    // Only the PIN: a duress code already set must survive a PIN change.
-                    store.saveSecret(secret: done.secret)
-                case .setDuress:
-                    store.saveDuressSecret(secret: done.duress)
+            if let secret = settings.secret {
+                CodeEditorView(mode: mode, gate: CodeGate(secret: secret, penalties: penalties)) { done in
+                    switch mode {
+                    case .changePin:
+                        // Only the PIN: a duress code already set must survive a PIN change.
+                        if let done { store.saveSecret(secret: done.secret) }
+                    case .setDuress:
+                        if let done { store.saveDuressSecret(secret: done.duress) }
+                    case .removeDuress:
+                        store.saveDuressSecret(secret: nil)
+                    }
+                    reload()
                 }
-                reload()
             }
         }
         .sheet(isPresented: $editingMessage) {
