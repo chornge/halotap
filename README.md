@@ -102,6 +102,7 @@ make watch-build    # regenerate the Xcode project and build for the watch simul
 make test-watch     # watch unit and UI tests on the watch simulator
 make phone-build    # the iPhone app, with the watch app inside it
 make pair-check     # iPhone -> watch over WatchConnectivity, on paired simulators
+make wear-pair-check # phone -> watch over the Data Layer, on paired emulators (see below)
 make test-device    # Wear unit and UI tests on a connected watch or emulator
 ```
 
@@ -232,12 +233,18 @@ is the right failure: better to re-run setup than to arm with a PIN nobody remem
 Several of these can only be settled on a real watch. Those questions are collected, with steps
 and the claim each answer would change, in [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
-- **Neither sync transport has been exercised on paired hardware.** On Wear OS the payload,
-  the `DataMap` round trip and the watch applying it are tested on a device. On Apple Watch the
-  payload is tested through the binary property-list format WatchConnectivity carries, and
-  `make pair-check` sends it from an iPhone simulator to a paired watch simulator, where it is
-  applied and survives a relaunch. Delivery between a real phone and a real watch is the one
-  link still unproven on either platform.
+- **Neither sync transport has been exercised on paired hardware.** Both have been between
+  paired emulators. `make wear-pair-check` sends settings from a phone emulator over the real
+  Data Layer to a Wear emulator whose app is closed, then sends again while the watch is
+  unreachable and confirms the change arrives once it is back. `make pair-check` sends the
+  iPhone's channel to a paired watch simulator, where it is applied and survives a relaunch.
+  Delivery between a real phone and a real watch is the link still unproven on either platform.
+  On Wear OS a watch with its own internet connection also gets the settings through Google's
+  cloud relay when it is away from the phone, so only airplane mode makes it truly unreachable.
+
+  The emulator pair takes one setup: `make android-avd`, boot both emulators, sign in to the
+  Play Store on the phone and install the Google Pixel Watch app, then `make wear-pair` and
+  answer its prompts. The pairing lasts; after a restart `make wear-pair` only reconnects it.
 - **Wear OS cannot edit the alert message on the watch.** It is prose, and there is no
   sensible way to type a sentence on a watch, so the phone writes it and the watch shows it
   read-only, exactly as with contacts. Apple Watch edits its own by dictation, and its iPhone

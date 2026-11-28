@@ -54,8 +54,10 @@ not surprises:
   each value is bound to the preference key it is stored under so the ciphertexts cannot be
   swapped for one another. A key-derivation function would be stronger and is open work.
 - **The phone-to-watch sync has not been exercised on paired hardware.** The payload, the
-  `DataMap` round trip and the watch applying it are covered by tests on a device; delivery
-  between a real phone and a real watch is checked only by inspection. A watch that never
+  `DataMap` round trip and the watch applying it are covered by tests on a device, and delivery
+  over the real Data Layer between paired emulators by `make wear-pair-check`, including to a
+  closed watch app and after a disconnect; between a real phone and a real watch it is not yet
+  tested. A watch that never
   receives its contacts has nobody to alert, and says so on its own settings screen.
 - **Clearing the alert screen is cosmetic, and a force-quit does it for free.** Standing down
   needs the disarm PIN — the duress code is refused — and wrong codes buy a doubling delay, up
