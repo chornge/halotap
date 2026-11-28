@@ -15,7 +15,6 @@ struct SettingsView: View {
     @State private var editingMessage = false
     @State private var editing: CodeEditorView.Mode?
     @State private var lastAlert: AlertRecord?
-    /// The alert screen's store: a wrong current PIN here lengthens the same wait.
     private let penalties = UserDefaultsStandDownPenaltyStore(defaults: .standard)
     #if DEBUG
     @State private var showingClockProbe = false

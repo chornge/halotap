@@ -1,16 +1,11 @@
 import SwiftUI
 import SharedLogic
 
-/// Changing the PIN, or setting or removing a duress code, after first run. Asks for the current
-/// PIN first, through `CodeGate`, then drives the same `PinSetupFlow` as setup, so a PIN change is
-/// confirmed twice and a duress code matching the PIN is refused.
 struct CodeEditorView: View {
 
     enum Mode: Identifiable {
         case changePin
-        /// Carries the current secret so a new duress code can be checked against it.
         case setDuress(current: DisarmSecret)
-        /// Needs no editor: done the moment the current PIN is entered.
         case removeDuress
 
         var id: String {
@@ -24,7 +19,6 @@ struct CodeEditorView: View {
 
     let mode: Mode
     let gate: CodeGate
-    /// Nil for `.removeDuress`, which chooses no new code.
     let onSaved: (PinSetupStateComplete?) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -63,7 +57,6 @@ struct CodeEditorView: View {
                     onBackspace: { entry = String(entry.dropLast()) }
                 )
             } else {
-                // Mirrors the alert screen's stand-down entry, wait included: both spend one penalty.
                 PinKeypad(
                     entry: entry,
                     caption: wait > 0 ? "Wait \(wait)s" : wrong ? "Wrong PIN" : "Current PIN",
@@ -83,7 +76,7 @@ struct CodeEditorView: View {
     }
 
     private func enterCurrent(_ digit: Character) {
-        // Swallowed during the wait, so a code typed early cannot spend the next attempt.
+        // Swallowed, not queued: a code typed early would spend the next attempt.
         guard wait == 0 else { return }
         entry.append(digit)
         guard entry.count >= pinLength else { return }

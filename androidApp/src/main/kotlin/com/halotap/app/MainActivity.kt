@@ -30,8 +30,7 @@ class MainActivity : ComponentActivity() {
         val store = KeystoreSettingsStore(applicationContext)
         val publisher = SettingsPublisher(applicationContext)
 
-        // Both codes live only on the watch; never keep a copy at rest on the phone. Earlier
-        // versions saved a PIN here that nothing read.
+        // Both codes live only on the watch: clear any copy at rest here.
         store.saveSecret(secret = null)
         store.saveDuressSecret(secret = null)
 

@@ -76,7 +76,6 @@ class CodeGateTest {
 
     @Test
     fun aWaitFromBeforeARebootIsDropped() {
-        // A deadline further out than the longest penalty can only be a previous boot's clock.
         val penalties = InMemoryStandDownPenaltyStore(failures = 3, readyAtMillis = 1_000_000)
         val gate = CodeGate(secret, penalties)
 

@@ -2,26 +2,16 @@ package com.halotap.app
 
 import com.halotap.app.settings.StandDownPenaltyStore
 
-/**
- * Asks for the current PIN before the PIN or the duress code is changed. Without it, anyone
- * holding the unlocked watch could set codes of their own and defeat the duress code on the next
- * walk.
- *
- * Wrong entries add to the alert screen's persisted, doubling wait, so guessing here is no
- * cheaper than guessing there. The duress code does not open it, as it does not stand an alert
- * down.
- */
+/** Shares the alert screen's penalty store, so guessing here is no cheaper than there. */
 class CodeGate(
     private val secret: DisarmSecret,
     private val penalties: StandDownPenaltyStore,
 ) {
 
-    /** How long before another entry will be looked at; zero when it will. */
     fun waitMillis(nowMillis: Long): Long =
         (StandbySession.standDownReadyAt(penalties.loadReadyAtMillis(), nowMillis) - nowMillis)
             .coerceAtLeast(minimumValue = 0L)
 
-    /** True when [entry] is the current PIN. An entry made during the wait is not looked at. */
     fun unlock(entry: String, nowMillis: Long): Boolean {
         if (waitMillis(nowMillis) > 0) return false
 

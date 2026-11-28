@@ -39,7 +39,6 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
 
-/** Contacts and the alert message are read-only here; the phone sets them. */
 @Composable
 fun SettingsScreen(
     settings: HalotapSettings,
@@ -72,7 +71,6 @@ fun SettingsScreen(
                     onClose = onClose,
                 )
 
-                // Every change to a code is made by someone who knows the current PIN.
                 else -> if (!unlocked) {
                     CurrentPinPane(
                         gate = codeGate,
@@ -121,7 +119,6 @@ private fun Editor(
             },
         )
 
-        // Removing needs no editor: it is done the moment the current PIN is entered.
         is Editing.RemoveDuress -> Unit
     }
 }
@@ -132,7 +129,6 @@ private sealed interface Editing {
     data object RemoveDuress : Editing
 }
 
-/** Mirrors the alert screen's stand-down entry, wait included, since both spend one penalty. */
 @Composable
 private fun CurrentPinPane(gate: CodeGate, onUnlocked: () -> Unit) {
     var entry by remember { mutableStateOf("") }
@@ -156,7 +152,7 @@ private fun CurrentPinPane(gate: CodeGate, onUnlocked: () -> Unit) {
         },
         captionTint = if (waitSeconds > 0 || wrong) Alert else Dim,
         onDigit = { digit ->
-            // Swallowed during the wait, so a code typed early cannot spend the next attempt.
+            // Swallowed, not queued: a code typed early would spend the next attempt.
             if (waitSeconds == 0) {
                 entry += digit
                 if (entry.length >= PIN_LENGTH) {

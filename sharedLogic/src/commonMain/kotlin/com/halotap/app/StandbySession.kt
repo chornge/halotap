@@ -199,7 +199,6 @@ class StandbySession(
         /** At this ceiling, ten thousand four-digit guesses take about a week. */
         const val MAX_STAND_DOWN_PENALTY_MILLIS: Long = 60_000
 
-        /** The wait after the [failures]th wrong code in a row. */
         fun penaltyMillis(failures: Int): Long {
             var penalty = FIRST_STAND_DOWN_PENALTY_MILLIS
             repeat(times = failures - 1) {

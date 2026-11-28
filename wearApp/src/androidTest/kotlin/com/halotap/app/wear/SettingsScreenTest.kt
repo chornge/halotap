@@ -18,10 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Every change to a code goes through the current PIN. The clock is frozen because the wait
- * caption ticks forever, which would keep `waitForIdle` waiting.
- */
+/** Frozen clock: the wait caption ticks forever, which would keep `waitForIdle` waiting. */
 @RunWith(AndroidJUnit4::class)
 class SettingsScreenTest {
 
@@ -135,7 +132,6 @@ class SettingsScreenTest {
         }
     }
 
-    /** One tick of the wait caption's loop, plus recomposition. */
     private fun settle() {
         compose.mainClock.advanceTimeBy(milliseconds = 250)
         compose.waitForIdle()
