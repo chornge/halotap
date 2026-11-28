@@ -250,7 +250,14 @@ must not claim the contacts were reached.
 
 ### W5. Sync between a real phone and a real watch
 
-The one link checked only by inspection.
+`make wear-pair-check` runs both steps between paired emulators, and they pass: settings reach
+a closed watch app within seconds, and a change made while the watch is unreachable arrives
+seconds after it reconnects. This checks the same over a real Bluetooth link.
+
+A watch with its own Wi-Fi or LTE still gets Data Layer items through Google's cloud relay when
+it is away from the phone, which the emulators showed: with only their direct link cut, the
+change arrived anyway. So step 2 needs airplane mode, and a delivery while the watch is merely
+out of Bluetooth range is expected, not a failure.
 
 **Changes:** README and SECURITY.md, "has not been exercised on paired hardware".
 

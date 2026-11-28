@@ -117,7 +117,8 @@ kotlinx-coroutines: `suspend` is stdlib, and every platform callback maps onto a
 ## Status
 
 Used by Halotap on both platforms. Tested on the JVM, the iOS and watchOS simulators, a Wear OS
-emulator, and a paired iPhone and Apple Watch simulator. **Not yet tested between real paired
+emulator, a phone and Wear OS emulator paired over the real Data Layer, and a paired iPhone and
+Apple Watch simulator. **Not yet tested between real paired
 devices**, which is the step before it leaves Halotap's repo and is published as
 `io.github.chornge:kmpeer`.
 

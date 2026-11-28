@@ -1,0 +1,145 @@
+#!/bin/bash
+#
+# W5 on emulators: settings the phone app saves cross the real Data Layer to a watch app that
+# is not running, and changes made while the watch is unreachable arrive once it is back.
+# Needs a pair bridged by wear-pair.sh, and the debug build of both apps (the phone's test
+# receiver exists only there).
+#
+#   wear-pair-check.sh <phone.apk> <watch.apk> [phone-serial] [watch-serial]
+set -euo pipefail
+
+ADB=${ADB:-adb}
+APP_ID=com.halotap.app
+WATCH_ACTIVITY=$APP_ID/$APP_ID.wear.MainActivity
+HOST_PORT=${WEAR_PAIR_PORT:-5602}
+TIMEOUT=${WEAR_PAIR_CHECK_TIMEOUT:-120}
+# Long enough that an item sent over a bridge still up would have landed; it lands in seconds.
+OFFLINE_WAIT=${WEAR_PAIR_OFFLINE_WAIT:-20}
+
+PHONE_APK=$1
+WATCH_APK=$2
+PHONE=${3:-}
+WATCH=${4:-}
+if [ -z "$PHONE" ] || [ -z "$WATCH" ]; then
+  for serial in $("$ADB" devices | awk 'NR > 1 && $2 == "device" { print $1 }'); do
+    if "$ADB" -s "$serial" shell getprop ro.build.characteristics | grep -q watch; then
+      WATCH=${WATCH:-$serial}
+    else
+      PHONE=${PHONE:-$serial}
+    fi
+  done
+fi
+[ -n "$PHONE" ] && [ -n "$WATCH" ] || { echo "error: needs a running phone and watch" >&2; exit 1; }
+echo "note: phone $PHONE, watch $WATCH"
+
+pairing_status() {
+  "$ADB" -s "$PHONE" shell am broadcast -a com.google.android.gms.wearable.EMULATOR \
+    --es operation get-pairing-status
+}
+refresh() {
+  "$ADB" -s "$WATCH" shell am broadcast -a com.google.android.gms.wearable.EMULATOR \
+    --es operation refresh-emulator-connection >/dev/null
+}
+watch_node=$("$ADB" -s "$WATCH" shell am broadcast -a com.google.android.gms.wearable.EMULATOR \
+  --es operation get-pairing-status | sed -nE 's/.*Local:\[([A-Za-z0-9_.-]+)\].*/\1/p' | head -1)
+
+# Peer:[node,connected,enabled]. The order is not documented; a disconnect flips the second.
+# Deadlines are wall-clock: on a loaded emulator one adb call can take longer than the poll.
+await_link() {
+  local wanted=$1 deadline=$((SECONDS + TIMEOUT))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if pairing_status | grep -q "Peer:\[$watch_node,$wanted,true\]"; then return 0; fi
+    sleep 2
+  done
+  echo "FAIL: the phone never saw the watch connected=$wanted within ${TIMEOUT}s" >&2
+  return 1
+}
+
+[ -n "$watch_node" ] && await_link true || { echo "error: not paired. Run: make wear-pair" >&2; exit 1; }
+
+"$ADB" -s "$PHONE" install -r "$PHONE_APK" >/dev/null
+"$ADB" -s "$WATCH" install -r "$WATCH_APK" >/dev/null
+
+# Opened once, as at setup: a never-launched app is in the stopped state, which no real user's
+# watch app is in, and Play services will not start a stopped app's listener.
+"$ADB" -s "$WATCH" shell am start -W -n "$WATCH_ACTIVITY" >/dev/null
+"$ADB" -s "$WATCH" shell input keyevent KEYCODE_HOME
+# Screen off, as a watch mostly is. An emulator drawing its watch face starves everything else,
+# and its log churns fast enough to push out the line this check waits for.
+"$ADB" -s "$WATCH" shell input keyevent KEYCODE_SLEEP
+
+# `am kill` only stops a process that is idle in the background, and one that just delivered a
+# payload is still finishing its service, so it is retried. Never force-stop: a force-stopped
+# app is in the stopped state, where Play services will not wake it, unlike any real closed app.
+watch_app_down() {
+  local deadline=$((SECONDS + 30))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    "$ADB" -s "$WATCH" shell am kill "$APP_ID"
+    "$ADB" -s "$WATCH" shell pidof "$APP_ID" >/dev/null || return 0
+    sleep 2
+  done
+  echo "FAIL: the watch app is still running, so delivery to a closed app is not being tested" >&2
+  exit 1
+}
+
+send() {
+  "$ADB" -s "$WATCH" logcat -c
+  "$ADB" -s "$PHONE" shell am broadcast -n "$APP_ID/.sync.SyncTestReceiver" "$@" >/dev/null
+}
+
+applied() {
+  "$ADB" -s "$WATCH" logcat -d -s HalotapSync:I | grep -q "settings applied from the phone, $1 contact(s)"
+}
+
+await_applied() {
+  local contacts=$1 start=$SECONDS
+  while [ "$SECONDS" -lt "$((start + TIMEOUT))" ]; do
+    if applied "$contacts"; then
+      echo "ok:   watch applied $contacts contact(s) after $((SECONDS - start))s"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "FAIL: the watch never applied $contacts contact(s) within ${TIMEOUT}s" >&2
+  "$ADB" -s "$PHONE" logcat -d -s HalotapSync >&2 || true
+  exit 1
+}
+
+echo "--- connected, watch app closed: two contacts, a message and a webhook"
+watch_app_down
+send --ei contacts 2 --es message "Pair check" --es webhook https://example.test/hook
+await_applied 2
+
+reconnect() {
+  "$ADB" -s "$WATCH" shell cmd connectivity airplane-mode disable
+  "$ADB" -s "$WATCH" reverse tcp:5601 "tcp:$HOST_PORT" >/dev/null
+  refresh
+}
+
+# Airplane mode as well as the bridge: with only the bridge gone, the Data Layer still reaches
+# the watch through Google's cloud node, as it does for a real watch on Wi-Fi.
+echo "--- disconnected: one contact"
+trap 'reconnect >/dev/null 2>&1' EXIT
+"$ADB" -s "$WATCH" shell cmd connectivity airplane-mode enable
+"$ADB" -s "$WATCH" reverse --remove tcp:5601
+refresh
+await_link false || exit 1
+watch_app_down
+send --ei contacts 1
+sleep "$OFFLINE_WAIT"
+if applied 1; then
+  echo "FAIL: the change arrived while the watch was disconnected, so the bridge never went down" >&2
+  exit 1
+fi
+echo "ok:   nothing arrived in ${OFFLINE_WAIT}s offline"
+reconnect
+await_link true || exit 1
+await_applied 1
+
+# The stamp exists for this case: without it, a payload that only removed was never delivered.
+echo "--- connected: the last contact removed"
+watch_app_down
+send --ei contacts 0
+await_applied 0
+
+echo "wear-pair-check passed: the phone's settings reached a closed watch app, and survived a disconnect"
