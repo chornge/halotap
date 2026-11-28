@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Texts the contacts for a watch with no radio. Asked for in the app, never at install. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
 
-    <!-- Optional, or Play would hide the app from tablets that could still hold the contacts. -->
+    <!-- Optional, or Play hides the app from phones and tablets without a radio. -->
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
@@ -26,10 +25,7 @@
             </intent-filter>
         </activity>
 
-        <!--
-          Exported because Play services delivers Data Layer events from outside the app; the
-          filter limits it to breaches the watch hands over.
-        -->
+        <!-- Exported: Play services delivers Data Layer events from outside the app. -->
         <service
             android:name=".sync.BreachRelayService"
             android:exported="true">

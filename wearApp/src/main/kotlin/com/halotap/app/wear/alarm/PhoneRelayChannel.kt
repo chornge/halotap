@@ -7,13 +7,8 @@ import com.halotap.app.escalation.PhoneRelay
 import com.halotap.app.escalation.RelayedBreach
 import io.github.chornge.kmpeer.PeerLink
 
-/**
- * Hands the breach to the phone to text, for a watch that cannot text itself. Unconfirmed at
- * best: the Data Layer taking it says nothing about the phone, or its radio, having sent it.
- */
 class PhoneRelayChannel(
     private val link: PeerLink,
-    /** The breach's token, so the phone texts a breach once however often it is handed over. */
     private val token: Long,
 ) : EscalationChannel {
 
@@ -27,8 +22,8 @@ class PhoneRelayChannel(
             occurredAtMillis = context.occurredAtMillis,
             message = context.message,
         )
-        // A failure throws, which the Escalator records as Failed and the worker retries.
         link.publish(PhoneRelay.BREACH_PATH, PhoneRelay.encodeBreach(breach))
+        // Never Delivered: the Data Layer taking it says nothing about the phone having texted.
         return EscalationOutcome.Unconfirmed("handed to the phone to text")
     }
 

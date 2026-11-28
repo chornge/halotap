@@ -81,7 +81,6 @@ class MainActivity : ComponentActivity() {
             } else {
                 var showingSettings by remember { mutableStateOf(false) }
                 if (showingSettings) {
-                    // The phone's last word on whether it may text for this watch; null until read.
                     var phoneTexts by remember { mutableStateOf<Boolean?>(null) }
                     LaunchedEffect(Unit) { phoneTexts = PhoneCapability.read(applicationContext) }
 

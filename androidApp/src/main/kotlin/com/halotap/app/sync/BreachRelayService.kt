@@ -15,11 +15,6 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 
-/**
- * Texts the contacts when a watch that cannot text hands its breach over. A service, so it works
- * with the phone app closed; it holds its background thread until the radio has answered, so the
- * process is not let go mid-send.
- */
 class BreachRelayService : PeerListenerService() {
 
     override fun onReceive(path: String, payload: Map<String, Any?>) {
@@ -43,14 +38,14 @@ class BreachRelayService : PeerListenerService() {
         }
         val outcome = awaitSend { SmsEscalationChannel(applicationContext).text(contacts, text) }
 
-        // Marked after the attempt, whatever it was: if the process dies mid-send, texting twice
-        // on a redelivery beats never texting.
+        // After the attempt: texting twice on a redelivery beats never texting.
         relayed.edit().putLong(KEY_LAST_TOKEN, breach.token).apply()
 
         // Counts and outcomes only: never log the numbers or the message.
         Log.i(TAG, "breach relayed: ${outcome.label()} to ${contacts.size} contact(s)")
     }
 
+    // Blocks the listener thread: returning early would let the process go mid-send.
     private fun awaitSend(send: suspend () -> EscalationOutcome): EscalationOutcome {
         val done = CountDownLatch(1)
         var outcome: EscalationOutcome = EscalationOutcome.Unconfirmed("still sending")
@@ -76,7 +71,7 @@ class BreachRelayService : PeerListenerService() {
         const val PREFERENCES = "halotap.relay"
         const val KEY_LAST_TOKEN = "lastToken"
 
-        /** Past the SMS channel's own 30 s wait for the radio, so that wait always decides. */
+        // Past the SMS channel's own 30 s wait, so that wait always decides.
         const val SEND_WAIT_SECONDS = 45L
     }
 }

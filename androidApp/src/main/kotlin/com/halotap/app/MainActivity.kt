@@ -27,7 +27,6 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var publisher: SettingsPublisher
 
-    /** Whether this phone may text for the watch; re-read on resume, since it is granted outside. */
     private var textingAllowed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {

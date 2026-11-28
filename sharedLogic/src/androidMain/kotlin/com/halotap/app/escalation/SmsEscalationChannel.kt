@@ -38,7 +38,6 @@ class SmsEscalationChannel(
     override suspend fun escalate(context: BreachContext): EscalationOutcome =
         text(context.contacts, context.message)
 
-    /** For a message already worded elsewhere, as when the phone texts for its watch. */
     suspend fun text(contacts: List<EmergencyContact>, message: String): EscalationOutcome =
         suspendCoroutine { continuation ->
             // Off the caller's thread: this blocks waiting on the radio.

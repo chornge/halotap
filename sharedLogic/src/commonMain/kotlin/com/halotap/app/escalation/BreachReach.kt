@@ -1,18 +1,9 @@
 package com.halotap.app.escalation
 
-/**
- * What a breach will actually do, in the words the Wear OS settings screen shows. A watch that
- * looks ready but can reach no one is the worst failure this app can have, so the gap is said
- * outright rather than left for the wearer to discover during an emergency.
- */
 object BreachReach {
 
     data class Line(val text: String, val warning: Boolean = false)
 
-    /**
-     * [watchTexts] is whether this watch has a radio and a SIM ready. [phoneTexts] is the phone's
-     * last word on whether it may text, or null if it has never said.
-     */
     fun wearOs(
         contactCount: Int,
         watchTexts: Boolean,

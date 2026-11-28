@@ -67,8 +67,6 @@ class EscalationWorker internal constructor(
         // The hold is over however this ends; the marker must not re-arm the app on next launch.
         markers.save(sinceMillis = null)
 
-        // A watch that cannot text hands the breach to its phone instead: its own SMS channel
-        // could only fail, and the phone usually has a radio and is usually in reach.
         val texting = if (WatchRadio.canText(applicationContext)) {
             SmsEscalationChannel(applicationContext)
         } else {

@@ -31,7 +31,6 @@ class SettingsPublisher(context: Context) {
             )
     }
 
-    /** Tells the watch whether this phone may text for it, for the watch's settings screen. */
     fun publishTexting(allowed: Boolean) {
         suspend { link.publish(PhoneRelay.CAPABILITY_PATH, PhoneRelay.encodeCapability(allowed)) }
             .startCoroutine(

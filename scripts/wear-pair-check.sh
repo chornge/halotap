@@ -143,8 +143,6 @@ watch_app_down
 send --ei contacts 0
 await_applied 0
 
-# The emulator watch has no radio, so its breach must go through the phone. A real breach, run
-# by the escalation worker, not a hand-built payload.
 echo "--- watch breach, texted by the phone"
 "$ADB" -s "$PHONE" shell pm grant "$APP_ID" android.permission.SEND_SMS
 watch_app_down

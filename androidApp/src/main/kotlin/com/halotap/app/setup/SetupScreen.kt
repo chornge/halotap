@@ -155,10 +155,6 @@ private fun AlertMessageCard(
     }
 }
 
-/**
- * Most Wear OS watches have no radio, so without this a breach on one texts no one. The watch's
- * settings say which way it will go, from what this card last allowed.
- */
 @Composable
 private fun TextingCard(allowed: Boolean, onAllow: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
