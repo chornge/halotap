@@ -128,7 +128,7 @@ targets:
       Release: Configuration/Version.xcconfig
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app.watch.complication
+        PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app.watch.widget
         SUPPORTED_PLATFORMS: watchos watchsimulator
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: NO

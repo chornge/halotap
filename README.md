@@ -372,7 +372,8 @@ useful before either store listing exists. To enable them, set:
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing the Android bundles |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Uploading to Play |
-| `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` (base64 of the `.p8`) | Signing and uploading the iPhone build, watch app inside |
+| `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` (base64 of the `.p8`) | Registering app IDs, creating profiles and uploading the iPhone build, watch app inside |
+| `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_PASSWORD` | The Apple Distribution certificate the builds are signed with |
 
 The first release of each still needs its listing created by hand: Play will not accept an
 upload for an app that does not exist, and App Store Connect needs the record before a build
@@ -388,9 +389,11 @@ in GitHub Actions does the same on demand, using the secrets above.
 App Store Connect only accepts builds from **Xcode 26 or later**, which needs macOS 15.6 or
 later on the Mac that builds it; the lane stops early on anything older.
 
-Signing is automatic through the API key, so there are no certificates or profiles to manage.
-The key needs the **Admin** role, which lets Xcode register the app IDs and use a
-cloud-managed distribution certificate.
+Builds are signed with one Apple Distribution certificate, kept as the `APPLE_DIST_CERT_*`
+secrets and, for local runs, in the login keychain. Through the API key, which needs the
+**Admin** role, the lane registers the three app IDs and creates their App Store profiles, so
+there are no profiles to manage. `fastlane ios beta dry_run:true` signs and exports without
+uploading, which works on any Xcode.
 
 One-time setup:
 
