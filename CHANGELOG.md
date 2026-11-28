@@ -20,6 +20,10 @@ refuses a tag that disagrees with the catalog.
   handed over. It works in Bluetooth range or with both devices online. A handover that arrives
   late is still sent, with the time the alert was raised added. The phone asks for permission
   to text, in its setup screen
+- **The iPhone shows when the Apple Watch has the channel.** WatchConnectivity only reports a
+  send accepted for delivery, so the iPhone could only say the watch would get it "the next
+  time Halotap runs there". The watch now confirms each channel it applies, and the iPhone
+  says "On your Apple Watch" once it has
 - **The watch says what a breach will do.** Wear OS settings now read "Texts 2 contacts from
   this watch", "through your phone", or, in red, that the watch cannot text and the phone is
   not allowed to, or that there is no one to text
