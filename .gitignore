@@ -28,7 +28,10 @@ watchApp/Configuration/Version.xcconfig
 watchApp/build/
 **/*.hprof
 
+fastlane/.env
+fastlane/README.md
 fastlane/report.xml
+*.p8
 fastlane/Preview.html
 fastlane/screenshots
 fastlane/test_output

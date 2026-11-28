@@ -372,12 +372,36 @@ useful before either store listing exists. To enable them, set:
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing the Android bundles |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Uploading to Play |
-| `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_PROVISIONING_PROFILE_BASE64` | Signing the watch build |
-| `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` | Uploading to App Store Connect |
+| `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` (base64 of the `.p8`) | Signing and uploading the iPhone build, watch app inside |
 
 The first release of each still needs its listing created by hand: Play will not accept an
-upload for an app that does not exist, and App Store Connect needs the record and metadata
-before a build can be attached.
+upload for an app that does not exist, and App Store Connect needs the record before a build
+can be attached.
+
+### TestFlight
+
+`bundle exec fastlane ios beta` (or `make testflight`) builds the iPhone app with the watch app
+inside it and uploads it to TestFlight. It never submits anything for App Store review. Add
+`groups:"Internal"` to hand the build straight to a tester group. The **TestFlight** workflow
+in GitHub Actions does the same on demand, using the secrets above.
+
+App Store Connect only accepts builds from **Xcode 26 or later**, which needs macOS 15.6 or
+later on the Mac that builds it; the lane stops early on anything older.
+
+Signing is automatic through the API key, so there are no certificates or profiles to manage.
+The key needs the **Admin** role, which lets Xcode register the app IDs and use a
+cloud-managed distribution certificate.
+
+One-time setup:
+
+1. Create the API key in App Store Connect under Users and Access → Integrations → Team Keys,
+   and put the `.p8` in `~/.appstoreconnect/private_keys/`.
+2. Copy `fastlane/.env.example` to `fastlane/.env` (git ignores it) and fill it in.
+3. Create the app record:
+   `fastlane produce -u <apple-id> -a com.halotap.app --app_name Halotap --sku halotap --platform ios`.
+
+Testers install from the TestFlight app on their iPhone; the watch app comes with it. That is
+also the way onto a real watch whose watchOS is newer than the local Xcode can deploy to.
 
 ## Contributing and security
 
