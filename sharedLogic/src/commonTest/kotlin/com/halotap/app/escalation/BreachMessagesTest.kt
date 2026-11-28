@@ -10,6 +10,11 @@ class BreachMessagesTest {
 
     private val custom = "This is Dana. I walk home past the station. Call me before anyone else."
 
+    /** Characters per part once an SMS is split; only an unsplit one holds 160. */
+    private val smsSegment = 153
+
+    private val longest = "a".repeat(BreachMessages.MAX_CUSTOM_LENGTH)
+
     @Test
     fun noMessageMeansTheBuiltInWording() {
         BreachReason.entries.forEach { reason ->
@@ -79,10 +84,16 @@ class BreachMessagesTest {
     }
 
     @Test
-    fun theDuressWarningStillFitsBesideTheLongestMessage() {
-        val longest = "a".repeat(BreachMessages.MAX_CUSTOM_LENGTH)
+    fun theLongestMessageFitsInTwoSmsSegments() {
+        val sent = BreachMessages.forBreach(BreachReason.WRONG_SECRET, longest)
+
+        assertTrue(sent.length <= 2 * smsSegment, "an alert would run to ${sent.length} chars")
+    }
+
+    @Test
+    fun theDuressWarningStillFitsBesideTheLongestMessageInThreeSmsSegments() {
         val sent = BreachMessages.forBreach(BreachReason.DURESS, longest)
 
-        assertTrue(sent.length <= 2 * 153 + 160, "a duress alert would run to ${sent.length} chars")
+        assertTrue(sent.length <= 3 * smsSegment, "a duress alert would run to ${sent.length} chars")
     }
 }

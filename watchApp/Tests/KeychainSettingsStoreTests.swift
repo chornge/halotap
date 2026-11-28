@@ -124,11 +124,25 @@ final class KeychainSettingsStoreTests: XCTestCase {
         XCTAssertTrue(store.load().http is HttpEscalationConfigWebhook)
     }
 
+    /// Planted raw because saveHttpConfig cannot write one: the Kotlin webhook refuses http://.
     func testAnInsecureWebhookIsRefusedOnRead() {
-        store.saveHttpConfig(config: HttpEscalationConfigWebhook(
-            url: "https://example.test/hook", headers: [:]
-        ))
-        XCTAssertNotNil(store.load().http)
+        plantHttpConfig(#"{"kind":"webhook","url":"https://example.test/hook"}"#)
+        XCTAssertNotNil(store.load().http, "the planted entry must reach the store, or the next check proves nothing")
+
+        plantHttpConfig(#"{"kind":"webhook","url":"http://example.test/hook"}"#)
+        XCTAssertNil(store.load().http)
+    }
+
+    private func plantHttpConfig(_ json: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.halotap.app.settings",
+            kSecAttrAccount as String: "http",
+        ]
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = Data(json.utf8)
+        XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
     }
 
     func testAFreshStoreHasNoAlertOnRecord() {
