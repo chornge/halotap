@@ -44,14 +44,11 @@ If the watch dies while on watch, no alert is sent — nothing runs on a powered
 Halotap warns below 15% battery and, on the next boot, tells you it stopped watching rather
 than letting you assume it had you covered.
 
-An interruption is not a release, and it does not end the watch either: the armed moment is
-persisted, so a call that tears the app down leaves you still on watch when you return. The
-marker is dropped after an hour or a reboot, so a walk that ended days ago cannot arm the app
-behind your back.
-
 An interruption is not a release. If the screen is taken — an incoming call, a wrist dropping —
-the session stays armed rather than starting a challenge nobody can see. A tap releases
-normally once you are back. Only a genuine lift of the finger ends the hold.
+the session stays armed rather than starting a challenge nobody can see; once you are back, a
+tap releases normally. Even a call that tears the app down leaves you on watch, because the
+armed moment is persisted. That marker is dropped after an hour or a reboot, so a walk that
+ended days ago cannot arm the app behind your back.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself — `WKApplication` exposes no such call and `exit()` is forbidden by the HIG —
