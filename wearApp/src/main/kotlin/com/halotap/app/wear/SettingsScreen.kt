@@ -1,5 +1,7 @@
 package com.halotap.app.wear
 
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
+import com.halotap.app.CodeGate
 import com.halotap.app.DisarmSecret
 import com.halotap.app.PinSetupFlow
 import com.halotap.app.PinSetupState
@@ -32,18 +37,28 @@ import com.halotap.app.settings.AlertRecord
 import com.halotap.app.settings.HalotapSettings
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.delay
 
 /** Contacts and the alert message are read-only here; the phone sets them. */
 @Composable
 fun SettingsScreen(
     settings: HalotapSettings,
     lastAlert: AlertRecord?,
+    codeGate: CodeGate,
     onSecretChanged: (DisarmSecret) -> Unit,
     onDuressChanged: (DisarmSecret?) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var unlocked by remember { mutableStateOf(false) }
+
+    fun start(edit: Editing) {
+        editing = edit
+        unlocked = false
+    }
+
+    BackHandler(enabled = editing != null) { editing = null }
 
     MaterialTheme {
         Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
@@ -51,40 +66,112 @@ fun SettingsScreen(
                 null -> Overview(
                     settings = settings,
                     lastAlert = lastAlert,
-                    onChangePin = { editing = Editing.Pin },
-                    onEditDuress = { secret -> editing = Editing.Duress(secret) },
-                    onRemoveDuress = { onDuressChanged(null) },
+                    onChangePin = { start(Editing.Pin) },
+                    onEditDuress = { secret -> start(Editing.Duress(secret)) },
+                    onRemoveDuress = { start(Editing.RemoveDuress) },
                     onClose = onClose,
                 )
 
-                is Editing.Pin -> CodeEditor(
-                    flow = remember { PinSetupFlow(askForDuress = false) },
-                    firstCaption = "New PIN",
-                    onComplete = { done ->
-                        onSecretChanged(done.secret)
-                        editing = null
-                    },
-                )
-
-                is Editing.Duress -> CodeEditor(
-                    flow = remember(current.secret) {
-                        PinSetupFlow(existingSecret = current.secret)
-                    },
-                    firstCaption = "New duress code",
-                    onComplete = { done ->
-                        onDuressChanged(done.duress)
-                        editing = null
-                    },
-                )
+                // Every change to a code is made by someone who knows the current PIN.
+                else -> if (!unlocked) {
+                    CurrentPinPane(
+                        gate = codeGate,
+                        onUnlocked = {
+                            if (current is Editing.RemoveDuress) {
+                                onDuressChanged(null)
+                                editing = null
+                            } else {
+                                unlocked = true
+                            }
+                        },
+                    )
+                } else {
+                    Editor(current, onSecretChanged, onDuressChanged, onDone = { editing = null })
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun Editor(
+    current: Editing,
+    onSecretChanged: (DisarmSecret) -> Unit,
+    onDuressChanged: (DisarmSecret?) -> Unit,
+    onDone: () -> Unit,
+) {
+    when (current) {
+        is Editing.Pin -> CodeEditor(
+            flow = remember { PinSetupFlow(askForDuress = false) },
+            firstCaption = "New PIN",
+            onComplete = { done ->
+                onSecretChanged(done.secret)
+                onDone()
+            },
+        )
+
+        is Editing.Duress -> CodeEditor(
+            flow = remember(current.secret) {
+                PinSetupFlow(existingSecret = current.secret)
+            },
+            firstCaption = "New duress code",
+            onComplete = { done ->
+                onDuressChanged(done.duress)
+                onDone()
+            },
+        )
+
+        // Removing needs no editor: it is done the moment the current PIN is entered.
+        is Editing.RemoveDuress -> Unit
     }
 }
 
 private sealed interface Editing {
     data object Pin : Editing
     data class Duress(val secret: DisarmSecret) : Editing
+    data object RemoveDuress : Editing
 }
+
+/** Mirrors the alert screen's stand-down entry, wait included, since both spend one penalty. */
+@Composable
+private fun CurrentPinPane(gate: CodeGate, onUnlocked: () -> Unit) {
+    var entry by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    var waitSeconds by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(gate) {
+        while (true) {
+            val wait = gate.waitMillis(SystemClock.elapsedRealtime())
+            waitSeconds = ((wait + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND).toInt()
+            delay(timeMillis = 200)
+        }
+    }
+
+    PinKeypad(
+        entry = entry,
+        caption = when {
+            waitSeconds > 0 -> "Wait ${waitSeconds}s"
+            wrong -> "Wrong PIN"
+            else -> "Current PIN"
+        },
+        captionTint = if (waitSeconds > 0 || wrong) Alert else Dim,
+        onDigit = { digit ->
+            // Swallowed during the wait, so a code typed early cannot spend the next attempt.
+            if (waitSeconds == 0) {
+                entry += digit
+                if (entry.length >= PIN_LENGTH) {
+                    val opened = gate.unlock(entry, SystemClock.elapsedRealtime())
+                    entry = ""
+                    wrong = !opened
+                    if (opened) onUnlocked()
+                }
+            }
+        },
+        onBackspace = { entry = entry.dropLast(n = 1) },
+    )
+}
+
+private const val MILLIS_PER_SECOND = 1_000L
 
 @Composable
 private fun Overview(
