@@ -6,6 +6,13 @@ Latest-state sync between a phone app and its watch app, on **Wear OS and Apple 
 one Kotlin API. The Wearable Data Layer on Android, WatchConnectivity on Apple, and on Apple it
 is written in Kotlin/Native rather than Swift, so a KMP app gets both from `commonMain`.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/kmpeer-dark.gif">
+    <img src="docs/kmpeer-light.gif" width="820" alt="A phone and a watch side by side. Units set on the phone reach the watch; of three quick accent changes only the last one crosses; the devices turn from Android and Wear OS into iPhone and Apple Watch with the same publish call; a sign-in token waits while the watch is away and arrives when it is back; and a workout summary travels from the watch to the phone.">
+  </picture>
+</p>
+
 > Lives inside [Halotap](../README.md) until it has proven itself there on both platforms. It
 > imports nothing from Halotap, so extracting it is a move, not a rewrite.
 
@@ -113,5 +120,8 @@ Used by Halotap on both platforms. Tested on the JVM, the iOS and watchOS simula
 emulator, and a paired iPhone and Apple Watch simulator. **Not yet tested between real paired
 devices**, which is the step before it leaves Halotap's repo and is published as
 `io.github.chornge:kmpeer`.
+
+The animation at the top is drawn by `docs/demo/demo.html` and rendered with
+`node docs/demo/render.mjs`, which needs Node 22, Chrome and ffmpeg.
 
 Apache-2.0.
