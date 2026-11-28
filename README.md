@@ -370,7 +370,7 @@ useful before either store listing exists. To enable them, set:
 
 | Secret | For |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing the Android bundles |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing the Android APKs and bundles |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Uploading to Play |
 | `APPLE_TEAM_ID`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` (base64 of the `.p8`) | Registering app IDs, creating profiles and uploading the iPhone build, watch app inside |
 | `APPLE_DIST_CERT_P12_BASE64`, `APPLE_DIST_CERT_PASSWORD` | The Apple Distribution certificate the builds are signed with |
@@ -378,6 +378,20 @@ useful before either store listing exists. To enable them, set:
 The first release of each still needs its listing created by hand: Play will not accept an
 upload for an app that does not exist, and App Store Connect needs the record before a build
 can be attached.
+
+### Android APKs
+
+Each GitHub release carries two signed APKs, `halotap-phone-<version>.apk` for the phone and
+`halotap-wear-<version>.apk` for the watch, so Android builds install without Play. The phone
+one opens like any downloaded APK; the watch has no browser, so the wear one goes on over
+`adb install` with the watch's wireless debugging on. The bundles Play needs stay attached to the
+workflow run instead, since a bundle installs nowhere else.
+
+Android installs an update only when it is signed by the same key as the installed app. The
+release workflow therefore pins that key's certificate digest, and a release signed by any
+other key fails rather than reaching users who could then never update. Losing the keystore
+has the same effect, so it lives outside this repository and needs a copy somewhere other than
+the Mac that made it.
 
 ### TestFlight
 

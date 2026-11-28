@@ -11,6 +11,14 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Added
+
+- **Android builds install without Play.** Each GitHub release now carries a signed APK for
+  the phone and one for the watch. Releases had built only unsigned bundles, which install
+  nowhere, because no signing key existed. The release workflow pins the key's certificate
+  digest and fails a release signed by any other key, since Android refuses an update signed
+  differently from the installed app and everyone on the previous release would be stranded
+
 ## [0.3.0] - 2026-11-28
 
 An iPhone app joins the two watches, to set the alert channel an Apple Watch cannot set itself,
