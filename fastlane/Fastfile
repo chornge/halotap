@@ -95,6 +95,7 @@ platform :ios do
     upload_to_testflight(
       api_key: api_key,
       distribute_external: false,
+      submit_beta_review: false,
       groups: groups,
       skip_waiting_for_build_processing: groups.nil?,
       changelog: options[:changelog],
