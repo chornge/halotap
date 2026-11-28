@@ -138,7 +138,7 @@ jobs:
         run: echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so nothing was published to Play. The bundles are attached to this run."
 
   apple:
-    name: Apple Watch
+    name: iPhone and Apple Watch
     needs: [verify-version, verify]
     runs-on: macos-latest
     env:
@@ -176,7 +176,11 @@ jobs:
         env:
           APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          # Two profiles, because the archive holds two apps: the iPhone app (com.halotap.app)
+          # and the watch app embedded in it (com.halotap.app.watch). Each is signed with its
+          # own, and a missing one fails the archive naming only the app it was missing for.
           APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_WATCH_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_WATCH_PROVISIONING_PROFILE_BASE64 }}
         run: |
           set -eu
           KEYCHAIN="$RUNNER_TEMP/halotap.keychain-db"
@@ -193,6 +197,8 @@ jobs:
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -d \
             > ~/Library/MobileDevice/Provisioning\ Profiles/halotap.mobileprovision
+          echo "$APPLE_WATCH_PROVISIONING_PROFILE_BASE64" | base64 -d \
+            > ~/Library/MobileDevice/Provisioning\ Profiles/halotap-watch.mobileprovision
 
           echo "SIGNING_AVAILABLE=true" >> "$GITHUB_ENV"
 
@@ -201,10 +207,12 @@ jobs:
           set -eu
           cd watchApp
           if [ "${SIGNING_AVAILABLE:-}" = "true" ]; then
-            # Archives for every device architecture, which links because the pre-build
-            # script stages the fat watchOS slice carrying both arm64 and arm64_32.
-            xcodebuild -project watchApp.xcodeproj -scheme Halotap \
-              -configuration Release -sdk watchos -archivePath "$RUNNER_TEMP/Halotap.xcarchive" archive
+            # The iPhone app, which embeds the watch app: that is the one record the App Store
+            # takes for both. The watch half archives for every device architecture, which
+            # links because the pre-build script stages the fat watchOS slice carrying both
+            # arm64 and arm64_32.
+            xcodebuild -project watchApp.xcodeproj -scheme HalotapPhone \
+              -configuration Release -sdk iphoneos -archivePath "$RUNNER_TEMP/Halotap.xcarchive" archive
           else
             # A build check, not an archive: nothing is uploaded from this branch, so the
             # question is only whether the Release configuration still compiles and links for
@@ -222,8 +230,8 @@ jobs:
             # Both device architectures, unpinned, so this exercises the same link the
             # signed archive above would do.
             echo "::notice::no signing certificate configured; checking the release build compiles for device"
-            xcodebuild -project watchApp.xcodeproj -scheme Halotap \
-              -configuration Release -destination 'generic/platform=watchOS' \
+            xcodebuild -project watchApp.xcodeproj -scheme HalotapPhone \
+              -configuration Release -destination 'generic/platform=iOS' \
               CODE_SIGNING_ALLOWED=NO build
           fi
 

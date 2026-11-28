@@ -1,9 +1,10 @@
 # The Wear and phone APKs share this on purpose, so Play can serve both from one listing.
 package_name("com.halotap.app")
 
-# The watch app is standalone (WKWatchOnly), so it is its own App Store record rather than
-# an extension of an iPhone app.
-app_identifier("com.halotap.app.watch")
+# The iPhone app's record, which carries the watch app inside it (com.halotap.app.watch).
+# The watch app still installs and runs without the iPhone app
+# (WKRunsIndependentlyOfCompanionApp); it is delivered through this one listing.
+app_identifier("com.halotap.app")
 
 # Filled in once the Apple Developer account exists. Left blank rather than guessed: a wrong
 # team id fails at upload with an error that does not say what is wrong.

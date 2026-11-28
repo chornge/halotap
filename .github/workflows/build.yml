@@ -236,7 +236,7 @@ jobs:
   # from a local Intel build, which needs watchosX64 -- the Makefile derives it from uname,
   # and the mismatch is exactly why that logic exists.
   apple:
-    name: Apple Watch
+    name: Apple Watch and iPhone
     needs: test
     runs-on: macos-latest
     steps:
@@ -274,27 +274,38 @@ jobs:
           chmod +x gradlew
           ./gradlew :sharedLogic:watchosSimulatorArm64Test
 
+      # On both simulators, because kmpeer's iPhone and watch WCSession delegates are
+      # different code. Its property-list tests round-trip payloads through the binary format
+      # WatchConnectivity uses, which is where two silent Kotlin/Native bridging bugs live.
+      - name: kmpeer tests on iOS and watchOS
+        run: ./gradlew :kmpeer:iosSimulatorArm64Test :kmpeer:watchosSimulatorArm64Test
+
       # Every device slice, not just the simulator one. A framework that compiles for the
       # simulator can still fail for arm64_32, and finding that out at release time rather
       # than here would mean a failed upload instead of a failed pull request.
-      - name: Compile every watchOS architecture
+      - name: Compile every watchOS and iOS architecture
         run: |
           ./gradlew \
             :sharedLogic:compileKotlinWatchosArm64 \
             :sharedLogic:compileKotlinWatchosDeviceArm64 \
-            :sharedLogic:compileKotlinWatchosSimulatorArm64
+            :sharedLogic:compileKotlinWatchosSimulatorArm64 \
+            :sharedLogic:compileKotlinIosArm64 \
+            :sharedLogic:compileKotlinIosSimulatorArm64
 
       - name: Install xcodegen
         run: brew install xcodegen
 
       # xcodebuild needs a simulator runtime matching its watchOS SDK, or every invocation
       # fails with "Found no destinations". Runner images do not always ship one.
-      - name: Ensure a watchOS runtime
+      - name: Ensure watchOS and iOS runtimes
         run: |
           if ! xcrun simctl list runtimes | grep -q watchOS; then
             xcodebuild -downloadPlatform watchOS
           fi
-          xcrun simctl list runtimes | grep watchOS
+          if ! xcrun simctl list runtimes | grep -q iOS; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          xcrun simctl list runtimes | grep -E "watchOS|iOS"
 
       # Regenerates the Xcode project from project.yml, which is what is under version
       # control, and writes Version.xcconfig from the version catalog first. Building here
@@ -313,6 +324,11 @@ jobs:
       - name: Watch tests
         run: make test-watch
 
+      # Builds the watch app again, inside the iPhone app, which is the shape the App Store
+      # receives. Proves both Kotlin slices stage side by side without overwriting each other.
+      - name: Build the iPhone app
+        run: make phone-build
+
       # The whole point of the shared module is that the watch app really links it. A UI that
       # compiled but dropped the framework would still produce a green build.
       - name: Verify the shared framework is linked in
@@ -328,6 +344,18 @@ jobs:
             echo "shared logic is linked into the watch binary"
           else
             echo "::error::SharedLogic symbols are missing; the watch app is not linked against it"
+            exit 1
+          fi
+
+          # The iPhone app is only useful if kmpeer's SessionLink made it in, and the watch
+          # app has to be embedded where the App Store looks for it.
+          phone=$(find watchApp/build -name "HalotapPhone.app" -maxdepth 6 | head -1)
+          test -n "$phone" || { echo "::error::no HalotapPhone.app was produced"; exit 1; }
+          test -d "$phone/Watch/Halotap.app" || { echo "::error::the watch app is not embedded"; exit 1; }
+          if nm "$phone/HalotapPhone" "$phone/HalotapPhone.debug.dylib" 2>/dev/null | grep -q "SessionLink"; then
+            echo "kmpeer is linked into the iPhone binary"
+          else
+            echo "::error::kmpeer's SessionLink is missing from the iPhone app"
             exit 1
           fi
 
