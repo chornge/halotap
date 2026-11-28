@@ -1,0 +1,70 @@
+package com.halotap.app.escalation
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class PhoneRelayTest {
+
+    private val breach = RelayedBreach(token = 42, occurredAtMillis = 1_000_000, message = "Help.")
+
+    @Test
+    fun aBreachSurvivesTheRoundTrip() {
+        assertEquals(breach, PhoneRelay.decodeBreach(PhoneRelay.encodeBreach(breach)))
+    }
+
+    @Test
+    fun numbersAreReadWhicheverWidthTheTransportHandsBack() {
+        val payload = PhoneRelay.encodeBreach(breach).toMutableMap()
+        payload["version"] = 1L
+        payload["token"] = 42
+
+        assertEquals(breach, PhoneRelay.decodeBreach(payload))
+    }
+
+    @Test
+    fun aNewerVersionIsRefusedRatherThanGuessedAt() {
+        val payload = PhoneRelay.encodeBreach(breach) + ("version" to PhoneRelay.VERSION + 1)
+
+        assertNull(PhoneRelay.decodeBreach(payload))
+    }
+
+    @Test
+    fun aPayloadMissingAnythingIsRefused() {
+        listOf("version", "token", "occurredAt", "message").forEach { key ->
+            assertNull(PhoneRelay.decodeBreach(PhoneRelay.encodeBreach(breach) - key), "without $key")
+        }
+        assertNull(PhoneRelay.decodeBreach(PhoneRelay.encodeBreach(breach.copy(message = " "))))
+    }
+
+    @Test
+    fun anOnTimeBreachIsSentInTheWatchsOwnWords() {
+        val now = breach.occurredAtMillis + PhoneRelay.LATE_AFTER_MILLIS - 1
+
+        assertEquals("Help.", PhoneRelay.textToSend(breach, now) { "never asked" })
+    }
+
+    @Test
+    fun aLateBreachIsStillSentAndSaysWhenItWasRaised() {
+        val now = breach.occurredAtMillis + PhoneRelay.LATE_AFTER_MILLIS
+
+        assertEquals(
+            "Help. (Raised at 2:14 PM; this text was delayed.)",
+            PhoneRelay.textToSend(breach, now) { "2:14 PM" },
+        )
+    }
+
+    @Test
+    fun aWatchClockAheadOfThePhonesIsNotMistakenForLate() {
+        val now = breach.occurredAtMillis - 60_000
+
+        assertEquals("Help.", PhoneRelay.textToSend(breach, now) { "never asked" })
+    }
+
+    @Test
+    fun theCapabilitySurvivesTheRoundTrip() {
+        assertEquals(true, PhoneRelay.decodeCapability(PhoneRelay.encodeCapability(texts = true)))
+        assertEquals(false, PhoneRelay.decodeCapability(PhoneRelay.encodeCapability(texts = false)))
+        assertNull(PhoneRelay.decodeCapability(mapOf("version" to 99, "texts" to true)))
+    }
+}

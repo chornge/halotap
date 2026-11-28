@@ -153,6 +153,7 @@ internal fun Banner(
 internal fun String?.describe(): String = when {
     this == null -> "Alerting contacts\u2026"
     contains("delivered") -> "Contacts alerted"
+    contains("phone=unconfirmed") -> "Handed to your phone to text"
     contains("unconfirmed") -> "Alert sent, delivery unconfirmed"
     all { it.isWhitespace() } || !contains("=") -> "Alerting contacts\u2026"
     none { it == '=' } -> "Could not reach contacts"

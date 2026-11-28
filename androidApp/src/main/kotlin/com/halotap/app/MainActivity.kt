@@ -1,6 +1,8 @@
 package com.halotap.app
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,12 +25,16 @@ import com.halotap.app.setup.resolvePickedContact
 /** Phone-side setup; Wear OS has no contact picker, so contacts are chosen here. */
 class MainActivity : ComponentActivity() {
 
+    private lateinit var publisher: SettingsPublisher
+
+    private var textingAllowed by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         val store = KeystoreSettingsStore(applicationContext)
-        val publisher = SettingsPublisher(applicationContext)
+        publisher = SettingsPublisher(applicationContext)
 
         // Both codes live only on the watch: clear any copy at rest here.
         store.saveSecret(secret = null)
@@ -43,6 +49,10 @@ class MainActivity : ComponentActivity() {
                 settings = store.load()
                 publisher.publish(settings, stampMillis = System.currentTimeMillis())
             }
+
+            val askToText = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { refreshTexting() }
 
             val pickContact = rememberLauncherForActivityResult(
                 ActivityResultContracts.StartActivityForResult(),
@@ -63,11 +73,24 @@ class MainActivity : ComponentActivity() {
                     SetupScreen(
                         store = store,
                         settings = settings,
+                        textingAllowed = textingAllowed,
+                        onAllowTexting = { askToText.launch(Manifest.permission.SEND_SMS) },
                         onPickContact = { pickContact.launch(pickContactIntent()) },
                         onSettingsChanged = ::reload,
                     )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshTexting()
+    }
+
+    private fun refreshTexting() {
+        textingAllowed =
+            checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+        publisher.publishTexting(textingAllowed)
     }
 }

@@ -36,12 +36,17 @@ class SmsEscalationChannel(
     }
 
     override suspend fun escalate(context: BreachContext): EscalationOutcome =
+        text(context.contacts, context.message)
+
+    suspend fun text(contacts: List<EmergencyContact>, message: String): EscalationOutcome =
         suspendCoroutine { continuation ->
             // Off the caller's thread: this blocks waiting on the radio.
-            executor.execute { continuation.resume(send(context)) }
+            executor.execute { continuation.resume(send(Outgoing(contacts, message))) }
         }
 
-    private fun send(breach: BreachContext): EscalationOutcome {
+    private class Outgoing(val contacts: List<EmergencyContact>, val message: String)
+
+    private fun send(breach: Outgoing): EscalationOutcome {
         if (breach.contacts.isEmpty()) return EscalationOutcome.NotConfigured
         if (!hasPermission()) return EscalationOutcome.Failed("SEND_SMS not granted")
 
@@ -105,7 +110,7 @@ class SmsEscalationChannel(
      * still send it.
      */
     private fun verdict(
-        breach: BreachContext,
+        breach: Outgoing,
         ticketsByContact: Map<Int, List<Int>>,
         results: Map<Int, Int>,
         failures: MutableList<String>,

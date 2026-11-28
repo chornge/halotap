@@ -13,6 +13,17 @@ refuses a tag that disagrees with the catalog.
 
 ### Added
 
+- **A Wear OS watch with no radio texts through the phone.** Most Wear OS watches cannot send a
+  text, and neither can an LTE one without a line or the SMS permission, so on them a breach
+  used to text no one. Such a watch now hands the breach to its phone
+  over the Data Layer, and the phone texts the contacts, once per breach however often it is
+  handed over. It works in Bluetooth range or with both devices online. A handover that arrives
+  late is still sent, with the time the alert was raised added. The phone asks for permission
+  to text, in its setup screen
+- **The watch says what a breach will do.** Wear OS settings now read "Texts 2 contacts from
+  this watch", "through your phone", or, in red, that the watch cannot text and the phone is
+  not allowed to, or that there is no one to text
+
 - **Android builds install without Play.** Each GitHub release now carries a signed APK for
   the phone and one for the watch. Releases had built only unsigned bundles, which install
   nowhere, because no signing key existed. The release workflow pins the key's certificate

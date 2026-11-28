@@ -2,6 +2,7 @@ package com.halotap.app.sync
 
 import android.content.Context
 import android.util.Log
+import com.halotap.app.escalation.PhoneRelay
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.SettingsSync
 import io.github.chornge.kmpeer.DataLayerLink
@@ -26,6 +27,15 @@ class SettingsPublisher(context: Context) {
                         onSuccess = { Log.i(TAG, "settings pushed to the watch") },
                         onFailure = { failure -> Log.w(TAG, "settings push failed", failure) },
                     )
+                },
+            )
+    }
+
+    fun publishTexting(allowed: Boolean) {
+        suspend { link.publish(PhoneRelay.CAPABILITY_PATH, PhoneRelay.encodeCapability(allowed)) }
+            .startCoroutine(
+                Continuation(EmptyCoroutineContext) { result ->
+                    result.onFailure { failure -> Log.w(TAG, "texting permission not shared", failure) }
                 },
             )
     }

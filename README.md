@@ -139,13 +139,21 @@ and the rest still run.
 
 | Platform | Built-in channel | Why |
 | --- | --- | --- |
-| Wear OS | SMS to every contact, no tap | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
+| Wear OS | SMS to every contact, no tap: from the watch's own radio, or through the phone | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
 | Apple Watch | Calls the first contact | watchOS ships no `MessageUI`, so it **cannot** text at all |
 
-That asymmetry is not an oversight. `MFMessageComposeViewController` is iOS-only, and even
-there it needs a human to tap Send — useless at the moment someone cannot act. Dialling is the
-only alarm watchOS raises without a server, and it reaches one person, which is why configuring
-a bring-your-own channel matters much more on Apple Watch.
+Most Wear OS watches have no radio, and an LTE one without an active line, or without the SMS
+permission, cannot text either. Such a watch hands the breach to its phone over the Data Layer,
+and the phone texts the contacts from its own radio. That works whenever the phone is in
+Bluetooth range, or both are online, because the Data Layer also relays through Google's
+servers. A handover that arrives late is still texted, with the time the alert was raised added.
+The watch's settings say which way a breach will go, or warn when it can reach no one: no
+contacts, or a watch that cannot text with a phone not allowed to.
+
+The Apple Watch asymmetry is not an oversight. `MFMessageComposeViewController` is iOS-only, and
+even there it needs a human to tap Send — useless at the moment someone cannot act. Dialing is
+the only alarm watchOS raises without a server, and it reaches one person, which is why
+configuring a bring-your-own channel matters much more on Apple Watch.
 
 ### What the contacts are told
 
@@ -211,7 +219,8 @@ flow instead of arming — a compiled-in fallback is exactly the thing that ends
 - **On the phone** (`androidApp`), choose emergency contacts and an optional alert endpoint.
   This lives on the phone because neither watch can do it: Wear OS has no contact picker and
   watchOS ships no `ContactsUI`. It uses the system picker rather than `READ_CONTACTS`, so the
-  app never holds a permission over the whole address book.
+  app never holds a permission over the whole address book. It also asks to send texts, for a
+  watch that cannot send its own.
 
 **Neither code is synced.** The watch checks the PIN and the duress code, and no other device
 has any use for either, so neither leaves the watch it was set on. The duress code used to

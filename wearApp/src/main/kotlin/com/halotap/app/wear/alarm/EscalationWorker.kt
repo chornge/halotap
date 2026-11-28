@@ -24,6 +24,7 @@ import com.halotap.app.settings.AndroidArmedMarkerStore
 import com.halotap.app.settings.ArmedMarkerStore
 import com.halotap.app.settings.KeystoreSettingsStore
 import com.halotap.app.settings.SettingsStore
+import io.github.chornge.kmpeer.DataLayerLink
 
 /** The only path that escalates, whether the breach came from the running app or an alarm. */
 class EscalationWorker internal constructor(
@@ -66,9 +67,14 @@ class EscalationWorker internal constructor(
         // The hold is over however this ends; the marker must not re-arm the app on next launch.
         markers.save(sinceMillis = null)
 
+        val texting = if (WatchRadio.canText(applicationContext)) {
+            SmsEscalationChannel(applicationContext)
+        } else {
+            PhoneRelayChannel(link = DataLayerLink(applicationContext), token = token)
+        }
         val escalator = Escalator(
             listOf(
-                SmsEscalationChannel(applicationContext),
+                texting,
                 HttpEscalationChannel(poster = AndroidHttpPoster(), config = configured.http),
             ),
         )

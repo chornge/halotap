@@ -41,6 +41,8 @@ fun SetupScreen(
     store: SettingsStore,
     onPickContact: () -> Unit,
     settings: HalotapSettings,
+    textingAllowed: Boolean,
+    onAllowTexting: () -> Unit,
     onSettingsChanged: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,6 +73,7 @@ fun SetupScreen(
                 onSettingsChanged()
             },
         )
+        TextingCard(allowed = textingAllowed, onAllow = onAllowTexting)
         AlertMessageCard(settings = settings, store = store, onChanged = onSettingsChanged)
         EndpointCard(settings = settings, store = store, onChanged = onSettingsChanged)
     }
@@ -147,6 +150,29 @@ private fun AlertMessageCard(
                     },
                     enabled = settings.alertMessage != null,
                 ) { Text("Use default") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextingCard(allowed: Boolean, onAllow: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Texting for your watch", style = MaterialTheme.typography.titleMedium)
+            if (allowed) {
+                Text(
+                    "When your watch cannot text an alert itself, this phone texts your contacts.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                Text(
+                    "Most watches cannot send a text by themselves. Let this phone text your " +
+                        "contacts when your watch raises an alert.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Button(onClick = onAllow) { Text("Allow texting") }
             }
         }
     }

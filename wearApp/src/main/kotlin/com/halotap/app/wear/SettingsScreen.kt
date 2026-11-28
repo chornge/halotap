@@ -33,6 +33,7 @@ import com.halotap.app.CodeGate
 import com.halotap.app.DisarmSecret
 import com.halotap.app.PinSetupFlow
 import com.halotap.app.PinSetupState
+import com.halotap.app.escalation.BreachReach
 import com.halotap.app.settings.AlertRecord
 import com.halotap.app.settings.HalotapSettings
 import java.text.DateFormat
@@ -43,11 +44,11 @@ import kotlinx.coroutines.delay
 fun SettingsScreen(
     settings: HalotapSettings,
     lastAlert: AlertRecord?,
+    reach: List<BreachReach.Line>,
     codeGate: CodeGate,
     onSecretChanged: (DisarmSecret) -> Unit,
     onDuressChanged: (DisarmSecret?) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     var unlocked by remember { mutableStateOf(false) }
@@ -60,11 +61,12 @@ fun SettingsScreen(
     BackHandler(enabled = editing != null) { editing = null }
 
     MaterialTheme {
-        Box(modifier = modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
             when (val current = editing) {
                 null -> Overview(
                     settings = settings,
                     lastAlert = lastAlert,
+                    reach = reach,
                     onChangePin = { start(Editing.Pin) },
                     onEditDuress = { secret -> start(Editing.Duress(secret)) },
                     onRemoveDuress = { start(Editing.RemoveDuress) },
@@ -173,6 +175,7 @@ private const val MILLIS_PER_SECOND = 1_000L
 private fun Overview(
     settings: HalotapSettings,
     lastAlert: AlertRecord?,
+    reach: List<BreachReach.Line>,
     onChangePin: () -> Unit,
     onEditDuress: (DisarmSecret) -> Unit,
     onRemoveDuress: () -> Unit,
@@ -188,17 +191,19 @@ private fun Overview(
     ) {
         Text("Settings", color = Amber, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
-        if (settings.contacts.isEmpty()) {
-            Text(
-                text = "No one will be alerted. Add contacts on your phone.",
-                color = Alert,
-                fontSize = 10.sp,
-                textAlign = TextAlign.Center,
-            )
-        } else {
+        if (settings.contacts.isNotEmpty()) {
             Text(
                 text = settings.contacts.joinToString(", ") { it.name },
                 color = Dim,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        reach.forEach { line ->
+            Text(
+                text = line.text,
+                color = if (line.warning) Alert else Calm,
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,
             )
