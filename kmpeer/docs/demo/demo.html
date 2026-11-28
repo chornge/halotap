@@ -9,6 +9,7 @@
 <meta charset="utf-8">
 <title>kmpeer demo</title>
 <style>
+  @font-face { font-family: Roboto; src: url("fonts/Roboto.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
   :root {
     --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de;
     --bezel: #1f2328; --bezel-edge: #1f2328; --strap: #e3e8ee;
@@ -35,35 +36,86 @@
   .screen { position: absolute; overflow: hidden; background: #0b0e13; color: #f0f3f6; }
   #phone { left: 185px; top: 115px; width: 230px; height: 430px; }
   #phone .screen { inset: 10px; }
-  #camera { left: 50%; top: 22px; transform: translateX(-50%); background: #000; }
-  .sb { left: 22px; top: 13px; font-size: 12px; font-weight: 600; }
-  .title { left: 18px; top: 44px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
-  .row { left: 0; right: 0; height: 50px; border-top: 1px solid #1f242c; }
-  .row .label { left: 18px; top: 15px; font-size: 15px; }
-  .seg { right: 18px; top: 11px; width: 84px; height: 28px; border-radius: 9px; background: #1f242c; }
-  .seg .knob { top: 2px; width: 40px; height: 24px; border-radius: 7px; background: #3a4250; }
-  .seg .opt { top: 5px; width: 42px; text-align: center; font-size: 13px; font-weight: 600; }
-  .sw { top: 17px; width: 16px; height: 16px; border-radius: 50%; }
-  .sw .ring { inset: -4px; border-radius: 50%; border: 2px solid #f0f3f6; }
-  .btn { right: 18px; top: 12px; height: 26px; padding: 0 12px; border-radius: 13px; font-size: 13px; font-weight: 600; line-height: 26px; color: #fff; }
-  .who { right: 18px; top: 15px; font-size: 14px; font-weight: 600; }
-  #card { left: 12px; right: 12px; top: 312px; border-radius: 16px; background: #181d25; padding: 13px 14px; }
-  #card .from { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
-  #card .what { margin-top: 6px; font-size: 16px; font-weight: 700; }
-  #card .detail { margin-top: 2px; font-size: 14px; color: #c9d1d9; }
-  .status { right: 18px; top: 16px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+  #ptap { z-index: 2; }
+  #camera { left: 50%; top: 22px; transform: translateX(-50%); }
+  #camera.hole { background: radial-gradient(circle at 62% 38%, #34405a 0 1.4px, #000 2.2px); }
+  #camera.island { background: radial-gradient(circle at calc(100% - 10px) 50%, #26304a 0 2.6px, #0a0c12 3.4px, #000 4.4px);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .09); }
+  .android { font-family: Roboto, sans-serif; background: #111318; color: #e2e2e9; }
+  .ios { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; background: #000; color: #fff; }
+  .android .clock { left: 18px; top: 9px; font-size: 12.5px; font-weight: 500; }
+  .ios .clock { left: 24px; top: 11px; font-size: 14px; font-weight: 700; }
+  .icons { top: 10px; right: 16px; display: flex; align-items: center; gap: 4px; }
+  .ios .icons { top: 12px; right: 12px; gap: 4px; }
+  .ios .icons svg:nth-child(1) { width: 14px; height: 9px; }
+  .ios .icons svg:nth-child(2) { width: 12px; height: 9px; }
+  .ios .icons svg:nth-child(3) { width: 21px; height: 10px; }
+  .android .title { left: 18px; top: 44px; font-size: 26px; font-weight: 400; }
+  .ios .title { left: 14px; top: 44px; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+  .row { left: 0; right: 0; height: 50px; }
+  .row .label { left: 18px; top: 16px; font-size: 15px; }
+  .ios .group { left: 8px; right: 8px; top: 90px; height: 176px; border-radius: 12px; background: #1c1c1e; }
+  .ios .row { height: 44px; }
+  .ios .row + .row { border-top: 0.5px solid #38383a; margin-left: 14px; }
+  .ios .row .label { left: 14px; top: 13px; }
+  .ios .row + .row .label { left: 0; }
+  .seg { right: 16px; top: 10px; width: 96px; height: 30px; }
+  .android .seg { border: 1px solid #8e9099; border-radius: 15px; overflow: hidden; }
+  .ios .seg { right: 12px; top: 8px; width: 84px; height: 28px; border-radius: 9px; background: #2c2c2e; }
+  .seg .knob { top: 0; bottom: 0; width: 50%; }
+  .android .seg .knob { background: #3d4758; }
+  .ios .seg .knob { top: 2px; bottom: 2px; width: calc(50% - 4px); border-radius: 7px; background: #636366; }
+  .seg .opt { top: 0; bottom: 0; width: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; }
+  .ios .seg .opt { font-weight: 600; }
+  .android .seg .opt.mi { border-left: 1px solid #8e9099; }
+  .swatches { right: 18px; top: 17px; display: flex; gap: 6px; }
+  .ios .swatches { right: 14px; top: 14px; }
+  .sw { position: relative; width: 16px; height: 16px; border-radius: 50%; }
+  .sw .ring { inset: -4px; border-radius: 50%; border: 2px solid currentColor; }
+  .android .signin { right: 16px; top: 10px; height: 30px; padding: 0 16px; border-radius: 15px; background: var(--accent);
+    color: #111318; font-size: 13px; font-weight: 500; line-height: 30px; }
+  .ios .signin { right: 14px; top: 13px; color: var(--accent); font-size: 15px; }
+  .who { right: 18px; top: 16px; font-size: 14px; font-weight: 500; }
+  .ios .who { right: 14px; top: 13px; font-size: 15px; font-weight: 400; color: #8e8e93; }
+  .status { right: 18px; top: 16px; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .ios .status { right: 14px; top: 13px; font-size: 15px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .card { left: 12px; right: 12px; top: 306px; padding: 13px 14px; }
+  .android .card { border-radius: 16px; background: #1d2024; }
+  .ios .card { left: 8px; right: 8px; top: 286px; border-radius: 14px; background: #1c1c1e; }
+  .card .from { font-size: 11px; color: #9a9ca3; text-transform: uppercase; letter-spacing: .06em; font-weight: 500; }
+  .card .what { margin-top: 6px; font-size: 16px; font-weight: 700; }
+  .card .detail { margin-top: 2px; font-size: 14px; color: #c4c6cf; }
+  .gesture { left: 50%; bottom: 7px; width: 74px; height: 4px; margin-left: -37px; border-radius: 2px; background: #c4c7c5; }
+  .home { left: 50%; bottom: 7px; width: 112px; height: 5px; margin-left: -56px; border-radius: 3px; background: #fff; }
   .chip.replaced { text-decoration: line-through; text-decoration-thickness: 2px; }
   .tap { width: 36px; height: 36px; margin: -18px 0 0 -18px; border-radius: 50%; background: rgba(255, 255, 255, .5); pointer-events: none; }
 
   #strap { left: 825px; top: 115px; width: 150px; height: 430px; border-radius: 30px; background: var(--strap); }
   #watch { /* geometry is set per frame: it changes shape */ }
   #crown, #button { background: var(--bezel); box-shadow: 0 0 0 1px var(--bezel-edge); border-radius: 4px; }
-  #ring { position: absolute; padding: 6px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-  .face { left: 0; right: 0; text-align: center; }
-  .face .small { font-size: 12px; color: #8b949e; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
-  .face .big { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; }
-  #badge { left: 50%; transform: translateX(-50%); padding: 4px 10px; border-radius: 11px; background: #1f242c; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .wface { inset: 0; }
+  .wear { font-family: Roboto, sans-serif; color: #e2e2e9; }
+  .apple { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+  .wear svg { position: absolute; inset: 0; }
+  .wear .track { stroke: #2b2d33; }
+  .wear .progress { stroke: var(--waccent); }
+  .wear .wclock { font-size: 13px; font-weight: 500; fill: #e2e2e9; }
+  .wear .today, .wear .workout { left: 0; right: 0; top: 74px; text-align: center; }
+  .wear .label { font-size: 13px; color: #c4c6cf; }
+  .wear .big { font-size: 40px; font-weight: 500; letter-spacing: -0.01em; margin-top: 2px; }
+  .wear .badge { left: 50%; top: 150px; transform: translateX(-50%); padding: 6px 12px; border-radius: 16px; background: #2e3036;
+    font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .apple .title { left: 22px; top: 18px; font-size: 16px; font-weight: 700; color: var(--waccent); }
+  .apple .wclock { right: 22px; top: 18px; font-size: 16px; font-weight: 700; }
+  .apple .today, .apple .workout { left: 22px; top: 62px; }
+  .apple .big { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+  .apple .caption { font-size: 14px; color: #8e8e93; margin-top: 2px; }
+  .apple .workout .caption:first-child { color: var(--waccent); margin: 0 0 2px; }
+  .apple .bar { margin-top: 14px; width: 164px; height: 8px; border-radius: 4px; background: #2c2c2e; overflow: hidden; }
+  .apple .bar div { width: 64%; height: 100%; border-radius: 4px; background: var(--waccent); }
+  .apple .badge { left: 12px; right: 12px; bottom: 16px; padding: 10px 12px; border-radius: 14px; background: #222224;
+    font-size: 13px; font-weight: 500; }
   #sleep { inset: 0; background: #000; }
 
   /* The link between them. */
@@ -73,6 +125,8 @@
   #halo { border-radius: 999px; border: 2px solid #b35cff; }
   #waiting { font-size: 13px; color: var(--muted); transform: translateX(-50%); }
   #transport { left: 425px; width: 338px; top: 352px; text-align: center; font-size: 14px; color: var(--muted); }
+  #watchgroup { inset: 0; transform-origin: 900px 330px; }
+  #same { left: 0; right: 0; top: 574px; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: .04em; color: #b35cff; }
   .devlabel { top: 562px; width: 300px; text-align: center; font-size: 15px; font-weight: 500; color: var(--muted); }
 
   #code { left: 50%; top: 600px; transform: translateX(-50%); height: 42px; padding: 0 18px 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 12px;
@@ -98,35 +152,63 @@
   <div id="transport" class="abs"></div>
 
   <div id="phone" class="abs bezel">
-    <div class="screen" id="pscreen">
-      <div class="abs sb">12:30</div>
+    <div class="screen android" id="ascreen">
+      <div class="abs clock">12:30</div><div class="abs icons"><svg width="13" height="11" viewBox="0 0 13 11"><path d="M6.5 11 0 3.6A9.6 9.6 0 0 1 13 3.6Z" fill="currentColor"/></svg><svg width="11" height="11" viewBox="0 0 11 11"><path d="M0 11 11 0V11Z" fill="currentColor"/></svg><svg width="7" height="12" viewBox="0 0 7 12"><rect x="2" y="0" width="3" height="1.6" rx=".4" fill="currentColor"/><rect x="0" y="1.4" width="7" height="10.6" rx="1.3" fill="currentColor"/></svg></div>
       <div class="abs title">Settings</div>
       <div class="abs row" style="top: 92px"><div class="abs label">Units</div>
-        <div class="abs seg"><div class="abs knob" id="knob"></div>
-          <div class="abs opt" style="left: 0">km</div><div class="abs opt" style="left: 42px">mi</div></div></div>
-      <div class="abs row" style="top: 142px"><div class="abs label">Accent</div>
-        <div id="swatches"></div></div>
+        <div class="abs seg"><div class="abs knob"></div><div class="abs opt" style="left: 0">km</div><div class="abs opt mi" style="left: 50%">mi</div></div></div>
+      <div class="abs row" style="top: 142px"><div class="abs label">Accent</div><div class="abs swatches"></div></div>
       <div class="abs row" style="top: 192px"><div class="abs label">Account</div>
-        <div class="abs btn" id="signin">Sign in</div><div class="abs who" id="who">Ada ✓</div></div>
-      <div class="abs row" style="top: 242px; border-bottom: 1px solid #1f242c"><div class="abs label">Watch</div>
-        <div class="abs status" id="status"><span class="dot" id="sdot"></span><span id="stext"></span></div></div>
-      <div id="card" class="abs"><div class="from">From your watch</div><div class="what">Workout</div><div class="detail">32 min · 3.2 mi</div></div>
-      <div class="abs tap" id="ptap"></div>
+        <div class="abs signin">Sign in</div><div class="abs who">Ada ✓</div></div>
+      <div class="abs row" style="top: 242px"><div class="abs label">Watch</div>
+        <div class="abs status"><span class="dot"></span><span class="stext"></span></div></div>
+      <div class="abs card"><div class="from">From your watch</div><div class="what">Workout</div><div class="detail">32 min · 3.2 mi</div></div>
+      <div class="abs gesture"></div>
     </div>
+    <div class="screen ios" id="iscreen">
+      <div class="abs clock">12:30</div><div class="abs icons"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx=".8" fill="currentColor"/><rect x="4.6" y="5" width="3" height="6" rx=".8" fill="currentColor"/><rect x="9.2" y="2.6" width="3" height="8.4" rx=".8" fill="currentColor"/><rect x="13.8" y="0" width="3" height="11" rx=".8" fill="currentColor"/></svg><svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 11 5.3 8.4a3.3 3.3 0 0 1 4.4 0Z" fill="currentColor"/><path d="M3.7 6.5a5.6 5.6 0 0 1 7.6 0" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/><path d="M1.2 3.6a9.4 9.4 0 0 1 12.6 0" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".6" y=".6" width="21.4" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.1"/><rect x="2.2" y="2.2" width="16" height="7.6" rx="1.8" fill="currentColor"/><path d="M23.3 4v4a2.2 2.2 0 0 0 0-4Z" fill="currentColor" fill-opacity=".45"/></svg></div>
+      <div class="abs title">Settings</div>
+      <div class="abs group">
+        <div class="abs row" style="top: 0"><div class="abs label">Units</div>
+          <div class="abs seg"><div class="abs knob"></div><div class="abs opt" style="left: 0">km</div><div class="abs opt mi" style="left: 50%">mi</div></div></div>
+        <div class="abs row" style="top: 44px"><div class="abs label">Accent</div><div class="abs swatches"></div></div>
+        <div class="abs row" style="top: 88px"><div class="abs label">Account</div>
+          <div class="abs signin">Sign in</div><div class="abs who">Ada ✓</div></div>
+        <div class="abs row" style="top: 132px"><div class="abs label">Watch</div>
+          <div class="abs status"><span class="dot"></span><span class="stext"></span></div></div>
+      </div>
+      <div class="abs card"><div class="from">From your watch</div><div class="what">Workout</div><div class="detail">32 min · 3.2 mi</div></div>
+      <div class="abs home"></div>
+    </div>
+    <div class="abs tap" id="ptap"></div>
     <div class="abs" id="camera"></div>
   </div>
 
+  <div id="watchgroup" class="abs">
   <div id="strap" class="abs"></div>
   <div id="crown" class="abs"></div><div id="button" class="abs"></div>
   <div id="watch" class="abs bezel">
     <div class="screen" id="wscreen">
-      <div id="ring"></div>
-      <div class="abs face" id="today"><div class="small">today</div><div class="big" id="dist"></div></div>
-      <div class="abs face" id="workout"><div class="small">workout done</div><div class="big">32 min</div></div>
-      <div class="abs" id="badge">✓ Signed in · Ada</div>
+      <div class="abs wface wear" id="wwear">
+        <svg viewBox="0 0 230 230"><path class="track" d="M182.49 34.57A105 105 0 1 1 47.51 34.57" fill="none" stroke-width="7" stroke-linecap="round"/>
+          <path class="progress" id="wprogress" d="M182.49 34.57A105 105 0 1 1 47.51 34.57" fill="none" stroke-width="7" stroke-linecap="round"/>
+          <path id="wclockpath" d="M52.65 40.69A97 97 0 0 1 177.35 40.69" fill="none"/>
+          <text class="wclock"><textPath href="#wclockpath" startOffset="50%" text-anchor="middle">12:30</textPath></text></svg>
+        <div class="abs today"><div class="label">Today</div><div class="big dist"></div></div>
+        <div class="abs workout"><div class="label">Workout done</div><div class="big">32 min</div></div>
+        <div class="abs badge">✓ Signed in · Ada</div>
+      </div>
+      <div class="abs wface apple" id="wapple">
+        <div class="abs title">Today</div><div class="abs wclock">12:30</div>
+        <div class="abs today"><div class="big dist"></div><div class="caption">Distance</div><div class="bar"><div></div></div></div>
+        <div class="abs workout"><div class="caption">Workout</div><div class="big">32 min</div><div class="caption">Done</div></div>
+        <div class="abs badge">✓ Signed in · Ada</div>
+      </div>
       <div class="abs tap" id="wtap"></div>
       <div class="abs" id="sleep"></div>
     </div>
+  </div>
+
   </div>
 
   <div class="abs devlabel" id="plabel" style="left: 150px"></div>
@@ -138,11 +220,12 @@
   <div class="abs chip mono" id="chip2"></div>
   <div class="abs chip mono" id="chip3"></div>
 
+  <div id="same" class="abs">✓ same code</div>
   <div id="code" class="abs"><span id="side"></span><span id="src" class="mono"></span></div>
 </div>
 
 <script>
-const DURATION = 16;
+const DURATION = 18;
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
@@ -155,13 +238,14 @@ const theme = new URLSearchParams(location.search).get("theme") || "light";
 document.documentElement.dataset.theme = theme;
 
 const ACCENTS = { blue: "#3b82f6", green: "#22c55e", pink: "#ec4899", amber: "#f59e0b" };
-const swatches = $("swatches");
-Object.entries(ACCENTS).forEach(([name, color], i) => {
+const SCREENS = [$("ascreen"), $("iscreen")];
+const each = (selector, fn) => SCREENS.forEach((screen) => screen.querySelectorAll(selector).forEach(fn));
+each(".swatches", (swatches) => Object.entries(ACCENTS).forEach(([name, color]) => {
   const s = document.createElement("div");
-  s.className = "abs sw"; s.style.left = `${110 + i * 22}px`; s.style.background = color; s.dataset.name = name;
+  s.className = "sw"; s.style.background = color; s.style.color = "#fff"; s.dataset.name = name;
   s.innerHTML = '<div class="abs ring"></div>';
   swatches.appendChild(s);
-});
+}));
 
 // The link: a quadratic curve from the phone's edge to the watch's.
 const P0 = [425, 318], C = [594, 200], P1 = [763, 318];
@@ -175,6 +259,8 @@ const D = `M${P0} Q${C} ${P1}`;
 $("line").setAttribute("d", D);
 $("trail").setAttribute("d", D);
 const LEN = $("trail").getTotalLength();
+const PROGRESS = $("wprogress");
+PROGRESS.setAttribute("stroke-dasharray", `${PROGRESS.getTotalLength() * 0.64} ${PROGRESS.getTotalLength()}`);
 
 function code(src) {
   return src
@@ -185,7 +271,8 @@ function code(src) {
 }
 
 // Scenes, in seconds.
-const A = 0, B = 3.6, M = 7.2, Cs = 8.4, Dd = 12.2, R = 15.2;
+const A = 0, B = 3.6, M = 7.2, Cs = 10.4, Dd = 14.2, R = 17.2;
+const FLIP = 0.9;
 const CAPTIONS = [
   [A, "Set it on the phone, use it on the watch"],
   [B, "Last write wins"],
@@ -194,11 +281,30 @@ const CAPTIONS = [
   [Dd, "And from the watch to the phone"],
 ];
 
+function flip(t, start) {
+  const k = lin(t, start, start + FLIP);
+  const angle = k < 0.5
+    ? 90 * (1 - Math.cos(k * Math.PI))
+    : 90 * (1 - Math.sin((k - 0.5) * Math.PI));
+  return { angle: k <= 0 || k >= 1 ? 0 : angle, swapped: k >= 0.5 ? 1 : 0 };
+}
+
+function turn(el, angle) {
+  const shade = 1 - 0.35 * Math.sin(angle * Math.PI / 180);
+  el.style.transform = angle ? `perspective(1100px) rotateY(${angle}deg)` : "none";
+  el.style.filter = angle ? `brightness(${shade})` : "none";
+}
+
 function show(el, o) { el.style.opacity = o; el.style.visibility = o <= 0.001 ? "hidden" : "visible"; }
 
 function place(el, [x, y], scale = 1) {
   el.style.left = `${x}px`; el.style.top = `${y}px`;
   el.style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+
+function tapOn(t, when, target) {
+  const phone = $("phone").getBoundingClientRect(), r = target.getBoundingClientRect();
+  tap($("ptap"), t, when, r.left + r.width / 2 - phone.left, r.top + r.height / 2 - phone.top);
 }
 
 function tap(el, t, when, x, y) {
@@ -243,14 +349,17 @@ function render(t) {
   $("caption").textContent = CAPTIONS[ci][1];
   show($("caption"), Math.min(ramp(t, cStart, cStart + 0.3), 1 - ramp(t, cEnd - 0.25, cEnd)) || (ci === 0 && t < 0.3 ? 1 : 0));
 
-  // Platform: Wear OS, then Apple from the morph on.
-  const m = ramp(t, M, M + 0.9);
+  const phoneFlip = flip(t, M + 0.5), watchFlip = flip(t, M + 0.8);
+  const mp = phoneFlip.swapped, m = watchFlip.swapped;
   const phone = $("phone");
-  phone.style.borderRadius = `${mix(38, 44, m)}px`;
-  phone.querySelector(".screen").style.borderRadius = `${mix(29, 35, m)}px`;
+  turn(phone, phoneFlip.angle);
+  turn($("watchgroup"), watchFlip.angle);
+  phone.style.borderRadius = `${mix(38, 44, mp)}px`;
+  phone.querySelector(".screen").style.borderRadius = `${mix(29, 35, mp)}px`;
   const cam = $("camera");
-  cam.style.width = `${mix(12, 74, m)}px`; cam.style.height = `${mix(12, 22, m)}px`; cam.style.borderRadius = `${mix(6, 11, m)}px`;
-  cam.style.top = `${mix(19, 17, m)}px`;
+  cam.style.width = `${mix(12, 66, mp)}px`; cam.style.height = `${mix(12, 20, mp)}px`; cam.style.borderRadius = `${mix(6, 10, mp)}px`;
+  cam.className = `abs ${mp ? "island" : "hole"}`;
+  cam.style.top = `${mix(19, 17, mp)}px`;
 
   const ww = mix(254, 230, m), wh = mix(254, 272, m), wr = mix(127, 66, m);
   const watch = $("watch");
@@ -262,57 +371,64 @@ function render(t) {
   Object.assign($("button").style, { left: `${900 + ww / 2 - 3}px`, top: `${mix(330, 330, m)}px`, width: `${mix(0, 8, m)}px`, height: `${mix(0, 50, m)}px`, opacity: m });
   $("strap").style.width = `${mix(150, 140, m)}px`; $("strap").style.left = `${900 - mix(150, 140, m) / 2}px`;
 
-  // Labels swap halfway through the morph.
-  const apple = t >= M + 0.45;
-  $("plabel").textContent = apple ? "iPhone" : "Android phone";
-  $("wlabel").textContent = apple ? "Apple Watch" : "Wear OS watch";
-  $("transport").textContent = apple ? "WatchConnectivity" : "Wearable Data Layer";
-  const swap = within(t, M, M + 0.9) ? Math.abs(Math.cos(Math.PI * lin(t, M, M + 0.9))) : 1;
-  [$("plabel"), $("wlabel"), $("transport")].forEach((el) => show(el, swap));
+  $("plabel").textContent = mp ? "iPhone" : "Android phone";
+  $("wlabel").textContent = m ? "Apple Watch" : "Wear OS watch";
+  $("transport").textContent = m ? "WatchConnectivity" : "Wearable Data Layer";
+  show($("plabel"), Math.cos(phoneFlip.angle * Math.PI / 180));
+  show($("wlabel"), Math.cos(watchFlip.angle * Math.PI / 180));
+  show($("transport"), Math.cos(watchFlip.angle * Math.PI / 180));
+
+  const same = within(t, M, Cs) ? Math.min(ramp(t, M + 0.35, M + 0.65), 1 - ramp(t, Cs - 0.3, Cs)) : 0;
+  show($("same"), same);
+  $("code").style.boxShadow = `0 0 0 1px var(--pill-edge), 0 0 0 ${2 * same}px rgba(179, 92, 255, ${0.9 * same}), ` +
+    `0 0 ${28 * same}px rgba(179, 92, 255, ${0.45 * same})`;
 
   // Phone state.
+  show($("ascreen"), 1 - mp);
+  show($("iscreen"), mp);
   const miOn = ramp(t, 0.55, 0.8);
-  $("knob").style.left = `${mix(2, 42, miOn)}px`;
+  each(".knob", (knob) => { knob.style.left = knob.closest(".ios") ? `calc(${mix(0, 50, miOn)}% + 2px)` : `${mix(0, 50, miOn)}%`; });
   const TAPS_B = [[4.0, "green"], [4.45, "pink"], [4.9, "amber"]];
   let accent = "blue";
   TAPS_B.forEach(([when, name]) => { if (t >= when) accent = name; });
-  swatches.querySelectorAll(".sw").forEach((s) => show(s.querySelector(".ring"), s.dataset.name === accent ? 1 : 0));
+  SCREENS.forEach((screen) => screen.style.setProperty("--accent", ACCENTS[accent]));
+  each(".sw", (sw) => show(sw.querySelector(".ring"), sw.dataset.name === accent ? 1 : 0));
   const signedIn = ramp(t, Cs + 0.75, Cs + 0.95);
-  $("signin").style.background = ACCENTS[accent];
-  show($("signin"), 1 - signedIn); show($("who"), signedIn);
+  each(".signin", (el) => show(el, 1 - signedIn));
+  each(".who", (el) => show(el, signedIn));
   const away = t >= Cs + 0.3 && t < Cs + 2.55;
-  $("stext").textContent = away ? "Away" : "Connected";
-  $("stext").style.color = away ? "#8b949e" : "#f0f3f6";
-  $("sdot").style.background = away ? "#6e7681" : "#3fb950";
+  each(".stext", (el) => { el.textContent = away ? "Away" : "Connected"; el.style.opacity = away ? 0.55 : 1; });
+  each(".dot", (el) => { el.style.background = away ? "#6e7681" : "#3fb950"; });
   const card = ramp(t, Dd + 2.0, Dd + 2.4);
-  show($("card"), card); $("card").style.transform = `translateY(${mix(14, 0, card)}px)`;
+  each(".card", (el) => { show(el, card); el.style.transform = `translateY(${mix(14, 0, card)}px)`; });
 
-  const ptap = $("ptap");
-  if (t < B) tap(ptap, t, 0.45, 171, 120);
-  else if (t < M) { const w = TAPS_B.filter(([when]) => t >= when - 0.05).pop(); tap(ptap, t, w ? w[0] - 0.05 : 99, 110 + 22 * Object.keys(ACCENTS).indexOf(w ? w[1] : "blue") + 8, 175); }
-  else tap(ptap, t, Cs + 0.6, 159, 217);
+  const android = $("ascreen"), ios = $("iscreen");
+  if (t < B) tapOn(t, 0.45, android.querySelector(".opt.mi"));
+  else if (t < M) {
+    const w = TAPS_B.filter(([when]) => t >= when - 0.05).pop() || [99, "blue"];
+    tapOn(t, w[0] - 0.05, android.querySelector(`.sw[data-name="${w[1]}"]`));
+  } else tapOn(t, Cs + 0.6, ios.querySelector(".signin"));
 
-  // Watch state: what it shows depends on what has arrived.
   const units = t >= 2.45 ? "mi" : "km";
-  $("dist").textContent = units === "mi" ? "3.2 mi" : "5.2 km";
   const distIn = within(t, 2.45, 2.8) ? ramp(t, 2.45, 2.8) : 1;
-  $("dist").style.opacity = distIn;
-  const watchAccent = t >= 6.35 ? "amber" : "blue";
-  const prevAccent = ACCENTS.blue, nextAccent = ACCENTS[watchAccent];
   const ringK = ramp(t, 6.35, 6.7);
-  const ringColor = watchAccent === "amber" ? `color-mix(in srgb, ${ACCENTS.amber} ${ringK * 100}%, ${prevAccent})` : prevAccent;
-  const ring = $("ring");
-  Object.assign(ring.style, { inset: "7px", borderRadius: `${wr - inset - 7}px`, background: `conic-gradient(${ringColor} 0 64%, #1f242c 64% 100%)` });
+  const wscreen = $("wscreen");
+  wscreen.style.setProperty("--waccent", `color-mix(in srgb, ${ACCENTS.amber} ${ringK * 100}%, ${ACCENTS.blue})`);
+  show($("wwear"), 1 - m);
+  show($("wapple"), m);
+  const faces = (selector, fn) => wscreen.querySelectorAll(selector).forEach(fn);
+  faces(".dist", (el) => { el.textContent = units === "mi" ? "3.2 mi" : "5.2 km"; el.style.opacity = distIn; });
 
   const asleep = Math.min(ramp(t, Cs + 0.1, Cs + 0.45), 1 - ramp(t, Cs + 2.35, Cs + 2.7));
   show($("sleep"), 0.94 * asleep);
   const badge = ramp(t, Cs + 3.0, Cs + 3.3);
-  show($("badge"), t >= Dd ? 1 - ramp(t, Dd, Dd + 0.3) : badge);
-  $("badge").style.top = `${wh / 2 - inset + 36}px`;
+  faces(".badge", (el) => show(el, t >= Dd ? 1 - ramp(t, Dd, Dd + 0.3) : badge));
   const workout = Math.min(ramp(t, Dd + 0.35, Dd + 0.7), 1);
-  show($("today"), 1 - workout); show($("workout"), workout);
-  $("today").style.top = $("workout").style.top = `${wh / 2 - inset - 36}px`;
-  tap($("wtap"), t, Dd + 0.3, ww / 2 - inset, wh / 2 - inset + 10);
+  faces(".today", (el) => show(el, 1 - workout));
+  faces(".workout", (el) => show(el, workout));
+  const screenBox = wscreen.getBoundingClientRect();
+  const target = (m ? $("wapple") : $("wwear")).querySelector(".workout").getBoundingClientRect();
+  tap($("wtap"), t, Dd + 0.3, target.left + target.width / 2 - screenBox.left, target.top + target.height / 2 - screenBox.top);
 
   // The link is faint while the watch is unreachable.
   $("line").style.opacity = mix(1, 0.3, asleep);

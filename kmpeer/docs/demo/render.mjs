@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const page = pathToFileURL(join(here, "demo.html")).href;
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PORT = 9337, FPS = 20, DURATION = 16, WIDTH = 1200, HEIGHT = 660;
+const PORT = 9337, FPS = 20, WIDTH = 1200, HEIGHT = 660;
 
 const args = process.argv.slice(2);
 const atIndex = args.indexOf("--at");
@@ -48,6 +48,12 @@ await send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT,
 async function frames(theme, times, write) {
   await send("Page.navigate", { url: `${page}?theme=${theme}` });
   await sleep(800);
+  const fonts = await send("Runtime.evaluate", {
+    expression: "document.fonts.ready.then(() => document.fonts.check('500 16px Roboto'))",
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (!fonts.result.value) throw new Error("Roboto did not load from fonts/Roboto.woff2");
   for (const [i, t] of times.entries()) {
     await send("Runtime.evaluate", { expression: `render(${t})` });
     const { data } = await send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT, scale: 1 } });
@@ -61,7 +67,10 @@ try {
       await frames(theme, moments, (_, t, png) => writeFileSync(join(previewDir, `${theme}-${t.toFixed(2)}.png`), png));
     }
   } else {
-    const times = Array.from({ length: FPS * DURATION }, (_, i) => i / FPS);
+    await send("Page.navigate", { url: page });
+    await sleep(800);
+    const duration = (await send("Runtime.evaluate", { expression: "DURATION", returnByValue: true })).result.value;
+    const times = Array.from({ length: FPS * duration }, (_, i) => i / FPS);
     for (const theme of ["light", "dark"]) {
       const dir = mkdtempSync(join(tmpdir(), `kmpeer-${theme}-`));
       await frames(theme, times, (i, _, png) => writeFileSync(join(dir, `f${String(i).padStart(4, "0")}.png`), png));

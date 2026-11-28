@@ -9,7 +9,7 @@ in Kotlin/Native rather than Swift), so a KMP app gets both from `commonMain`.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/kmpeer-dark.gif">
-    <img src="docs/kmpeer-light.gif" width="820" alt="A phone and a watch side by side. Units set on the phone reach the watch; of three quick accent changes only the last one crosses; the devices turn from Android and Wear OS into iPhone and Apple Watch with the same publish call; a sign-in token waits while the watch is away and arrives when it is back; and a workout summary travels from the watch to the phone.">
+    <img src="docs/kmpeer-light.gif" width="820" alt="A phone and a watch side by side. Units set on the phone reach the watch; of three quick accent changes only the last one crosses; the phone, then the watch, flip from Android and Wear OS to iPhone and Apple Watch while the unchanged publish call is highlighted; a sign-in token waits while the watch is away and arrives when it is back; and a workout summary travels from the watch to the phone.">
   </picture>
 </p>
 
