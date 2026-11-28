@@ -48,7 +48,8 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 .DEFAULT_GOAL := help
 .PHONY: help test test-shared test-android test-kmpeer test-device test-watch wear-build wear-install \
 	wear-run wear-avd wear-emulator wear-logcat android-build lint \
-	watch-project watch-build watch-build-device phone-build phone-build-device pair-check testflight \
+	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
+	phone-launch-check testflight \
 	clean sanity
 
 help:
@@ -79,6 +80,7 @@ help:
 	@echo "    phone-build         Build for the iPhone simulator ($(WATCH_SIM_ARCH)), watch app included"
 	@echo "    phone-build-device  Build the iPhone and watch device slices"
 	@echo "    pair-check          Send a channel from a paired iPhone simulator to its watch"
+	@echo "    phone-launch-check  Launch the iPhone app on a new unpaired simulator; fails on a crash"
 	@echo "    testflight          Build and upload to TestFlight (needs Xcode 26+ and fastlane/.env)"
 	@echo ""
 	@echo "  Other"
@@ -188,6 +190,10 @@ phone-build-device: watch-project
 # PAIR_PHONE and PAIR_WATCH pick a simulator pair; empty uses the first connected one.
 pair-check: phone-build
 	$(WATCH_DIR)/Scripts/pair-check.sh "$(PHONE_APP)" "$(PAIR_PHONE)" "$(PAIR_WATCH)"
+
+# CI runs it with CONFIG=Release, the configuration TestFlight ships.
+phone-launch-check: phone-build
+	$(WATCH_DIR)/Scripts/launch-check.sh "$(PHONE_APP)"
 
 testflight:
 	bundle exec fastlane ios beta $(if $(GROUPS),groups:"$(GROUPS)")

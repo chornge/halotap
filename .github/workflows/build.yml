@@ -285,6 +285,11 @@ jobs:
             exit 1
           fi
 
+      # After the symbol check, which expects Debug binaries. Release because that is what
+      # TestFlight ships, and build 2041 crashed at launch on an iPhone with no paired watch.
+      - name: Launch the Release iPhone app with no watch paired
+        run: make phone-launch-check CONFIG=Release
+
   # `build` is the branch ruleset's only required check; keep the name.
   build-gate:
     name: build
