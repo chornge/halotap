@@ -21,6 +21,12 @@ AVD_NAME    ?= Halotap_Wear
 WEAR_IMAGE  ?= system-images;android-34;android-wear;x86_64
 WEAR_DEVICE ?= wearos_large_round
 
+# A phone to pair with the Wear AVD. Pairing needs the Pixel Watch app, which only the Play
+# Store provides, so the image must be a Play one.
+PHONE_AVD_NAME ?= Halotap_Phone
+PHONE_IMAGE    ?= system-images;android-34;google_apis_playstore;x86_64
+PHONE_DEVICE   ?= pixel_6
+
 # applicationId and namespace differ, so the activity cannot be shortened to ".MainActivity".
 APP_ID        := com.halotap.app
 WEAR_ACTIVITY := $(APP_ID)/$(APP_ID).wear.MainActivity
@@ -47,7 +53,8 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-shared test-android test-kmpeer test-device test-watch wear-build wear-install \
-	wear-run wear-avd wear-emulator wear-logcat android-build lint \
+	wear-run wear-avd wear-emulator wear-logcat android-build android-avd android-emulator \
+	wear-pair wear-pair-check lint \
 	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
 	phone-launch-check testflight \
 	clean sanity
@@ -69,6 +76,12 @@ help:
 	@echo "    wear-install        Install it on the running watch or emulator"
 	@echo "    wear-run            Install, then launch it"
 	@echo "    wear-logcat         Follow this app's logs only"
+	@echo ""
+	@echo "  Wear OS with a phone (emulators)"
+	@echo "    android-avd         Create the '$(PHONE_AVD_NAME)' phone AVD, with the Play Store"
+	@echo "    android-emulator    Boot it (blocks; run it in its own terminal)"
+	@echo "    wear-pair           Pair the running phone and watch emulators"
+	@echo "    wear-pair-check     Phone settings reach a closed watch app, and survive a disconnect"
 	@echo ""
 	@echo "  Apple Watch"
 	@echo "    watch-project       Regenerate the Xcode project from project.yml"
@@ -111,6 +124,25 @@ wear-avd:
 
 wear-emulator:
 	$(EMULATOR) -avd $(AVD_NAME) -no-audio
+
+# avdmanager leaves the Play Store off even on a Play image.
+android-avd:
+	$(SDKMANAGER) "$(PHONE_IMAGE)"
+	echo no | $(AVDMANAGER) create avd --force -n "$(PHONE_AVD_NAME)" -k "$(PHONE_IMAGE)" -d $(PHONE_DEVICE)
+	perl -pi -e 's/^PlayStore\.enabled=.*/PlayStore.enabled=true/' "$(HOME)/.android/avd/$(PHONE_AVD_NAME).avd/config.ini"
+
+android-emulator:
+	$(EMULATOR) -avd $(PHONE_AVD_NAME) -no-audio
+
+# The first pairing needs the Pixel Watch app on the phone and its prompts answered there.
+wear-pair:
+	ADB=$(ADB) scripts/wear-pair.sh
+
+# Debug builds: the phone's test receiver exists only there.
+wear-pair-check:
+	./gradlew :androidApp:assembleDebug :wearApp:assembleDebug
+	ADB=$(ADB) scripts/wear-pair-check.sh androidApp/build/outputs/apk/debug/androidApp-debug.apk \
+	  wearApp/build/outputs/apk/debug/wearApp-debug.apk
 
 wear-build:
 	./gradlew :wearApp:assembleDebug
