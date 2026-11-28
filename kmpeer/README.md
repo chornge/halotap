@@ -1,0 +1,117 @@
+# kmpeer
+
+*Pronounced "compeer": an equal or close companion.*
+
+Latest-state sync between a phone app and its watch app, on **Wear OS and Apple Watch**, from
+one Kotlin API. The Wearable Data Layer on Android, WatchConnectivity on Apple, and on Apple it
+is written in Kotlin/Native rather than Swift, so a KMP app gets both from `commonMain`.
+
+> Lives inside [Halotap](../README.md) until it has proven itself there on both platforms. It
+> imports nothing from Halotap, so extracting it is a move, not a rewrite.
+
+```kotlin
+interface PeerLink {
+    suspend fun publish(path: String, payload: Map<String, Any?>)   // last write wins
+    suspend fun received(path: String): List<Map<String, Any?>>     // catch up on launch
+}
+```
+
+## What it is for
+
+Anything where **the newest value is the only one that matters**, and the other device should
+have it even if it was closed, asleep or out of range when it changed:
+
+- **Configure on the phone, use on the watch.** Server URLs, API keys and endpoints,
+  preferences, units. Things nobody should have to type on a watch. (This is Halotap's own use:
+  an iPhone sets the alert channel an Apple Watch uses when its wearer does not disarm.)
+- **Sign in on the phone, not the watch.** Hand a session or refresh token to the watch, which
+  stores it in its own Keystore or Keychain on arrival.
+- **Glanceable watch screens.** The phone fetches; the watch shows the latest. Next departure,
+  order status, a game score, a smart-home device list.
+- **Plans pushed to the wrist.** A workout plan, a medication schedule, a packing list. Data,
+  not live sensors.
+- **Watch -> phone summaries.** A tally, a check-in, a finished workout. The same API works
+  in both directions.
+- **KMP teams shipping both watches.** One sync contract in `commonMain` instead of two
+  native pipelines that drift apart.
+
+## What it is not
+
+- **Not messaging or streaming.** Two quick publishes may arrive as only the second. For
+  request/response or live data, use `MessageClient` / `sendMessage` directly.
+- **Not file transfer.**
+- **Not cross-ecosystem.** A Wear OS watch cannot talk to an iPhone, nor an Apple Watch to an
+  Android phone; neither OS allows it, so no library can.
+
+## Using it
+
+**Android** (phone and Wear OS watch; both apps must share an applicationId and signing key):
+
+```kotlin
+val link = DataLayerLink(context)
+link.publish("/myapp/settings", mapOf("server" to url, "units" to "metric", "version" to 3))
+
+// Receiving while the app is closed: subclass and declare in the manifest.
+class SettingsReceiver : PeerListenerService() {
+    override fun onReceive(path: String, payload: Map<String, Any?>) { /* idempotent */ }
+}
+```
+
+**Apple** (iPhone and its Apple Watch app), from Kotlin or Swift:
+
+```swift
+SessionLink.shared.activate(receiver: receiver)          // once, at launch
+try await SessionLink.shared.publish(path: "/myapp/settings", payload: ["server": url])
+```
+
+## What it carries
+
+| Sent as                          | Arrives as      |
+|----------------------------------|-----------------|
+| `String`                         | `String`        |
+| `Boolean`                        | `Boolean`       |
+| `Byte`, `Short`, `Int`, `Long`   | `Long`          |
+| `Float`, `Double` (finite)       | `Double`        |
+| `List<String>`, `Array<String>`  | `List<String>`  |
+| `null`                           | key absent      |
+
+Anything else is refused **on the sending side**, naming the key, rather than lost on the wire.
+
+## The traps it handles
+
+Each of these is a silent failure, and most only show up between two real devices:
+
+- **Apple's wire cannot tell `Int` from `Long`**, so a receiver reading `as? Int` refuses
+  everything. kmpeer delivers every integer as `Long`, on both platforms.
+- **A property list cannot hold `null`.** kmpeer drops nulls on send, on both platforms, so
+  "absent" means the same thing everywhere.
+- **Kotlin/Native's bridged `Map`/`List` serialise to a binary property list nothing can read
+  back**, while XML serialisation of the same object looks perfect.
+- **Every `NSNumber` that passes through Kotlin becomes Kotlin's own subclass**, even
+  `kCFBooleanTrue`, and the property-list writer then stores `true` as the integer `1`.
+  kmpeer builds payloads with Foundation, so Booleans stay Booleans.
+- **Apple keeps one application context per app.** Publishing one path must carry the others
+  along, or it silently erases them.
+- **WCSession fails every call before activation completes.** kmpeer queues until it has.
+- **iOS requires delegate methods watchOS does not have**, so one delegate cannot serve both.
+- **WCSession holds its delegate weakly.** Lose the reference and delivery stops, silently.
+- **Swift cannot catch an undeclared Kotlin exception** from a `suspend` function; it crashes.
+  Every throwing call is annotated with `@Throws`.
+
+The property-list traps are pinned by tests that round-trip payloads through the same binary
+format WatchConnectivity uses (`src/appleTest`), so a Kotlin/Native change that alters either
+bridging behaviour fails a build rather than a delivery.
+
+## Dependencies
+
+None beyond the platforms' own transports (`play-services-wearable` on Android). No
+kotlinx-coroutines: `suspend` is stdlib, and every platform callback maps onto a continuation.
+
+## Status
+
+Used by Halotap on both platforms. Tested on the JVM, the iOS and watchOS simulators, a Wear OS
+emulator, and a paired iPhone and Apple Watch simulator. **Not yet tested between real paired
+devices**, which is the step before it leaves Halotap's repo and is published as
+`io.github.chornge:kmpeer`.
+
+Apache-2.0.

@@ -24,7 +24,7 @@ style:
   MagicNumber:
     # Tests are full of deliberate literals -- timestamps, deadlines, PINs -- and naming each
     # one would hide what the test is actually asserting.
-    excludes: ['**/commonTest/**', '**/androidDeviceTest/**', '**/androidHostTest/**', '**/androidTest/**']
+    excludes: ['**/commonTest/**', '**/appleTest/**', '**/androidDeviceTest/**', '**/androidHostTest/**', '**/androidTest/**']
     # Screen coordinates, sizes and colours are inherently numeric in UI code.
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true

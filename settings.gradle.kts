@@ -28,5 +28,6 @@ dependencyResolutionManagement {
 }
 
 include(":androidApp")
+include(":kmpeer")
 include(":sharedLogic")
 include(":wearApp")
