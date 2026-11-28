@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.halotap.app.CodeGate
 import com.halotap.app.DisarmSecret
+import com.halotap.app.escalation.BreachReach
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.InMemoryStandDownPenaltyStore
 import org.junit.Before
@@ -34,6 +35,22 @@ class SettingsScreenTest {
     @Before
     fun freezeTheClock() {
         compose.mainClock.autoAdvance = false
+    }
+
+    @Test
+    fun theScreenSaysWhatABreachWillDo() {
+        startScreen(
+            reach = BreachReach.wearOs(
+                contactCount = 2,
+                watchTexts = false,
+                phoneTexts = null,
+                channel = null,
+            ),
+        )
+
+        compose.onNodeWithText(
+            "This watch cannot text. Open the Halotap phone app to let your phone text for it.",
+        ).assertIsDisplayed()
     }
 
     @Test
@@ -110,12 +127,12 @@ class SettingsScreenTest {
         compose.onNodeWithText("Change PIN").assertIsDisplayed()
     }
 
-    private fun startScreen() {
+    private fun startScreen(reach: List<BreachReach.Line> = emptyList()) {
         compose.setContent {
             SettingsScreen(
                 settings = HalotapSettings(secret = pin, duressSecret = duress),
                 lastAlert = null,
-                reach = emptyList(),
+                reach = reach,
                 codeGate = CodeGate(pin, penalties),
                 onSecretChanged = { changedSecrets += it },
                 onDuressChanged = { changedDuress += it },
