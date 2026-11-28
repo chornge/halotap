@@ -2,7 +2,23 @@ package com.halotap.app.wear.alarm
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.Configuration
+import androidx.work.CoroutineWorker
+import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.WorkQuery
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
+import com.halotap.app.BreachReason
 import com.halotap.app.PowerLoss
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -24,6 +40,55 @@ class BreachCoordinatorTest {
         context.getSharedPreferences(BreachTokens.PREFERENCES, Context.MODE_PRIVATE)
             .edit().clear().commit()
     }
+
+    /** Stands in for a send still waiting on the radio: its work never finishes on its own. */
+    private val stillSending = workers { appContext, parameters ->
+        object : CoroutineWorker(appContext, parameters) {
+            override suspend fun doWork(): Result = awaitCancellation()
+        }
+    }
+
+    /** Finishes at once and reports which breach it sent, as the real worker does. */
+    private val sendsAtOnce = workers { appContext, parameters ->
+        object : CoroutineWorker(appContext, parameters) {
+            override suspend fun doWork(): Result {
+                val token = inputData.getLong(EscalationWorker.KEY_TOKEN, 0L)
+                return Result.success(
+                    workDataOf(
+                        EscalationWorker.KEY_TOKEN to token,
+                        EscalationWorker.KEY_SUMMARY to "sent $token",
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun workers(create: (Context, WorkerParameters) -> ListenableWorker) =
+        object : WorkerFactory() {
+            override fun createWorker(
+                appContext: Context,
+                workerClassName: String,
+                workerParameters: WorkerParameters,
+            ): ListenableWorker = create(appContext, workerParameters)
+        }
+
+    @BeforeTest
+    fun useTestWorkManager() = useWorkers(stillSending)
+
+    private fun useWorkers(factory: WorkerFactory) {
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder()
+                .setExecutor(SynchronousExecutor())
+                .setWorkerFactory(factory)
+                .build(),
+        )
+    }
+
+    private fun escalations(): List<WorkInfo> =
+        WorkManager.getInstance(context)
+            .getWorkInfos(WorkQuery.fromStates(WorkInfo.State.values().toList()))
+            .get()
 
     private fun coordinator() = BreachCoordinator(context)
 
@@ -90,5 +155,68 @@ class BreachCoordinatorTest {
 
         assertEquals(90_000L, tokens().openToken())
         assertEquals(40_000L, tokens().handledToken())
+    }
+
+    @Test
+    fun disarmingALaterChallengeLeavesAnEarlierBreachStillSending() {
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+        coordinator().breachNow(BreachReason.DURESS)
+        val duress = escalations().single()
+
+        coordinator().challengeOpened(deadlineElapsedRealtime = 90_000)
+        coordinator().standDown()
+
+        val state = WorkManager.getInstance(context).getWorkInfoById(duress.id).get()?.state
+        assertFalse(
+            state == null || state.isFinished,
+            "a later disarm must not recall a duress alert still being sent, but it was $state",
+        )
+    }
+
+    @Test
+    fun aNewBreachIsSentWhileAnEarlierOneIsStillSending() {
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+        coordinator().breachNow(BreachReason.WRONG_SECRET)
+        coordinator().alertCleared()
+
+        coordinator().challengeOpened(deadlineElapsedRealtime = 90_000)
+        coordinator().breachNow(BreachReason.DURESS)
+
+        assertEquals(2, escalations().count { !it.state.isFinished }, "the second breach was dropped")
+    }
+
+    @Test
+    fun theAlarmAndTheRunningAppStillSendOneBreachOnlyOnce() {
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+        EscalationWorker.enqueue(context, BreachReason.DEADLINE_PASSED, token = 40_000)
+        coordinator().breachNow(BreachReason.DEADLINE_PASSED)
+
+        assertEquals(1, escalations().size)
+    }
+
+    @Test
+    fun disarmingInTimeStillCancelsAnAlarmThatRacedIt() {
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+        EscalationWorker.enqueue(context, BreachReason.DEADLINE_PASSED, token = 40_000)
+
+        coordinator().standDown()
+
+        assertEquals(WorkInfo.State.CANCELLED, escalations().single().state)
+    }
+
+    @Test
+    fun theResultShownIsTheOpenBreachsNotAnEarlierOnes() = runBlocking {
+        useWorkers(sendsAtOnce)
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+        coordinator().breachNow(BreachReason.WRONG_SECRET)
+        coordinator().alertCleared()
+
+        coordinator().challengeOpened(deadlineElapsedRealtime = 90_000)
+        coordinator().breachNow(BreachReason.DEADLINE_PASSED)
+
+        val shown = withTimeout(timeMillis = 5_000) {
+            coordinator().summaries().first { it != null }
+        }
+        assertEquals("sent 90000", shown)
     }
 }

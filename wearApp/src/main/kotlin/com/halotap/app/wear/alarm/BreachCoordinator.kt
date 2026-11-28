@@ -23,9 +23,13 @@ class BreachCoordinator(private val context: Context) : Breaches {
         alarms.schedule(deadlineElapsedRealtime, BreachReason.DEADLINE_PASSED)
     }
 
+    /**
+     * Cancels only this challenge's escalation, which exists only if its alarm raced an in-time
+     * disarm. An earlier breach may still be sending, and a later disarm must not recall it.
+     */
     override fun standDown() {
         alarms.cancel()
-        EscalationWorker.reset(context)
+        EscalationWorker.cancel(context, tokens.openToken())
         // Must clear, or the next boot would announce a power loss after an ordinary disarm.
         tokens.clearOpen()
     }
@@ -47,12 +51,12 @@ class BreachCoordinator(private val context: Context) : Breaches {
     fun canScheduleExact(): Boolean = alarms.canScheduleExact()
 
     /**
-     * Matched on the token, not on whatever finished last: the unique work name is reused and
+     * Matched on the token, not on whatever finished last: every breach's work shares the tag and
      * finished runs linger, so a previous breach's result must never be shown as this one's.
      */
     override fun summaries(): Flow<String?> =
         WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWorkFlow(EscalationWorker.UNIQUE_NAME)
+            .getWorkInfosByTagFlow(EscalationWorker.WORK_TAG)
             .map { infos ->
                 val open = tokens.openToken()
                 infos.firstNotNullOfOrNull { info ->

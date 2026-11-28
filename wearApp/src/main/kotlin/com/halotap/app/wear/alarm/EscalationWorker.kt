@@ -119,15 +119,18 @@ class EscalationWorker internal constructor(
 
     companion object {
         const val TAG = "HalotapEscalation"
-        const val UNIQUE_NAME = "halotap-escalation"
+        /** On every breach's work, so all of them can be watched together. */
+        const val WORK_TAG = "halotap-escalation"
         const val KEY_REASON = "reason"
         const val KEY_TOKEN = "token"
         const val KEY_SUMMARY = "summary"
         const val KEY_DELIVERED = "delivered"
 
         /**
-         * KEEP, not REPLACE: the running app and a fired alarm may both enqueue the same breach,
-         * and the second must be dropped rather than texting contacts twice.
+         * One unique name per breach, with KEEP rather than REPLACE: the running app and a fired
+         * alarm may both enqueue the same breach, and the second must be dropped rather than
+         * texting contacts twice. A different breach must never be dropped, even while an
+         * earlier one's send is still retrying.
          */
         fun enqueue(context: Context, reason: BreachReason, token: Long) {
             val request = OneTimeWorkRequestBuilder<EscalationWorker>()
@@ -137,14 +140,17 @@ class EscalationWorker internal constructor(
                         .putLong(KEY_TOKEN, token)
                         .build(),
                 )
+                .addTag(WORK_TAG)
                 .build()
 
             WorkManager.getInstance(context)
-                .enqueueUniqueWork(UNIQUE_NAME, ExistingWorkPolicy.KEEP, request)
+                .enqueueUniqueWork(uniqueName(token), ExistingWorkPolicy.KEEP, request)
         }
 
-        fun reset(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NAME)
+        fun cancel(context: Context, token: Long) {
+            WorkManager.getInstance(context).cancelUniqueWork(uniqueName(token))
         }
+
+        private fun uniqueName(token: Long) = "$WORK_TAG-$token"
     }
 }
