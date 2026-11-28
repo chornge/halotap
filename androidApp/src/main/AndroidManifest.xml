@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Texts the contacts for a watch with no radio. Asked for in the app, never at install. -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+
+    <!-- Optional, or Play would hide the app from tablets that could still hold the contacts. -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -17,6 +25,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Exported because Play services delivers Data Layer events from outside the app; the
+          filter limits it to breaches the watch hands over.
+        -->
+        <service
+            android:name=".sync.BreachRelayService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:scheme="wear"
+                    android:host="*"
+                    android:pathPrefix="/halotap/breach" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
