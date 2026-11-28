@@ -94,16 +94,28 @@
   #strap { left: 825px; top: 115px; width: 150px; height: 430px; border-radius: 30px; background: var(--strap); }
   #watch { /* geometry is set per frame: it changes shape */ }
   #crown, #button { background: var(--bezel); box-shadow: 0 0 0 1px var(--bezel-edge); border-radius: 4px; }
-  .wear { font-family: Roboto, sans-serif; }
-  .apple { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-  .wclock { font-size: 13px; font-weight: 500; color: #e2e2e9; }
-  .wear .wclock { left: 0; right: 0; top: 24px; text-align: center; }
-  .apple .wclock { right: 30px; top: 22px; font-size: 15px; font-weight: 700; color: #fff; }
-  #ring { position: absolute; padding: 6px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-  .face { left: 0; right: 0; text-align: center; }
-  .face .small { font-size: 12px; color: #8b949e; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
-  .face .big { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; }
-  #badge { left: 50%; transform: translateX(-50%); padding: 4px 10px; border-radius: 11px; background: #1f242c; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .wface { inset: 0; }
+  .wear { font-family: Roboto, sans-serif; color: #e2e2e9; }
+  .apple { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #fff; }
+  .wear svg { position: absolute; inset: 0; }
+  .wear .track { stroke: #2b2d33; }
+  .wear .progress { stroke: var(--waccent); }
+  .wear .wclock { font-size: 13px; font-weight: 500; fill: #e2e2e9; }
+  .wear .today, .wear .workout { left: 0; right: 0; top: 74px; text-align: center; }
+  .wear .label { font-size: 13px; color: #c4c6cf; }
+  .wear .big { font-size: 40px; font-weight: 500; letter-spacing: -0.01em; margin-top: 2px; }
+  .wear .badge { left: 50%; top: 150px; transform: translateX(-50%); padding: 6px 12px; border-radius: 16px; background: #2e3036;
+    font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .apple .title { left: 22px; top: 18px; font-size: 16px; font-weight: 700; color: var(--waccent); }
+  .apple .wclock { right: 22px; top: 18px; font-size: 16px; font-weight: 700; }
+  .apple .today, .apple .workout { left: 22px; top: 62px; }
+  .apple .big { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; }
+  .apple .caption { font-size: 14px; color: #8e8e93; margin-top: 2px; }
+  .apple .workout .caption:first-child { color: var(--waccent); margin: 0 0 2px; }
+  .apple .bar { margin-top: 14px; width: 164px; height: 8px; border-radius: 4px; background: #2c2c2e; overflow: hidden; }
+  .apple .bar div { width: 64%; height: 100%; border-radius: 4px; background: var(--waccent); }
+  .apple .badge { left: 12px; right: 12px; bottom: 16px; padding: 10px 12px; border-radius: 14px; background: #222224;
+    font-size: 13px; font-weight: 500; }
   #sleep { inset: 0; background: #000; }
 
   /* The link between them. */
@@ -177,11 +189,21 @@
   <div id="crown" class="abs"></div><div id="button" class="abs"></div>
   <div id="watch" class="abs bezel">
     <div class="screen" id="wscreen">
-      <div id="ring"></div>
-      <div class="abs wclock">12:30</div>
-      <div class="abs face" id="today"><div class="small">today</div><div class="big" id="dist"></div></div>
-      <div class="abs face" id="workout"><div class="small">workout done</div><div class="big">32 min</div></div>
-      <div class="abs" id="badge">✓ Signed in · Ada</div>
+      <div class="abs wface wear" id="wwear">
+        <svg viewBox="0 0 230 230"><path class="track" d="M182.49 34.57A105 105 0 1 1 47.51 34.57" fill="none" stroke-width="7" stroke-linecap="round"/>
+          <path class="progress" id="wprogress" d="M182.49 34.57A105 105 0 1 1 47.51 34.57" fill="none" stroke-width="7" stroke-linecap="round"/>
+          <path id="wclockpath" d="M52.65 40.69A97 97 0 0 1 177.35 40.69" fill="none"/>
+          <text class="wclock"><textPath href="#wclockpath" startOffset="50%" text-anchor="middle">12:30</textPath></text></svg>
+        <div class="abs today"><div class="label">Today</div><div class="big dist"></div></div>
+        <div class="abs workout"><div class="label">Workout done</div><div class="big">32 min</div></div>
+        <div class="abs badge">✓ Signed in · Ada</div>
+      </div>
+      <div class="abs wface apple" id="wapple">
+        <div class="abs title">Today</div><div class="abs wclock">12:30</div>
+        <div class="abs today"><div class="big dist"></div><div class="caption">Distance</div><div class="bar"><div></div></div></div>
+        <div class="abs workout"><div class="caption">Workout</div><div class="big">32 min</div><div class="caption">Done</div></div>
+        <div class="abs badge">✓ Signed in · Ada</div>
+      </div>
       <div class="abs tap" id="wtap"></div>
       <div class="abs" id="sleep"></div>
     </div>
@@ -237,6 +259,8 @@ const D = `M${P0} Q${C} ${P1}`;
 $("line").setAttribute("d", D);
 $("trail").setAttribute("d", D);
 const LEN = $("trail").getTotalLength();
+const PROGRESS = $("wprogress");
+PROGRESS.setAttribute("stroke-dasharray", `${PROGRESS.getTotalLength() * 0.64} ${PROGRESS.getTotalLength()}`);
 
 function code(src) {
   return src
@@ -385,29 +409,26 @@ function render(t) {
     tapOn(t, w[0] - 0.05, android.querySelector(`.sw[data-name="${w[1]}"]`));
   } else tapOn(t, Cs + 0.6, ios.querySelector(".signin"));
 
-  // Watch state: what it shows depends on what has arrived.
   const units = t >= 2.45 ? "mi" : "km";
-  $("dist").textContent = units === "mi" ? "3.2 mi" : "5.2 km";
   const distIn = within(t, 2.45, 2.8) ? ramp(t, 2.45, 2.8) : 1;
-  $("dist").style.opacity = distIn;
-  const watchAccent = t >= 6.35 ? "amber" : "blue";
-  const prevAccent = ACCENTS.blue, nextAccent = ACCENTS[watchAccent];
   const ringK = ramp(t, 6.35, 6.7);
-  const ringColor = watchAccent === "amber" ? `color-mix(in srgb, ${ACCENTS.amber} ${ringK * 100}%, ${prevAccent})` : prevAccent;
-  const ring = $("ring");
-  Object.assign(ring.style, { inset: "7px", borderRadius: `${wr - inset - 7}px`, background: `conic-gradient(${ringColor} 0 64%, #1f242c 64% 100%)` });
-
-  $("wscreen").className = `screen ${m ? "apple" : "wear"}`;
+  const wscreen = $("wscreen");
+  wscreen.style.setProperty("--waccent", `color-mix(in srgb, ${ACCENTS.amber} ${ringK * 100}%, ${ACCENTS.blue})`);
+  show($("wwear"), 1 - m);
+  show($("wapple"), m);
+  const faces = (selector, fn) => wscreen.querySelectorAll(selector).forEach(fn);
+  faces(".dist", (el) => { el.textContent = units === "mi" ? "3.2 mi" : "5.2 km"; el.style.opacity = distIn; });
 
   const asleep = Math.min(ramp(t, Cs + 0.1, Cs + 0.45), 1 - ramp(t, Cs + 2.35, Cs + 2.7));
   show($("sleep"), 0.94 * asleep);
   const badge = ramp(t, Cs + 3.0, Cs + 3.3);
-  show($("badge"), t >= Dd ? 1 - ramp(t, Dd, Dd + 0.3) : badge);
-  $("badge").style.top = `${wh / 2 - inset + 36}px`;
+  faces(".badge", (el) => show(el, t >= Dd ? 1 - ramp(t, Dd, Dd + 0.3) : badge));
   const workout = Math.min(ramp(t, Dd + 0.35, Dd + 0.7), 1);
-  show($("today"), 1 - workout); show($("workout"), workout);
-  $("today").style.top = $("workout").style.top = `${wh / 2 - inset - 36}px`;
-  tap($("wtap"), t, Dd + 0.3, ww / 2 - inset, wh / 2 - inset + 10);
+  faces(".today", (el) => show(el, 1 - workout));
+  faces(".workout", (el) => show(el, workout));
+  const screenBox = wscreen.getBoundingClientRect();
+  const target = (m ? $("wapple") : $("wwear")).querySelector(".workout").getBoundingClientRect();
+  tap($("wtap"), t, Dd + 0.3, target.left + target.width / 2 - screenBox.left, target.top + target.height / 2 - screenBox.top);
 
   // The link is faint while the watch is unreachable.
   $("line").style.opacity = mix(1, 0.3, asleep);
