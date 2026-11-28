@@ -106,7 +106,7 @@ Each of these is a silent failure, and most only show up between two real device
 
 The property-list traps are pinned by tests that round-trip payloads through the same binary
 format WatchConnectivity uses (`src/appleTest`), so a Kotlin/Native change that alters either
-bridging behaviour fails a build rather than a delivery.
+bridging behavior fails a build rather than a delivery.
 
 ## Dependencies
 
