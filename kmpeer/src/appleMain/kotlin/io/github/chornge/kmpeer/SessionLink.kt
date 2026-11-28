@@ -8,6 +8,7 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import platform.Foundation.NSError
+import platform.Foundation.valueForKey
 import platform.WatchConnectivity.WCSession
 import platform.WatchConnectivity.WCSessionActivationState
 import platform.WatchConnectivity.WCSessionActivationStateActivated
@@ -121,7 +122,7 @@ object SessionLink : PeerLink {
         CancellationException::class,
     )
     override suspend fun received(path: String): List<Map<String, Any?>> {
-        val entry = active().receivedApplicationContext[path] as? Map<*, *>
+        val entry = active().context("receivedApplicationContext")[path] as? Map<*, *>
             ?: return emptyList()
         @Suppress("UNCHECKED_CAST")
         return listOf(Portable.fromPropertyList(entry as Map<Any?, *>))
@@ -142,7 +143,7 @@ object SessionLink : PeerLink {
 
     private fun update(session: WCSession, path: String, values: Map<Any?, *>): Result<Unit> =
         memScoped {
-            val context = Portable.contextWith(session.applicationContext, path, values)
+            val context = Portable.contextWith(session.context("applicationContext"), path, values)
             val error = alloc<ObjCObjectVar<NSError?>>()
             if (session.updateApplicationContext(context, error.ptr)) {
                 Result.success(Unit)
@@ -162,4 +163,14 @@ object SessionLink : PeerLink {
     }
 
     private fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
+}
+
+/**
+ * WatchConnectivity declares both context properties non-null, but they are nil on an iPhone with
+ * no paired watch. Read directly, Kotlin/Native trusts the declaration and crashes on the nil, so
+ * they are read through key-value coding, which returns a nullable value.
+ */
+private fun WCSession.context(key: String): Map<Any?, *> {
+    @Suppress("UNCHECKED_CAST")
+    return valueForKey(key) as? Map<Any?, *> ?: emptyMap<Any?, Any?>()
 }
