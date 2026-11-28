@@ -11,6 +11,12 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+An iPhone app joins the two watches, to set the alert channel an Apple Watch cannot set itself,
+synced to the watch by the new kmpeer module. Both watches gain a watch-face shortcut and an
+alert message the user writes, and on Wear OS a disarm can no longer recall or drop an alert.
+
 ### Added
 
 - **An iPhone app, for the one thing an Apple Watch cannot do itself.** An Apple Watch breach
