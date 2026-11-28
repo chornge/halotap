@@ -382,8 +382,9 @@ can be attached.
 ### TestFlight
 
 `bundle exec fastlane ios beta` (or `make testflight`) builds the iPhone app with the watch app
-inside it and uploads it to TestFlight. It never submits anything for App Store review. Add
-`groups:"Internal"` to hand the build straight to a tester group. The **TestFlight** workflow
+inside it and uploads it to TestFlight. It never submits anything for review, App Store or Beta
+App Review, so builds reach internal testers only. An internal group with automatic distribution
+gets every build by itself; `groups:"Name"` is for groups without it. The **TestFlight** workflow
 in GitHub Actions does the same on demand, using the secrets above.
 
 App Store Connect only accepts builds from **Xcode 26 or later**, which needs macOS 15.6 or
