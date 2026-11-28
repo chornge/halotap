@@ -231,12 +231,17 @@ LTE watch with an active line only.
 
 ### W3. SMS with no radio
 
-Most watches have none, which is why the manifest declares telephony optional.
+Most watches have none, so the breach is handed to the phone, which texts. `make
+wear-pair-check` shows the handover between emulators; this checks it with a real phone's radio.
 
-**Changes:** README, the channel table.
+**Changes:** README, the channel table and the paragraph under it.
 
-Trigger a breach on a Bluetooth or Wi-Fi model. **Write down:** what the alert record says. It
-must not claim the contacts were reached.
+1. Allow texting in the phone app. Confirm the watch's settings say "through your phone".
+2. Trigger a breach with the phone nearby. **Write down:** whether every contact got the text,
+   from the phone's number, and how long after.
+3. Phone in airplane mode, trigger another, then turn the phone's radio back on.
+   **Write down:** whether it was texted late, and with the time it was raised.
+4. **Write down:** what the alert record says. It must not claim the contacts were reached.
 
 ### W4. Notification permission and the boot notice
 

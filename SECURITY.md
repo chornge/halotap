@@ -49,6 +49,11 @@ not surprises:
   needs it more than someone at 80%, and locking them out would be the worse failure.
 - **Force-stopping the app** from system settings cancels its alarms. That is Android
   behaviour and cannot be overridden.
+- **A watch with no radio depends on its phone.** It hands a breach to the phone to text, so a
+  phone that is off, unreachable with neither device online, or not allowed to text means no
+  text goes out. The watch's settings say so beforehand rather than leaving it to be found
+  out. What crosses is the alert's wording and when it was raised; no phone number travels
+  back.
 - **The PIN is encrypted at rest, not hashed.** It is sealed with AES-GCM under a
   non-exportable Android Keystore key, so reading it requires executing code as the app, and
   each value is bound to the preference key it is stored under so the ciphertexts cannot be
