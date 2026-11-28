@@ -31,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import com.halotap.app.DisarmSecret
 import com.halotap.app.BreachReason
 import com.halotap.app.escalation.BreachMessages
+import com.halotap.app.escalation.ChannelForm
+import com.halotap.app.escalation.ChannelFormResult
+import com.halotap.app.escalation.ChannelKind
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
 import com.halotap.app.settings.HalotapSettings
@@ -92,7 +95,7 @@ fun SetupScreen(
  * Here rather than on Wear OS for the same reason the contacts are: this is prose, and a watch
  * has no sensible way to enter a sentence. The phone stays the only writer, so the field has no
  * second owner to disagree with, and it reaches the watch over the usual settings push. Apple
- * Watch has no companion and so edits its own copy, in its own settings screen.
+ * Watch edits its own copy, in its own settings screen; its iPhone app leaves the message alone.
  *
  * The preview is not decoration. The default wording is deliberately clinical and a user
  * replacing it is the point of the feature, but a duress breach appends its warning whatever
@@ -326,24 +329,21 @@ private fun EndpointCard(settings: HalotapSettings, store: SettingsStore, onChan
             }
             Button(
                 onClick = {
-                    runCatching {
-                        when (kind) {
-                            EndpointKind.NONE -> null
-                            EndpointKind.WEBHOOK -> HttpEscalationConfig.Webhook(url.trim())
-                            EndpointKind.TWILIO ->
-                                HttpEscalationConfig.Twilio(sid.trim(), token.trim(), from.trim())
+                    // The same rules the iPhone applies, from one place in sharedLogic.
+                    when (val result = ChannelForm.parse(kind.channel, url, sid, token, from)) {
+                        is ChannelFormResult.Valid -> {
+                            store.saveHttpConfig(result.config); error = null; onChanged()
                         }
+                        is ChannelFormResult.Invalid -> error = result.reason
                     }
-                        .onSuccess { store.saveHttpConfig(it); error = null; onChanged() }
-                        .onFailure { error = it.message }
                 },
             ) { Text("Save endpoint") }
         }
     }
 }
 
-private enum class EndpointKind(val label: String) {
-    NONE("None"),
-    WEBHOOK("Webhook"),
-    TWILIO("Twilio"),
+private enum class EndpointKind(val label: String, val channel: ChannelKind) {
+    NONE("None", ChannelKind.NONE),
+    WEBHOOK("Webhook", ChannelKind.WEBHOOK),
+    TWILIO("Twilio", ChannelKind.TWILIO),
 }
