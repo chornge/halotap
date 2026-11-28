@@ -15,8 +15,8 @@ import SharedLogic
 /// `httpConfig` is read from the settings store at escalation time rather than captured once.
 /// It used to be a hardcoded `nil`, which meant the channel reported `NotConfigured` no
 /// matter what the Keychain held -- so a configured webhook would have been silently ignored
-/// on the one platform that most needs it. There is still no watch UI that writes one; see
-/// README.md.
+/// on the one platform that most needs it. The iPhone app is what writes it, over
+/// WatchConnectivity; see `AppleSettingsLink`.
 private func makeEscalator(
     callObserver: CXCallObserver,
     httpConfig: HttpEscalationConfig?

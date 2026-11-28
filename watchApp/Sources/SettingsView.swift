@@ -38,6 +38,19 @@ struct SettingsView: View {
         _lastAlert = State(initialValue: store.loadLastAlert())
     }
 
+    /// What the bring-your-own channel is, in words. Never the token or the full URL: this is
+    /// a screen people glance at in public.
+    private var channelSummary: String {
+        switch settings.http {
+        case let webhook as HttpEscalationConfigWebhook:
+            return "Webhook to \(URL(string: webhook.url)?.host ?? "your server") · set on iPhone"
+        case let twilio as HttpEscalationConfigTwilio:
+            return "Twilio SMS from \(twilio.fromNumber) · set on iPhone"
+        default:
+            return "None. A breach calls one contact. Add a webhook or Twilio in the Halotap iPhone app to alert everyone."
+        }
+    }
+
     /// Stored in the words the alert screen used, so it is shown as it was written. The Wear
     /// app has to translate its worker's machine summary here; this one does not.
     private func describe(_ detail: String) -> String {
@@ -80,6 +93,17 @@ struct SettingsView: View {
                 notificationStatus
             } header: {
                 Text("Notifications")
+            }
+
+            // Read-only here: nobody can type a URL or a Twilio token on a watch, so the
+            // Halotap iPhone app sets it and sends it over. Shown because it decides how many
+            // people a breach reaches, and the answer without it is "one, by phone call".
+            Section {
+                Text(channelSummary)
+                    .font(.system(size: 12))
+                    .foregroundColor(settings.http == nil ? .orange : .primary)
+            } header: {
+                Text("Alert channel")
             }
 
             Section {

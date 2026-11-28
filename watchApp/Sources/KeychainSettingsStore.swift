@@ -5,6 +5,10 @@ import SharedLogic
 
 /// The watch's own settings, in the Keychain.
 ///
+/// Compiled into the iPhone app too, where it holds the one thing that app owns -- the alert
+/// channel -- under the same protection. One implementation of how a channel is stored, rather
+/// than two that could disagree about it.
+///
 /// Conforms to the Kotlin `SettingsStore` protocol, so the shared code reads from it exactly
 /// as the Wear app reads from its Keystore-backed one. Written in Swift rather than Kotlin
 /// because the Keychain is a CoreFoundation API, and hand-rolling `SecItem` dictionaries

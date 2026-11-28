@@ -4,6 +4,7 @@ options:
   createIntermediateGroups: true
   deploymentTarget:
     watchOS: "11.0"
+    iOS: "17.0"
 
 configs:
   Debug: debug
@@ -25,9 +26,12 @@ targets:
         # CURRENT_PROJECT_VERSION in the generated Version.xcconfig, so they are not set here.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # A watch-only app: no iPhone companion is required to install or run it.
         WKApplication: true
-        WKWatchOnly: true
+        # Installs and runs without the iPhone app. The iPhone app exists for one job -- the
+        # bring-your-own alert channel, which nobody can type on a watch -- and a watch whose
+        # owner never installs it still arms, breaches and dials exactly as before.
+        WKRunsIndependentlyOfCompanionApp: true
+        WKCompanionAppBundleIdentifier: com.halotap.app
         # Required for WKExtendedRuntimeSession.start(at:), which is the only way watchOS can
         # relaunch the app at a deadline. It still only works when the user has made Halotap
         # the default responder for the type; the local notification covers when they have not.
@@ -51,8 +55,9 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         # sharedLogic builds a *static* framework, so it is linked, never embedded. The
         # pre-build script drops exactly one slice here, so one search path always matches.
+        # Per platform, because building the iPhone app builds this one in the same run.
         FRAMEWORK_SEARCH_PATHS:
-          - $(SRCROOT)/build/kotlin-framework
+          - $(SRCROOT)/build/kotlin-framework/$(PLATFORM_NAME)
         OTHER_LDFLAGS:
           - -framework
           - SharedLogic
@@ -60,7 +65,52 @@ targets:
       - target: HalotapComplication
         embed: true
     preBuildScripts:
-      - name: Build Kotlin framework for watchOS
+      - name: Build Kotlin framework
+        basedOnDependencyAnalysis: false
+        path: Scripts/build-kotlin-framework.sh
+
+  # The iPhone companion. One job: the bring-your-own alert channel (webhook or Twilio), which
+  # nobody can type on a watch. It owns nothing else -- the watch keeps its own contacts,
+  # message, PIN and duress code -- and sends the channel over WatchConnectivity via kmpeer.
+  # Embeds the watch app, which is how the App Store delivers both from one listing.
+  HalotapPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../iosApp/Sources
+      # The same Keychain store the watch uses, compiled into both. One implementation of
+      # how a channel is stored, rather than two that can disagree.
+      - path: Sources/KeychainSettingsStore.swift
+    info:
+      path: ../iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Halotap
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    configFiles:
+      Debug: Configuration/Version.xcconfig
+      Release: Configuration/Version.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app
+        SUPPORTED_PLATFORMS: iphoneos iphonesimulator
+        # iPhone only. An iPad cannot pair with a watch, so it would install an app with
+        # nothing to talk to.
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        FRAMEWORK_SEARCH_PATHS:
+          - $(SRCROOT)/build/kotlin-framework/$(PLATFORM_NAME)
+        OTHER_LDFLAGS:
+          - -framework
+          - SharedLogic
+    dependencies:
+      - target: Halotap
+    preBuildScripts:
+      - name: Build Kotlin framework
         basedOnDependencyAnalysis: false
         path: Scripts/build-kotlin-framework.sh
 
@@ -119,7 +169,7 @@ targets:
         # app's search paths. The app target's pre-build script has already staged the
         # framework here by the time this builds, because the test depends on it.
         FRAMEWORK_SEARCH_PATHS:
-          - $(SRCROOT)/build/kotlin-framework
+          - $(SRCROOT)/build/kotlin-framework/$(PLATFORM_NAME)
         OTHER_LDFLAGS:
           - -framework
           - SharedLogic
@@ -142,6 +192,10 @@ targets:
 # xcodegen generates a build-only scheme by default; the test action has to be declared or
 # `xcodebuild test` reports the scheme is not configured for it.
 schemes:
+  HalotapPhone:
+    build:
+      targets:
+        HalotapPhone: all
   Halotap:
     build:
       targets:

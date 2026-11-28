@@ -3,9 +3,10 @@ import SharedLogic
 
 /// Editing what the contacts are told, on the watch itself.
 ///
-/// Wear OS receives this from the phone, which has a keyboard. Apple Watch has no companion at
-/// all, so the watch has to be able to write it: dictation and Scribble are how a sentence gets
-/// entered here. Slow, but this is set once and rarely changed, and the alternative on this
+/// Wear OS receives this from the phone, which has a keyboard. On Apple Watch the watch is the
+/// only writer -- the iPhone app owns the alert channel and nothing else, so the message cannot
+/// be written in two places -- so it has to be enterable here: dictation and Scribble are how a
+/// sentence gets entered. Slow, but this is set once and rarely changed, and the alternative on this
 /// platform is not offering it.
 ///
 /// The preview is not decoration. A duress breach appends its warning whatever the user wrote,

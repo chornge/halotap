@@ -38,7 +38,8 @@ final class KeychainSettingsStoreTests: XCTestCase {
 
     func testChangingTheAlertMessageLeavesTheCodesAlone() {
         // The watch is the only writer of all three here, so an edit to one must not disturb
-        // the others. Apple Watch has no companion to put them back.
+        // the others. Nothing else holds them to put them back: the iPhone app owns only the
+        // alert channel.
         store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821"))
         store.saveDuressSecret(secret: DisarmSecret.companion.ofPin(digits: "9876"))
 

@@ -7,13 +7,16 @@ plugins {
 }
 
 kotlin {
-    // watchOS only. Compose Multiplatform cannot render there, so the Apple Watch UI is
-    // SwiftUI and this framework is the logic it drives. There are no iOS targets: the
-    // template's iPhone app was deleted, and the watch needs no companion.
+    // watchOS for the Apple Watch app, and iOS for its iPhone companion. Compose Multiplatform
+    // cannot render on watchOS, so both Apple UIs are SwiftUI and this framework is the logic
+    // they drive. The iPhone app exists for one job -- setting the bring-your-own alert
+    // channel, which nobody can type on a watch -- and the watch works without it.
     //   watchosArm64        - Apple Watch Series 4 and later (arm64_32)
     //   watchosDeviceArm64  - newer watch hardware built for arm64
     //   watchosSimulatorArm64 - simulator on Apple Silicon
     //   watchosX64          - simulator on Intel, which is what this project is developed on
+    //   iosArm64            - iPhone
+    //   iosSimulatorArm64 / iosX64 - simulator on Apple Silicon / Intel
     // Collected into an XCFramework as well as published individually.
     //
     // A device build targets arm64 *and* arm64_32 at once -- Series 9 and later against
@@ -29,11 +32,17 @@ kotlin {
         watchosArm64(),
         watchosDeviceArm64(),
         watchosSimulatorArm64(),
-        watchosX64()
+        watchosX64(),
+        iosArm64(),
+        iosSimulatorArm64(),
+        iosX64(),
     ).forEach { appleTarget ->
         appleTarget.binaries.framework {
             baseName = "SharedLogic"
             isStatic = true
+            // kmpeer travels inside this framework rather than as a second one: two Kotlin
+            // frameworks in one app would mean two Kotlin runtimes that cannot share objects.
+            export(project(":kmpeer"))
             xcframework.add(this)
         }
     }
@@ -61,7 +70,12 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            // put your Multiplatform dependencies here
+            // Deliberately empty: no third-party dependencies.
+        }
+        // Apple only. Swift reaches kmpeer's SessionLink through this framework; the Android
+        // apps depend on :kmpeer directly, so Android sharedLogic stays dependency-free.
+        appleMain.dependencies {
+            api(project(":kmpeer"))
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

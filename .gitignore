@@ -25,6 +25,7 @@ node_modules/
 watchApp/watchApp.xcodeproj/
 watchApp/Info.plist
 watchApp/Complication-Info.plist
+iosApp/Info.plist
 watchApp/Configuration/Version.xcconfig
 
 # Kotlin/Native and Xcode staging

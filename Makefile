@@ -4,7 +4,7 @@
 # Requirements:
 #   * JDK 17+. Gradle itself comes from the wrapper checked into this repo.
 #   * The Android SDK, for every wear-* target.
-#   * Xcode and xcodegen (brew install xcodegen), for every watch-* target.
+#   * Xcode and xcodegen (brew install xcodegen), for every watch-* and phone-* target.
 #
 # Any variable below can be overridden per invocation, e.g.
 #   make wear-avd AVD_NAME=MyWatch
@@ -25,11 +25,13 @@ UNAME_M := $(shell uname -m)
 # moves to Apple Silicon -- which it will have to, since Kotlin/Native has
 # deprecated both the macos_x64 host and the watchosX64 target.
 ifneq (,$(filter arm64 aarch64,$(UNAME_M)))
-    KN_TEST_TARGET := watchosSimulatorArm64
-    WATCH_SIM_ARCH := arm64
+    KN_TEST_TARGET     := watchosSimulatorArm64
+    KN_IOS_TEST_TARGET := iosSimulatorArm64
+    WATCH_SIM_ARCH     := arm64
 else
-    KN_TEST_TARGET := watchosX64
-    WATCH_SIM_ARCH := x86_64
+    KN_TEST_TARGET     := watchosX64
+    KN_IOS_TEST_TARGET := iosX64
+    WATCH_SIM_ARCH     := x86_64
 endif
 
 # -----------------------------------------------------------------------------
@@ -95,9 +97,10 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 	CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-shared test-android test-device test-watch wear-build wear-install wear-run \
-	wear-avd wear-emulator wear-logcat android-build lint \
-	watch-project watch-build watch-build-device clean sanity
+.PHONY: help test test-shared test-android test-kmpeer test-device test-watch wear-build wear-install \
+	wear-run wear-avd wear-emulator wear-logcat android-build lint \
+	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
+	clean sanity
 
 # -----------------------------------------------------------------------------
 # Help
@@ -109,6 +112,7 @@ help:
 	@echo "    test                Run the shared tests on this host ($(KN_TEST_TARGET)) and the JVM"
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
+	@echo "    test-kmpeer         kmpeer's tests on the iOS and watchOS simulators and the JVM"
 	@echo "    test-device         Wear unit and UI tests on a connected watch"
 	@echo ""
 	@echo "  Wear OS"
@@ -125,23 +129,34 @@ help:
 	@echo "    test-watch          Watch unit and UI tests on the watch simulator"
 	@echo "    watch-build-device  Build the arm64_32 device slice"
 	@echo ""
+	@echo "  iPhone companion (sets the alert channel; embeds the watch app)"
+	@echo "    phone-build         Build for the iPhone simulator ($(WATCH_SIM_ARCH)), watch app included"
+	@echo "    phone-build-device  Build the iPhone and watch device slices"
+	@echo "    pair-check          Send a channel from a paired iPhone simulator to its watch"
+	@echo ""
 	@echo "  Other"
 	@echo "    android-build       Assemble the phone companion (onboarding surface)"
 	@echo "    lint                detekt over every module, then Android lint"
-	@echo "    sanity              test, wear-build, watch-build, in that order"
+	@echo "    sanity              test, wear-build, watch-build, phone-build, in that order"
 	@echo "    demo                Re-record docs/demo.gif from both running watches"
 	@echo "    clean               Delete Gradle output and the generated Xcode project"
 
 # -----------------------------------------------------------------------------
 # Shared logic
 # -----------------------------------------------------------------------------
-test: test-shared test-android
+test: test-shared test-android test-kmpeer
 
 test-shared:
 	./gradlew :sharedLogic:$(KN_TEST_TARGET)Test
 
 test-android:
 	./gradlew :sharedLogic:testAndroidHostTest
+
+# kmpeer on both Apple simulators, because its iPhone and watch delegates are different code,
+# and on the JVM for the portable-value contract. The property-list tests are the ones that
+# matter most: they round-trip payloads through the same binary format WatchConnectivity uses.
+test-kmpeer:
+	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest
 
 # Needs a connected watch or a running emulator (`make wear-avd && make wear-emulator`).
 # These cover the Android Keystore encryption, the armed marker, and the alarm and escalation
@@ -192,7 +207,9 @@ lint:
 # against one. Regenerating only when something it reads has changed removes that trigger, and
 # saves the work besides.
 #
-# Sources, Tests, UITests and Complication are listed as directories on purpose. project.yml globs them, so a file
+# Sources, Tests, UITests, Complication, Scripts and the iPhone app's Sources are listed as
+# directories on purpose. Scripts because xcodegen copies the pre-build script into the
+# project inline, so an edit to it does nothing until the project is regenerated. project.yml globs them, so a file
 # being added or removed has to regenerate the project or it would never be compiled -- and a
 # directory's timestamp moves when its contents are added or removed, though not when an
 # existing file is merely edited, which is exactly the distinction wanted here.
@@ -202,7 +219,8 @@ WATCH_XCCONFIG := $(WATCH_DIR)/Configuration/Version.xcconfig
 $(WATCH_XCCONFIG): gradle/libs.versions.toml build.gradle.kts
 	./gradlew generateWatchVersionConfig
 
-$(WATCH_PBXPROJ): $(WATCH_DIR)/project.yml $(WATCH_XCCONFIG) $(WATCH_DIR)/Sources $(WATCH_DIR)/Tests $(WATCH_DIR)/UITests $(WATCH_DIR)/Complication
+$(WATCH_PBXPROJ): $(WATCH_DIR)/project.yml $(WATCH_XCCONFIG) $(WATCH_DIR)/Sources $(WATCH_DIR)/Tests \
+		$(WATCH_DIR)/UITests $(WATCH_DIR)/Complication $(WATCH_DIR)/Scripts iosApp/Sources
 	cd $(WATCH_DIR) && xcodegen generate
 
 watch-project: $(WATCH_PBXPROJ)
@@ -247,11 +265,40 @@ watch-build-device: watch-project
 	  -destination 'generic/platform=watchOS' \
 	  CODE_SIGNING_ALLOWED=NO build
 
+# -----------------------------------------------------------------------------
+# iPhone companion
+# -----------------------------------------------------------------------------
+# Lives in the same Xcode project as the watch app because it embeds it: building the iPhone
+# app builds the watch app too, each with its own Kotlin slice (see the pre-build script).
+PHONE_TARGET := HalotapPhone
+PHONE_APP    := $(WATCH_DIR)/$(WATCH_DERIVED)/Build/Products/$(CONFIG)-iphonesimulator/$(PHONE_TARGET).app
+
+# A generic simulator destination, so no particular iPhone simulator has to exist; the
+# architecture is still pinned to the host's, as for the watch.
+phone-build: watch-project
+	cd $(WATCH_DIR) && xcodebuild -project watchApp.xcodeproj -scheme $(PHONE_TARGET) \
+	  -configuration $(CONFIG) -derivedDataPath $(WATCH_DERIVED) \
+	  -destination 'generic/platform=iOS Simulator' $(WATCH_SIM_FLAGS) \
+	  CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
+
+# A compile check of both device builds, iPhone and the watch app inside it. Unsigned for the
+# same reason as watch-build-device.
+phone-build-device: watch-project
+	cd $(WATCH_DIR) && xcodebuild -project watchApp.xcodeproj -scheme $(PHONE_TARGET) \
+	  -configuration $(CONFIG) -derivedDataPath $(WATCH_DERIVED) \
+	  -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+
+# The one end-to-end check of the iPhone -> watch path short of real hardware: installs both
+# apps on a paired iPhone and watch simulator, saves a webhook on the iPhone, and waits for the
+# watch to log that it applied it. Uses the first connected pair unless PAIR_PHONE and
+# PAIR_WATCH name one; create a pair with `xcrun simctl pair <watch-udid> <phone-udid>`.
+pair-check: phone-build
+	$(WATCH_DIR)/Scripts/pair-check.sh "$(PHONE_APP)" "$(PAIR_PHONE)" "$(PAIR_WATCH)"
 
 # -----------------------------------------------------------------------------
 # Housekeeping
 # -----------------------------------------------------------------------------
-sanity: test wear-build watch-build
+sanity: test wear-build watch-build phone-build
 
 # Needs both watches booted with Halotap installed and a PIN of 1234, plus
 # ffmpeg, ImageMagick and Pillow. Records each watch separately and aligns the
@@ -261,4 +308,4 @@ demo:
 
 clean:
 	./gradlew clean
-	rm -rf $(WATCH_PROJECT) $(WATCH_DIR)/build $(WATCH_DIR)/Info.plist
+	rm -rf $(WATCH_PROJECT) $(WATCH_DIR)/build $(WATCH_DIR)/Info.plist iosApp/Info.plist
