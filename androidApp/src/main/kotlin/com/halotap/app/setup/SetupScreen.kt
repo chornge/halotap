@@ -29,19 +29,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.halotap.app.DisarmSecret
+import com.halotap.app.BreachReason
+import com.halotap.app.escalation.BreachMessages
+import com.halotap.app.escalation.ChannelForm
+import com.halotap.app.escalation.ChannelFormResult
+import com.halotap.app.escalation.ChannelKind
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.SettingsStore
 
-/**
- * Onboarding, on the phone because neither watch can do it.
- *
- * Wear OS has no contact picker and watchOS ships no ContactsUI, so choosing who to alert has
- * to happen here. Every change is written through immediately rather than behind a Save
- * button: there is no half-configured state worth modelling, and a user who sets a PIN and
- * closes the app should not find it unset.
- */
 @Composable
 fun SetupScreen(
     store: SettingsStore,
@@ -53,8 +50,7 @@ fun SetupScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            // enableEdgeToEdge draws under the status and navigation bars, so without this
-            // the heading sits behind the clock.
+            // Required: enableEdgeToEdge draws under the system bars.
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(all = 16.dp),
@@ -79,7 +75,84 @@ fun SetupScreen(
                 onSettingsChanged()
             },
         )
+        AlertMessageCard(settings = settings, store = store, onChanged = onSettingsChanged)
         EndpointCard(settings = settings, store = store, onChanged = onSettingsChanged)
+    }
+}
+
+/**
+ * The preview is required, not decoration: a duress breach appends its warning to whatever
+ * the user wrote, and that must be visible before it is sent.
+ */
+@Composable
+private fun AlertMessageCard(
+    settings: HalotapSettings,
+    store: SettingsStore,
+    onChanged: () -> Unit,
+) {
+    // Keyed on the stored value so a stored change replaces a stale draft.
+    var draft by remember(settings.alertMessage) {
+        mutableStateOf(settings.alertMessage.orEmpty())
+    }
+    val saved = BreachMessages.sanitize(draft) == settings.alertMessage
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Alert message", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "What your contacts receive. Leave it empty to use the built-in wording. " +
+                    "Say the things the app cannot know: your name, where you usually walk, " +
+                    "who to call first.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            OutlinedTextField(
+                value = draft,
+                // Capped on input too, so the counter never shows a length that save would trim.
+                onValueChange = { draft = it.take(BreachMessages.MAX_CUSTOM_LENGTH) },
+                label = { Text("Your message") },
+                minLines = 3,
+                supportingText = {
+                    Text("${draft.length} / ${BreachMessages.MAX_CUSTOM_LENGTH}")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            HorizontalDivider()
+            Text("What gets sent", style = MaterialTheme.typography.labelLarge)
+            val preview = BreachMessages.sanitize(draft)
+            listOf(
+                "If the code is wrong" to BreachReason.WRONG_SECRET,
+                "If no code is entered in time" to BreachReason.DEADLINE_PASSED,
+                "If the duress code is entered" to BreachReason.DURESS,
+            ).forEach { (label, reason) ->
+                Text(label, style = MaterialTheme.typography.labelSmall)
+                Text(
+                    BreachMessages.forBreach(reason, preview),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = {
+                        store.saveAlertMessage(BreachMessages.sanitize(draft))
+                        onChanged()
+                    },
+                    enabled = !saved,
+                ) { Text("Save message") }
+                TextButton(
+                    onClick = {
+                        draft = ""
+                        store.saveAlertMessage(null)
+                        onChanged()
+                    },
+                    enabled = settings.alertMessage != null,
+                ) { Text("Use default") }
+            }
+        }
     }
 }
 
@@ -108,8 +181,7 @@ private fun PinCard(settings: HalotapSettings, store: SettingsStore, onChanged: 
             )
             Button(
                 onClick = {
-                    // DisarmSecret validates length and content, so the UI does not restate
-                    // the rules and cannot drift from them.
+                    // DisarmSecret owns the PIN rules; the UI does not restate them.
                     runCatching { DisarmSecret.ofPin(entry) }
                         .onSuccess {
                             store.saveSecret(it)
@@ -237,24 +309,20 @@ private fun EndpointCard(settings: HalotapSettings, store: SettingsStore, onChan
             }
             Button(
                 onClick = {
-                    runCatching {
-                        when (kind) {
-                            EndpointKind.NONE -> null
-                            EndpointKind.WEBHOOK -> HttpEscalationConfig.Webhook(url.trim())
-                            EndpointKind.TWILIO ->
-                                HttpEscalationConfig.Twilio(sid.trim(), token.trim(), from.trim())
+                    when (val result = ChannelForm.parse(kind.channel, url, sid, token, from)) {
+                        is ChannelFormResult.Valid -> {
+                            store.saveHttpConfig(result.config); error = null; onChanged()
                         }
+                        is ChannelFormResult.Invalid -> error = result.reason
                     }
-                        .onSuccess { store.saveHttpConfig(it); error = null; onChanged() }
-                        .onFailure { error = it.message }
                 },
             ) { Text("Save endpoint") }
         }
     }
 }
 
-private enum class EndpointKind(val label: String) {
-    NONE("None"),
-    WEBHOOK("Webhook"),
-    TWILIO("Twilio"),
+private enum class EndpointKind(val label: String, val channel: ChannelKind) {
+    NONE("None", ChannelKind.NONE),
+    WEBHOOK("Webhook", ChannelKind.WEBHOOK),
+    TWILIO("Twilio", ChannelKind.TWILIO),
 }

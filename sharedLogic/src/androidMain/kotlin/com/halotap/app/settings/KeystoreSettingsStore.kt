@@ -15,27 +15,14 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Settings held in SharedPreferences, with every value encrypted under a key that never leaves
- * the Android Keystore.
+ * Settings held in SharedPreferences, every value encrypted with platform crypto under a
+ * non-exportable Android Keystore key.
  *
- * Written against the platform's own crypto rather than a library, for the same reason the rest
- * of :sharedLogic has no dependencies — and because `androidx.security:security-crypto` has sat
- * in alpha for years, which is not what an emergency path should rest on.
+ * Losing the key (app data cleared, restore to a new device) makes the settings unreadable, which
+ * returns the app to unconfigured rather than arming with a PIN the user cannot remember.
  *
- * The key is non-exportable and generated on first use. Clearing app data or restoring to a new
- * device destroys it, so the settings become unreadable and the app returns to unconfigured.
- * That is the right failure: better to re-run setup than to silently arm with a PIN the user
- * cannot remember setting.
- *
- * Every value is also *bound to the preference key it is stored under*, by passing that key as
- * AES-GCM additional authenticated data. One Keystore key seals all of them, so without the
- * binding the blobs are interchangeable: moving the `duress` ciphertext over `secret` on a
- * rooted device would swap the two codes without reading either, defeating the duress feature
- * for a user being coerced. Bound, a moved blob fails its tag and reads as absent.
- *
- * The secret is stored encrypted, not hashed. Hashing would be stronger, but it needs a real
- * KDF, and hand-rolling one is worse than relying on hardware-backed encryption at rest.
- * Moving to Keystore-held PBKDF2 is tracked as hardening work.
+ * Each value is bound to its preference key as AES-GCM additional authenticated data, so a
+ * ciphertext moved to another key (say `duress` over `secret`) fails its tag and reads as absent.
  */
 class KeystoreSettingsStore(
     context: Context,
@@ -50,6 +37,7 @@ class KeystoreSettingsStore(
         duressSecret = read(KEY_DURESS)?.let(DisarmSecret::ofEncoded),
         contacts = loadContacts(),
         http = loadHttpConfig(),
+        alertMessage = read(KEY_ALERT_MESSAGE),
     )
 
     override fun saveSecret(secret: DisarmSecret?) = write(KEY_SECRET, secret?.encoded)
@@ -82,6 +70,8 @@ class KeystoreSettingsStore(
             }
         }
     }
+
+    override fun saveAlertMessage(message: String?) = write(KEY_ALERT_MESSAGE, message)
 
     override fun loadLastAlert(): AlertRecord? = read(KEY_ALERT)?.let(AlertRecords::decode)
 
@@ -129,18 +119,14 @@ class KeystoreSettingsStore(
         val stored = preferences.getString(key, null) ?: return null
 
         if (stored.startsWith(BOUND_PREFIX)) {
-            // Unreadable ciphertext means the Keystore key is gone (app data cleared, device
-            // restored). Treat it as absent rather than crashing the app open. A value that
-            // fails to authenticate against this key is also treated as absent, which is the
-            // point of binding it: a blob moved here from another key reads as nothing.
+            // A lost Keystore key, or a blob moved here from another preference key, reads as
+            // absent rather than crashing.
             return runCatching {
                 decrypt(body = stored.removePrefix(BOUND_PREFIX), aad = key)
             }.getOrNull()
         }
 
-        // Written before the ciphertext was bound to its key. Readable, so read it -- then
-        // rewrite it bound, so the next read goes through the branch above. Migrating on read
-        // rather than in a startup pass means no upgrade path has to be remembered to run.
+        // An unbound value from before key binding: read it, then rewrite it bound.
         val legacy = runCatching { decrypt(body = stored, aad = null) }.getOrNull() ?: return null
         write(key, legacy)
         return legacy
@@ -149,13 +135,8 @@ class KeystoreSettingsStore(
     private fun encrypt(key: String, value: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        // The preference key, as additional authenticated data. Every value is sealed under
-        // one key, so without this the blobs are interchangeable: someone with filesystem
-        // access on a rooted device could swap the `secret` and `duress` ciphertexts without
-        // reading either, which turns the duress code into the real disarm code and defeats
-        // the one feature built for a user being coerced. Binding each value to the slot it
-        // belongs in makes a moved blob fail its tag instead. The contact keys carry their
-        // index, so contacts cannot be reordered either.
+        // Binds the value to its preference key; contact keys carry their index, so contacts
+        // cannot be reordered either.
         cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
         val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         return BOUND_PREFIX + Base64.encodeToString(cipher.iv + ciphertext, Base64.NO_WRAP)
@@ -163,8 +144,7 @@ class KeystoreSettingsStore(
 
     private fun decrypt(body: String, aad: String?): String {
         val bytes = Base64.decode(body, Base64.NO_WRAP)
-        // Shorter than an IV plus a tag cannot be a value this wrote. Checked rather than
-        // left to throw out of GCMParameterSpec, so the failure is the intended one.
+        // Checked so a truncated value fails here rather than inside GCMParameterSpec.
         require(bytes.size > IV_LENGTH_BYTES) { "stored value is too short to be ciphertext" }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(
@@ -191,8 +171,8 @@ class KeystoreSettingsStore(
             )
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                // Deliberately not setUserAuthenticationRequired: the watch must be able to
-                // read the secret to check it, including while locked on the wrist.
+                // Deliberately not setUserAuthenticationRequired: the watch must read the
+                // secret to check it, including while locked on the wrist.
                 .build(),
         )
         return generator.generateKey()
@@ -207,10 +187,8 @@ class KeystoreSettingsStore(
         const val TAG_LENGTH_BITS = 128
 
         /**
-         * Marks a value whose ciphertext is bound to its preference key.
-         *
-         * Base64 never produces a colon, so an unprefixed value is unambiguously one written
-         * before the binding existed. See [read], which migrates those on the way past.
+         * Marks a value bound to its preference key. Base64 never produces a colon, so an
+         * unprefixed value is unambiguously an unbound one.
          */
         const val BOUND_PREFIX = "k1:"
 
@@ -220,6 +198,8 @@ class KeystoreSettingsStore(
         const val PREFIX_CONTACT = "contact."
         const val PREFIX_HTTP = "http."
         const val KEY_ALERT = "alert.last"
+
+        const val KEY_ALERT_MESSAGE = "alert.message"
         const val KIND_WEBHOOK = "webhook"
         const val KIND_TWILIO = "twilio"
     }

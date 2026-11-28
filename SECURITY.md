@@ -26,7 +26,9 @@ In scope, and worth reporting:
 - Anything that lets a breach be suppressed without the correct code
 - Anything that erases or forges the stored record of an alert that was sent
 - Anything that distinguishes a duress entry from a real disarm, from the outside — a
-  different screen, a different delay, a different counter
+  different screen, a different delay, a different counter, a buzz on one and not the other.
+  The list is open on purpose: the test for this compares what the two draw, so anything the
+  watch does through a channel other than its screen is outside what that test can see
 - Reading the stored PIN, duress code, or emergency contacts off the device
 - Escalation failing to send when it should, or sending twice
 - The deadline being extendable by changing the device clock, or by any other means --
@@ -82,13 +84,23 @@ not surprises:
   alert. On relaunch the app escalates a breach whose deadline passed within the last two
   minutes. Beyond that it says a breach was missed rather than alerting contacts about a
   walk that is over. **So on Apple Watch a breach is guaranteed to be noticed, not sent.**
+  That guarantee needs notification permission. Refused at setup, a breach with the app closed
+  tells nobody, the user included; Settings says so in red rather than letting it lapse
+  silently, which until recently it did. A Focus may also hold the notification back, which is
+  unmeasured; see `docs/hardware-test-plan.md`.
 - **An Apple Watch breach reaches one contact, by dialling.** watchOS cannot send a text at
   all, so the built-in channel places a call to the first contact — and `openSystemURL`
   reports nothing back, so even that is recorded as unconfirmed rather than delivered. The
-  bring-your-own channel that would reach everybody is wired up and reads the Keychain, but
-  nothing on the watch writes a configuration into it and there is no iPhone companion to push
-  one. Wear OS texts every contact and runs the user's own channel alongside it. This is a
-  missing setup surface rather than a defect in the alarm, and it is tracked in README.md.
+  bring-your-own channel that reaches everybody is set in the iPhone app and sent to the watch
+  over WatchConnectivity; a user without the iPhone app, or who never sets it, has the single
+  call only, and the watch's settings say so. Wear OS texts every contact and runs the user's
+  own channel alongside it. The iPhone-to-watch delivery is proven between paired simulators,
+  not yet between real devices; see README.md.
+- **The channel's credentials travel and rest on two devices.** A Twilio auth token or webhook
+  URL set on the iPhone is stored in that iPhone's Keychain (this-device-only, after first
+  unlock) and sent over WatchConnectivity, which Apple encrypts between paired devices, into
+  the watch's Keychain under the same protection. It is never logged on either side. Neither
+  code travels: the PIN and duress code stay on the watch that checks them.
 
 ## Supported versions
 

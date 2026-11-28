@@ -8,36 +8,51 @@ struct HalotapApp: App {
     @State private var settings: HalotapSettings
 
     #if DEBUG
-    // Debug only, and here rather than in StandbyView so the measurement cannot perturb the
-    // screen it is measuring. A scene-phase change is the only moment the app is awake either
-    // side of a suspension, so it is the only place a sleep can be observed at all.
+    // A scene-phase change is the only moment the app is awake on either side of a suspension.
     @Environment(\.scenePhase) private var scenePhase
     private let clockProbe = ClockProbeLog()
     #endif
 
     init() {
         let keychain = KeychainSettingsStore()
+        UITestHooks.resetIfAsked(keychain)
         _store = State(initialValue: keychain)
-        _settings = State(initialValue: keychain.load())
+        let loaded = keychain.load()
+        _settings = State(initialValue: loaded)
+        #if DEBUG
+        // Matched by Scripts/pair-check.sh. The kind only: never a URL or a token, even in Debug.
+        let kind = loaded.http is HttpEscalationConfigWebhook ? "webhook"
+            : loaded.http is HttpEscalationConfigTwilio ? "twilio" : "no"
+        NSLog("HalotapSync: watch holds %@ channel", kind)
+        #endif
     }
+
 
     var body: some Scene {
         WindowGroup {
-            // No default PIN. An unconfigured install goes to setup rather than arming,
-            // because a compiled-in fallback is exactly the thing that ends up shipping.
-            if let secret = settings.secret {
-                StandbyView(
-                    secret: secret,
-                    duressSecret: settings.duressSecret,
-                    contacts: settings.contacts,
-                    store: store,
-                    onSettingsChanged: { settings = store.load() }
-                )
-                // Rebuilt when the contacts change, so a breach a moment later uses the
-                // list the user just edited rather than the one captured at launch.
-                .id(settings.contacts.count)
-            } else {
-                SetupView(store: store) { settings = store.load() }
+            Group {
+                // No default PIN: an unconfigured install goes to setup, never to a fallback.
+                if let secret = settings.secret {
+                    StandbyView(
+                        secret: secret,
+                        duressSecret: settings.duressSecret,
+                        contacts: settings.contacts,
+                        store: store,
+                        onSettingsChanged: { settings = store.load() }
+                    )
+                    // Rebuilt when the contacts change, so a breach uses the edited list.
+                    .id(settings.contacts.count)
+                } else {
+                    SetupView(store: store) { settings = store.load() }
+                }
+            }
+            // Started at launch: a channel sent while the app was closed arrives just after
+            // activation. The catch-up covers anything delivered before that.
+            .task {
+                AppleSettingsLink.shared.startOnWatch(store: store) { settings = store.load() }
+                if (try? await AppleSettingsLink.shared.catchUp(store: store))?.boolValue == true {
+                    settings = store.load()
+                }
             }
         }
         #if DEBUG

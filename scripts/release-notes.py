@@ -1,20 +1,9 @@
 #!/usr/bin/env python3
-"""Turn a CHANGELOG section into notes short enough for a public release page.
+"""Print release notes for one CHANGELOG section: each bullet's bolded headline only.
 
     scripts/release-notes.py 0.2.1 [CHANGELOG.md]
 
-The CHANGELOG entries are deliberately long: each one explains what broke, how, and why the
-fix is the shape it is, because that reasoning is worth more six months later than a terse
-line would be. A release page is the wrong place for it -- 0.2.1 ran to 2,600 characters of
-engineering prose, which nobody scrolls.
-
-So this keeps the detail where it belongs and publishes the headlines. Every bullet in the
-CHANGELOG already opens with a bolded one-line summary, which is exactly the right length for
-a release page, so there is nothing new to write and nothing to keep in sync: the notes are
-derived, not a second copy that drifts.
-
-Prints to stdout. Exits non-zero if the version has no section, which is the same thing
-release.yml's verify-version already refuses a tag for.
+Exits non-zero if the version has no section.
 """
 from __future__ import annotations
 
@@ -43,11 +32,7 @@ def section(changelog: str, version: str) -> list[str]:
 
 
 def unwrap(lines: list[str]) -> list[tuple[str, str]]:
-    """Join each wrapped bullet onto one line, tagged with the `###` heading it sits under.
-
-    Bullets wrap across lines in the source, and a bold headline can wrap with them, so the
-    headline cannot be read off the first line alone.
-    """
+    """Join each wrapped bullet onto one line, tagged with the `###` heading it sits under."""
     items: list[tuple[str, str]] = []
     heading = ""
     current: str | None = None
@@ -74,11 +59,7 @@ def unwrap(lines: list[str]) -> list[tuple[str, str]]:
 
 
 def headline(bullet: str) -> str:
-    """The bolded lead if there is one, else the first sentence.
-
-    The fallback matters: not every entry is written lead-bold, and a bullet that silently
-    vanished from the notes would be worse than one that is a little long.
-    """
+    """The bolded lead if there is one, else the first sentence, so no bullet is dropped."""
     bold = re.match(r"^\*\*(.+?)\*\*", bullet)
     if bold:
         return bold.group(1).rstrip(".")

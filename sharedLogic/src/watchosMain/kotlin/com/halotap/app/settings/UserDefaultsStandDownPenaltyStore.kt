@@ -5,14 +5,8 @@ import platform.Foundation.NSUserDefaults
 /**
  * The stand-down penalty in NSUserDefaults.
  *
- * Both values are stored as Doubles, and neither through `setInteger`. `NSInteger` is 32-bit
- * on arm64_32 — which every Apple Watch since Series 4 is — and 64-bit on the simulator and
- * on newer device slices, so its Kotlin type is not the same on every target this module
- * compiles for. A Double is 64-bit everywhere, represents these integers exactly, and is what
- * [UserDefaultsArmedMarkerStore] already uses for the same reason.
- *
- * Not the Keychain, for the same reason the Android side is not the Keystore: these are two
- * counters rather than a secret, and they only have to outlive the process.
+ * Stored as Doubles, never via `setInteger`: `NSInteger` is 32-bit on arm64_32 but 64-bit on other
+ * targets, so its Kotlin type differs between targets.
  */
 class UserDefaultsStandDownPenaltyStore(
     private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults,

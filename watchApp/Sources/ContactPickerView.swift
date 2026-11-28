@@ -2,10 +2,6 @@ import SwiftUI
 import SharedLogic
 
 /// The watch's own contact list, since watchOS has no system picker.
-///
-/// Every state says what is actually true. A never-paired watch has no contacts, and telling
-/// the user that is far better than a list that never loads — they would otherwise believe
-/// setup had succeeded.
 struct ContactPickerView: View {
     let onPicked: (EmergencyContact) -> Void
 

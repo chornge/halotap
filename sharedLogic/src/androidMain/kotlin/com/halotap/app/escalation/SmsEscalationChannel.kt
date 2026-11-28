@@ -20,17 +20,10 @@ import kotlin.coroutines.suspendCoroutine
 /**
  * The Android and Wear OS default: text every emergency contact, with no tap required.
  *
- * Automatic sending needs [Manifest.permission.SEND_SMS], which Google Play restricts. It is
- * grantable here under the published "Physical safety/emergency alerts to send SMS" exception,
- * declared through the Permissions Declaration Form. The no-permission alternative — an
- * ACTION_SENDTO intent — is useless for this path, because it needs the user to tap send and
- * a breach is precisely the moment they cannot.
+ * Needs [Manifest.permission.SEND_SMS]; an ACTION_SENDTO intent would make the user tap send.
  *
- * **This waits for the radio to say what happened.** `sendTextMessage` is asynchronous and
- * returns void: it throws only on malformed arguments, never when there is no signal, no SIM
- * or no service. Counting a call that did not throw as a delivery meant telling someone their
- * contacts had been alerted from a basement car park with no bars — which is exactly the
- * place this app is for. The `sentIntent` is the only thing that knows, so it is used.
+ * Waits for each `sentIntent` result: `sendTextMessage` returns normally with no signal, SIM or
+ * service, so not throwing is not a delivery.
  */
 class SmsEscalationChannel(
     private val appContext: Context,
@@ -93,8 +86,7 @@ class SmsEscalationChannel(
                         )
                     }
                 } catch (failure: IllegalArgumentException) {
-                    // A malformed number is the one thing that throws synchronously, and its
-                    // tickets will never arrive, so they must not be waited on.
+                    // Only a malformed number throws synchronously; its tickets will never arrive.
                     failures += "${contact.name}: ${failure.message ?: "unusable number"}"
                     repeat(messageParts.size) { latch.countDown() }
                 }
@@ -108,12 +100,9 @@ class SmsEscalationChannel(
     }
 
     /**
-     * What actually happened, per contact.
-     *
-     * A contact counts as reached only when every part of their message reported
-     * [Activity.RESULT_OK]. One reached contact is a delivery; none reached but something
-     * still outstanding is [EscalationOutcome.Unconfirmed], because the radio may yet send
-     * it and claiming failure would be as wrong as claiming success.
+     * A contact is reached only when every part of their message reported [Activity.RESULT_OK].
+     * None reached but something outstanding is [EscalationOutcome.Unconfirmed]: the radio may
+     * still send it.
      */
     private fun verdict(
         breach: BreachContext,
@@ -166,8 +155,8 @@ class SmsEscalationChannel(
         }
     }
 
-    // Mutable because the telephony stack fills in the failure detail on some devices, and
-    // the intent is explicit to this app's own package, so nothing else can reach it.
+    // Mutable because some telephony stacks fill in the failure detail; explicit to this package,
+    // so nothing else can reach it.
     private fun sentIntent(action: String, ticket: Int): PendingIntent =
         PendingIntent.getBroadcast(
             appContext,
@@ -191,12 +180,7 @@ class SmsEscalationChannel(
     companion object {
         const val ID: String = "sms"
 
-        /**
-         * How long to wait for the radio before reporting it unconfirmed.
-         *
-         * Long enough for a normal send on a weak signal, short enough that the escalation
-         * worker is not held open indefinitely when there is no service at all.
-         */
+        /** How long to wait for the radio before reporting it unconfirmed. */
         const val DEFAULT_RESULT_TIMEOUT_MILLIS: Long = 30_000
 
         private const val ACTION_SENT = "com.halotap.app.SMS_SENT"

@@ -1,11 +1,7 @@
 #if DEBUG
 import SwiftUI
 
-/// The readout for [ClockProbe], reachable from Settings in Debug builds only.
-///
-/// Shown on the watch rather than logged, because reading a watch's log needs it paired to a
-/// Mac with Console open — and the measurement requires the watch to be worn, asleep, and away
-/// from the desk. The verdict has to be legible on the wrist afterwards.
+/// Shown on the watch rather than logged: the measurement needs the watch worn, away from a Mac.
 struct ClockProbeView: View {
 
     private let log = ClockProbeLog()
@@ -42,7 +38,6 @@ struct ClockProbeView: View {
             }
 
             Section("Every gap") {
-                // Newest first: the interesting one is whatever just happened.
                 ForEach(Array(ClockProbe.spans(samples).enumerated().reversed()), id: \.offset) { pair in
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(pair.element.from) → \(pair.element.to)")
@@ -68,14 +63,11 @@ struct ClockProbeView: View {
         }
         .navigationTitle("Clock probe")
         .onAppear {
-            // Recorded before reading, so opening the screen is itself the closing sample of
-            // whatever gap just happened.
+            // Opening the screen is itself the closing sample of the gap that just happened.
             record("opened probe")
         }
     }
 
-    /// Red when the app's clock lost time, green when it held across real sleep, orange when
-    /// the watch never slept and the reading therefore proves nothing either way.
     private func verdictTint(_ span: ClockSpan) -> Color {
         if span.appClockLostMillis > 1_000 { return .red }
         return span.dispatchLostMillis > 1_000 ? .green : .orange

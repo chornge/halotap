@@ -3,11 +3,7 @@ import Contacts
 import SharedLogic
 @testable import Halotap
 
-/// Turning address-book entries into something Halotap can text.
-///
-/// Tested on the transformation rather than the fetch, because a fetch needs a permission
-/// prompt no test can answer. These are the cases that decide whether a real person gets a
-/// message.
+/// Tested on the transformation: the fetch needs a permission prompt no test can answer.
 final class ContactsAccessTests: XCTestCase {
 
     private func contact(
@@ -33,7 +29,6 @@ final class ContactsAccessTests: XCTestCase {
     }
 
     func testFormattingIsStrippedFromTheNumber() {
-        // SMS and tel: want digits. An address book is full of (555) 000-0001.
         let result = ContactsAccess.emergencyContact(
             from: contact(given: "Grace", numbers: ["(555) 000-0002 ext."])
         )
@@ -55,7 +50,6 @@ final class ContactsAccessTests: XCTestCase {
     }
 
     func testANamelessEntryFallsBackToItsNumber() {
-        // Dropping it would silently lose someone the user may need.
         let result = ContactsAccess.emergencyContact(from: contact(numbers: ["+15550003"]))
         XCTAssertEqual(result?.name, "+15550003")
         XCTAssertEqual(result?.phoneNumber, "+15550003")
@@ -66,8 +60,6 @@ final class ContactsAccessTests: XCTestCase {
     }
 
     func testAnEntryWhoseNumberHasNoDigitsIsSkipped() {
-        // EmergencyContact rejects a blank number, so this would otherwise throw and take
-        // the whole enumeration with it.
         XCTAssertNil(ContactsAccess.emergencyContact(from: contact(given: "Ada", numbers: ["---"])))
     }
 
@@ -79,7 +71,6 @@ final class ContactsAccessTests: XCTestCase {
     }
 
     func testStatusCanBeReadWithoutPrompting() {
-        // The reason load() checks status first: a prompt in a test run never gets answered.
         XCTAssertNotNil(ContactsAccess.status())
     }
 }

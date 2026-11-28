@@ -3,29 +3,24 @@ import os
 import Security
 import SharedLogic
 
-/// The watch's own settings, in the Keychain.
+/// Settings in the Keychain. Also compiled into the iPhone app, which stores only the alert
+/// channel here.
 ///
-/// Conforms to the Kotlin `SettingsStore` protocol, so the shared code reads from it exactly
-/// as the Wear app reads from its Keystore-backed one. Written in Swift rather than Kotlin
-/// because the Keychain is a CoreFoundation API, and hand-rolling `SecItem` dictionaries
-/// through Kotlin/Native interop would be far more code for the same result.
-///
-/// `kSecAttrAccessibleAfterFirstUnlock` rather than `WhenUnlocked`: the watch is locked while
-/// on the wrist, and the disarm check has to work there. It never leaves the device —
-/// `ThisDeviceOnly` keeps it out of any backup or restore to new hardware.
+/// `AfterFirstUnlock`, not `WhenUnlocked`: the watch is locked on the wrist and the disarm check
+/// must still work. `ThisDeviceOnly` keeps secrets out of backups and restores to new hardware.
 final class KeychainSettingsStore: NSObject, SettingsStore {
 
     private let service = "com.halotap.app.settings"
 
-    private enum Key {
-        static let secret = "secret"
-        static let duress = "duress"
-        static let contacts = "contacts"
-        static let http = "http"
-        static let lastAlert = "alert.last"
+    /// Every account this store writes; `removeAll` walks `allCases`.
+    private enum Key: String, CaseIterable {
+        case secret
+        case duress
+        case contacts
+        case http
+        case lastAlert = "alert.last"
+        case alertMessage = "alert.message"
     }
-
-    // MARK: - SettingsStore
 
     func load() -> HalotapSettings {
         HalotapSettings(
@@ -33,6 +28,7 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
             duressSecret: read(Key.duress).map { DisarmSecret.companion.ofEncoded(encoded: $0) },
             contacts: loadContacts(),
             http: loadHttp(),
+            alertMessage: read(Key.alertMessage),
             maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
             graceMillis: StandbySession.companion.DEFAULT_GRACE_MILLIS
         )
@@ -46,12 +42,15 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         write(Key.duress, secret?.encoded)
     }
 
-    /// Stored as one JSON array rather than indexed keys, so a shorter list can never leave
-    /// the tail of a longer one behind — which would mean alerting someone the user removed.
+    /// One JSON array, not indexed keys, so a shorter list cannot leave a removed contact behind.
     func saveContacts(contacts: [EmergencyContact]) {
         guard !contacts.isEmpty else { return write(Key.contacts, nil) }
         let rows = contacts.map { ["name": $0.name, "phone": $0.phoneNumber] }
         write(Key.contacts, json(from: rows))
+    }
+
+    func saveAlertMessage(message: String?) {
+        write(Key.alertMessage, message)
     }
 
     func saveHttpConfig(config: HttpEscalationConfig?) {
@@ -70,8 +69,8 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         }
     }
 
-    /// Encoded by the shared layer, so the Wear app and this one cannot disagree on the
-    /// format. There is deliberately no clear: see `AlertRecord`.
+    /// Deliberately has no clear, so whoever takes the watch cannot erase the sign that an
+    /// alert went out.
     func loadLastAlert() -> AlertRecord? {
         read(Key.lastAlert).flatMap { AlertRecords.shared.decode(raw: $0) }
     }
@@ -79,8 +78,6 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
     func saveLastAlert(record: AlertRecord) {
         write(Key.lastAlert, AlertRecords.shared.encode(record: record))
     }
-
-    // MARK: - Decoding
 
     private func loadContacts() -> [EmergencyContact] {
         guard let raw = read(Key.contacts),
@@ -120,39 +117,33 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         return try? JSONSerialization.jsonObject(with: data)
     }
 
-    // MARK: - Keychain
-
-    private func baseQuery(_ account: String) -> [String: Any] {
+    private func baseQuery(_ key: Key) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: key.rawValue,
         ]
     }
 
-    private func write(_ account: String, _ value: String?) {
-        // Delete first rather than branching on add-versus-update: the Keychain has no upsert,
-        // and a stale item would otherwise make SecItemAdd fail with errSecDuplicateItem and
-        // silently leave the old value in place.
-        SecItemDelete(baseQuery(account) as CFDictionary)
+    private func write(_ key: Key, _ value: String?) {
+        // Delete first: the Keychain has no upsert, and SecItemAdd on an existing item fails.
+        SecItemDelete(baseQuery(key) as CFDictionary)
 
         guard let value else { return }
-        var item = baseQuery(account)
+        var item = baseQuery(key)
         item[kSecValueData as String] = Data(value.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 
-        // Checked rather than ignored. A store that silently fails to save is the worst
-        // possible failure here: the user completes setup believing they have a PIN, and
-        // the app comes back unconfigured with no explanation.
+        // Checked: a silent failure would leave the user believing a PIN was saved.
         let status = SecItemAdd(item as CFDictionary, nil)
         if status != errSecSuccess {
             Logger(subsystem: "com.halotap.app", category: "keychain")
-                .error("could not store \(account, privacy: .public): OSStatus \(status)")
+                .error("could not store \(key.rawValue, privacy: .public): OSStatus \(status)")
         }
     }
 
-    private func read(_ account: String) -> String? {
-        var query = baseQuery(account)
+    private func read(_ key: Key) -> String? {
+        var query = baseQuery(key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -164,11 +155,8 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         return value
     }
 
-    /// Everything this app stored. Used by the tests, and by a future "forget everything".
-    /// Test-only. The app never calls this: the alert record in particular has no clear, so
-    /// that nobody who takes the watch can erase the sign that an alert went out.
+    /// Test-only: it also erases the alert record, which the app itself must never clear.
     func removeAll() {
-        [Key.secret, Key.duress, Key.contacts, Key.http, Key.lastAlert]
-            .forEach { write($0, nil) }
+        Key.allCases.forEach { write($0, nil) }
     }
 }

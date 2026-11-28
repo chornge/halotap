@@ -2,13 +2,6 @@ import XCTest
 import SharedLogic
 @testable import Halotap
 
-/// The Keychain store, which holds the user's PIN, duress code and emergency contacts.
-///
-/// Unlike the Android side there is no hand-rolled encryption to assert on: the Keychain is
-/// the encryption, and the item is written with `AfterFirstUnlockThisDeviceOnly` so it never
-/// reaches a backup. What is worth proving is that everything round-trips, that removal is
-/// real, and that malformed stored data degrades to "unconfigured" instead of crashing the
-/// app open.
 final class KeychainSettingsStoreTests: XCTestCase {
 
     private var store: KeychainSettingsStore!
@@ -24,6 +17,28 @@ final class KeychainSettingsStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testTheAlertMessageRoundTripsAndClears() {
+        XCTAssertNil(store.load().alertMessage, "a fresh store has no custom wording")
+
+        store.saveAlertMessage(message: "This is Dana. Call me before anyone else.")
+        XCTAssertEqual(store.load().alertMessage, "This is Dana. Call me before anyone else.")
+
+        store.saveAlertMessage(message: nil)
+        XCTAssertNil(store.load().alertMessage)
+    }
+
+    func testChangingTheAlertMessageLeavesTheCodesAlone() {
+        store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821"))
+        store.saveDuressSecret(secret: DisarmSecret.companion.ofPin(digits: "9876"))
+
+        store.saveAlertMessage(message: "Call Dana first")
+
+        let loaded = store.load()
+        XCTAssertTrue(loaded.secret?.matches(entry: "4821") == true)
+        XCTAssertTrue(loaded.duressSecret?.matches(entry: "9876") == true)
+        XCTAssertEqual(loaded.alertMessage, "Call Dana first")
+    }
+
     func testAFreshStoreIsUnconfigured() {
         let settings = store.load()
         XCTAssertNil(settings.secret)
@@ -35,9 +50,7 @@ final class KeychainSettingsStoreTests: XCTestCase {
     func testTheSecretRoundTrips() throws {
         store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821"))
 
-        // XCTUnwrap, never `!`. A force-unwrap of nil raises SIGILL and takes the whole test
-        // runner with it, so one regression hides every test after it -- which is exactly
-        // what happened when the keychain was silently failing to store anything.
+        // XCTUnwrap, never `!`: a force-unwrap crash kills the whole test run.
         let secret = try XCTUnwrap(store.load().secret)
         XCTAssertTrue(secret.matches(entry: "4821"))
         XCTAssertFalse(secret.matches(entry: "1234"))
@@ -69,15 +82,12 @@ final class KeychainSettingsStoreTests: XCTestCase {
 
         let contacts = store.load().contacts
         XCTAssertEqual(contacts.map(\.name), ["Ada", "Grace"])
-        // Not contacts[1]. Subscripting an empty array is a fatal error, which kills the
-        // runner and hides every test after it -- the same failure mode as a force-unwrap.
+        // Not contacts[1]: an out-of-range subscript also kills the whole test run.
         let second = try XCTUnwrap(contacts.dropFirst().first)
         XCTAssertEqual(second.phoneNumber, "+15550002")
     }
 
     func testAShorterContactListDoesNotLeaveTheTailBehind() {
-        // Stored as one JSON array rather than indexed keys precisely so this cannot happen:
-        // a leftover entry would mean alerting someone the user had removed.
         store.saveContacts(contacts: [
             EmergencyContact(name: "Ada", phoneNumber: "+1"),
             EmergencyContact(name: "Grace", phoneNumber: "+2"),
@@ -115,7 +125,6 @@ final class KeychainSettingsStoreTests: XCTestCase {
     }
 
     func testAnInsecureWebhookIsRefusedOnRead() {
-        // http:// would send a breach in the clear. Refused on the way out as well as in.
         store.saveHttpConfig(config: HttpEscalationConfigWebhook(
             url: "https://example.test/hook", headers: [:]
         ))
@@ -127,8 +136,6 @@ final class KeychainSettingsStoreTests: XCTestCase {
     }
 
     func testTheAlertRecordSurvivesANewStoreInstance() throws {
-        // The point of the record is that it outlives the screen it replaces, so reaching the
-        // Keychain rather than an in-memory cache is the whole claim being made.
         store.saveLastAlert(record: AlertRecord(
             occurredAtMillis: 1_761_800_000_000,
             reason: .duress,
@@ -155,7 +162,6 @@ final class KeychainSettingsStoreTests: XCTestCase {
         store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821"))
         store.saveContacts(contacts: [EmergencyContact(name: "Ada", phoneNumber: "+1")])
 
-        // The real question is whether it reached the Keychain, not an in-memory cache.
         let fresh = KeychainSettingsStore()
         let secret = try XCTUnwrap(fresh.load().secret)
         XCTAssertTrue(secret.matches(entry: "4821"))

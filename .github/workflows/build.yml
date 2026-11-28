@@ -1,48 +1,23 @@
 name: Build
 
 on:
-  # No paths-ignore here, deliberately. `build` is a required status check on main, and a
-  # workflow that a path filter skips never reports it at all -- the check sits "Expected"
-  # forever and the pull request can never merge. So the workflow always starts, and the
-  # `changes` job below decides whether there is anything worth building.
+  # No paths-ignore: a path-filtered workflow never reports the required `build` check.
   pull_request:
     branches: [main]
-  # No push trigger, deliberately. A pull request is checked against refs/pull/N/merge, which
-  # is main with the branch already merged in, so by the time the merge button is available
-  # the exact tree that becomes main has been built and tested. Running the whole suite again
-  # on the resulting commit duplicated roughly half an hour of emulator and macOS time per
-  # merge and could not fail unless the first run was wrong.
-  #
-  # This relies on main being protected: `build` is a required status check, so nothing
-  # reaches main without a green pull request. If direct pushes are ever allowed, this needs
-  # to come back, because nothing else would check them.
-  #
-  # Use workflow_dispatch to run the suite against main on demand.
+  # No push trigger: pull requests build the merge ref, and main only accepts green pull requests.
   workflow_dispatch:
-  # Called by release.yml, so a tag is verified by exactly the same suite that gates a pull
-  # request rather than by a copy of it that is free to drift. A release used to build and
-  # publish without running a single test.
+  # release.yml calls this so a tag is verified by the same suite as a pull request.
   workflow_call:
 
 concurrency:
-  # Deliberately not derived from github.workflow. When release.yml calls this workflow,
-  # github.workflow is the *caller's* name, so the two would land in one group and the
-  # cancel below could abort the release that started this run.
+  # Not github.workflow: under workflow_call it is the caller's name, so the cancel could abort a release.
   group: build-${{ github.ref }}
-  # Only a pull request is worth superseding. A release verification, or a run somebody asked
-  # for by hand, has to run to completion.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  # Whether this change can affect a build at all.
-  #
-  # Replaces the path filter that used to sit on the pull_request trigger. Filtering at the
-  # trigger meant a docs-only pull request produced no run, no `build` check, and no way to
-  # merge. Filtering here keeps the saving -- a README edit still skips the macOS runner and
-  # the Android emulator -- while `build` always reports.
   changes:
     name: Changes
     runs-on: ubuntu-24.04
@@ -52,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The whole history, so the merge base with the target branch exists to diff against.
+          # Full history, so the merge base exists to diff against.
           fetch-depth: 0
 
       - name: Decide whether anything but documentation changed
@@ -60,8 +35,6 @@ jobs:
         run: |
           set -eu
 
-          # Only a pull request is filtered. A push, a manual run, and a release all build
-          # everything: those are not places to be clever about saving minutes.
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "event is ${{ github.event_name }}; building everything"
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -72,8 +45,7 @@ jobs:
           echo "changed files:"
           printf '%s\n' "$changed" | sed 's/^/  /'
 
-          # Anything that is not documentation counts as code. Inverted deliberately: an
-          # unrecognised path builds, so a new kind of file is never skipped by accident.
+          # Inverted on purpose: any path not recognised as documentation builds.
           if printf '%s\n' "$changed" | grep -qvE '(\.md$|^LICENSE$|^\.gitignore$|^$)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -81,11 +53,6 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The shared state machine is the only thing both watches depend on, so it is worth
-  # proving on its own before either app is built. It runs on the JVM here rather than on a
-  # simulator: the logic takes time as a parameter and touches no platform API, so a native
-  # run would cost minutes of Kotlin/Native linking to assert exactly the same things. The
-  # Apple job below still compiles it for every watchOS architecture.
   test:
     name: Test
     needs: changes
@@ -116,18 +83,12 @@ jobs:
           chmod +x gradlew
           ./gradlew :sharedLogic:testAndroidHostTest
 
-      # detekt covers the Kotlin that Android lint never sees -- commonMain and watchosMain.
-      # Android lint covers manifest and API-level problems detekt knows nothing about.
-      # They do not overlap, so both run.
       - name: Detekt
         run: ./gradlew detekt
 
       - name: Android lint
         run: ./gradlew :wearApp:lintDebug :androidApp:lintDebug
 
-  # Both Android apps, on Linux. Assembling is the real check here: the Wear manifest has to
-  # merge with the watch-only uses-feature intact, and the two APKs must not collide on
-  # versionCode, which they would if the +1 in wearApp/build.gradle.kts were ever dropped.
   android:
     name: Android
     needs: test
@@ -157,9 +118,6 @@ jobs:
           chmod +x gradlew
           ./gradlew :wearApp:assembleDebug :androidApp:assembleDebug
 
-      # A Wear APK that lost its watch-only marker would be offered to phones, and two APKs
-      # sharing a versionCode are rejected by Play at upload rather than at build. Neither
-      # failure is visible in a green assemble, so assert both.
       - name: Verify Wear packaging
         run: |
           set -eu
@@ -187,9 +145,6 @@ jobs:
             androidApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-  # The Android Keystore and the SMS send path have no JVM equivalent -- there is no real
-  # keystore to encrypt against and no radio to report back -- so these only run on a device.
-  # They are the tests covering the code most likely to fail in a user's hand.
   android-device:
     name: Android device tests
     needs: test
@@ -212,8 +167,7 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
 
-      # KVM has to be enabled explicitly or the emulator falls back to software rendering
-      # and takes long enough to time the job out.
+      # Without KVM the emulator falls back to software rendering and times the job out.
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -221,8 +175,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # A Wear image, not a phone one: :wearApp declares uses-feature watch as required, so
-      # a phone emulator would refuse to install it.
+      # Wear image, not phone: wearApp requires the watch feature.
       - name: Device tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -232,11 +185,8 @@ jobs:
           profile: wearos_large_round
           script: make test-device
 
-  # Apple Silicon runner, so the simulator target is watchosSimulatorArm64. Note this differs
-  # from a local Intel build, which needs watchosX64 -- the Makefile derives it from uname,
-  # and the mismatch is exactly why that logic exists.
   apple:
-    name: Apple Watch
+    name: Apple Watch and iPhone
     needs: test
     runs-on: macos-latest
     steps:
@@ -259,8 +209,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      # Kotlin/Native downloads a toolchain and prebuilt klibs per target on first use, which
-      # dominates this job's runtime if it is not cached.
       - name: Cache Kotlin/Native
         uses: actions/cache@v4
         with:
@@ -274,56 +222,48 @@ jobs:
           chmod +x gradlew
           ./gradlew :sharedLogic:watchosSimulatorArm64Test
 
-      # Every device slice, not just the simulator one. A framework that compiles for the
-      # simulator can still fail for arm64_32, and finding that out at release time rather
-      # than here would mean a failed upload instead of a failed pull request.
-      - name: Compile every watchOS architecture
+      - name: kmpeer tests on iOS and watchOS
+        run: ./gradlew :kmpeer:iosSimulatorArm64Test :kmpeer:watchosSimulatorArm64Test
+
+      - name: Compile every watchOS and iOS architecture
         run: |
           ./gradlew \
             :sharedLogic:compileKotlinWatchosArm64 \
             :sharedLogic:compileKotlinWatchosDeviceArm64 \
-            :sharedLogic:compileKotlinWatchosSimulatorArm64
+            :sharedLogic:compileKotlinWatchosSimulatorArm64 \
+            :sharedLogic:compileKotlinIosArm64 \
+            :sharedLogic:compileKotlinIosSimulatorArm64
 
       - name: Install xcodegen
         run: brew install xcodegen
 
-      # xcodebuild needs a simulator runtime matching its watchOS SDK, or every invocation
-      # fails with "Found no destinations". Runner images do not always ship one.
-      - name: Ensure a watchOS runtime
+      # Runner images do not always ship the simulator runtimes xcodebuild needs.
+      - name: Ensure watchOS and iOS runtimes
         run: |
           if ! xcrun simctl list runtimes | grep -q watchOS; then
             xcodebuild -downloadPlatform watchOS
           fi
-          xcrun simctl list runtimes | grep watchOS
+          if ! xcrun simctl list runtimes | grep -q iOS; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          xcrun simctl list runtimes | grep -E "watchOS|iOS"
 
-      # Regenerates the Xcode project from project.yml, which is what is under version
-      # control, and writes Version.xcconfig from the version catalog first. Building here
-      # proves the generated project is buildable from a clean checkout -- the thing that
-      # would otherwise only be discovered by a contributor cloning the repo.
-      #
-      # Signed ad-hoc, exactly as the Makefile does. CODE_SIGNING_ALLOWED=NO strips
-      # entitlements, and without a keychain access group every settings save fails with
-      # errSecMissingEntitlement -- so the app silently cannot store a PIN. CI used to build
-      # it that way and pass, which is worse than not building it at all.
       - name: Build the watch app
         run: make watch-build
 
-      # The suite that caught the entitlement bug. Without it CI could approve exactly the
-      # regression it was written to prevent.
       - name: Watch tests
         run: make test-watch
 
-      # The whole point of the shared module is that the watch app really links it. A UI that
-      # compiled but dropped the framework would still produce a green build.
+      - name: Build the iPhone app
+        run: make phone-build
+
       - name: Verify the shared framework is linked in
         run: |
           set -eu
           app=$(find watchApp/build -name "Halotap.app" -maxdepth 6 | head -1)
           test -n "$app" || { echo "::error::no Halotap.app was produced"; exit 1; }
 
-          # Both binaries, because a Debug build is split in two from Xcode 15 on: the .app's
-          # own binary is a ~40KB launcher stub and every symbol lives in Halotap.debug.dylib.
-          # Scanning only the first found nothing and failed a correctly linked build.
+          # Both binaries: a Debug build keeps its symbols in the .debug.dylib, not the stub.
           if nm "$app/Halotap" "$app/Halotap.debug.dylib" 2>/dev/null | grep -q -i "StandbySession"; then
             echo "shared logic is linked into the watch binary"
           else
@@ -331,17 +271,21 @@ jobs:
             exit 1
           fi
 
-  # One stable required status for the branch ruleset. The matrix-free jobs above each report
-  # their own context, so requiring them individually would mean editing the ruleset whenever
-  # a job is added or renamed. if: always() is required, or this is skipped rather than failed
-  # when something upstream fails.
+          phone=$(find watchApp/build -name "HalotapPhone.app" -maxdepth 6 | head -1)
+          test -n "$phone" || { echo "::error::no HalotapPhone.app was produced"; exit 1; }
+          test -d "$phone/Watch/Halotap.app" || { echo "::error::the watch app is not embedded"; exit 1; }
+          if nm "$phone/HalotapPhone" "$phone/HalotapPhone.debug.dylib" 2>/dev/null | grep -q "SessionLink"; then
+            echo "kmpeer is linked into the iPhone binary"
+          else
+            echo "::error::kmpeer's SessionLink is missing from the iPhone app"
+            exit 1
+          fi
+
+  # `build` is the branch ruleset's only required check; keep the name.
   build-gate:
     name: build
     needs: [changes, test, android, android-device, apple]
-    # Required, so it has to report on every pull request without exception -- including one
-    # whose build jobs were skipped as documentation-only, and one where something upstream
-    # failed. Without always() it would be skipped rather than failed, and a skipped required
-    # check blocks the merge forever instead of reporting red.
+    # Without always() an upstream failure skips this, and a skipped required check blocks merging.
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -349,8 +293,6 @@ jobs:
         run: |
           set -eu
 
-          # `changes` is held to a higher standard than the rest: it decides whether the
-          # others were allowed to skip, so it failing must never read as "nothing to build".
           echo "changes:        ${{ needs.changes.result }} (code=${{ needs.changes.outputs.code }})"
           if [ "${{ needs.changes.result }}" != "success" ]; then
             echo "::error::the changes job did not succeed, so nothing can be trusted to have been skipped on purpose"
@@ -366,8 +308,7 @@ jobs:
             name=${pair%%:*}
             result=${pair#*:}
             printf '%-15s %s\n' "$name:" "$result"
-            # Skipped is a pass only because `changes` already succeeded above, which means
-            # the skip was a deliberate documentation-only decision rather than a collapse.
+            # Skipped passes only because `changes` succeeded above.
             case "$result" in
               success|skipped) ;;
               *) failed=1 ;;

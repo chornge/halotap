@@ -2,10 +2,7 @@ import XCTest
 import SharedLogic
 @testable import Halotap
 
-/// The tokens that let a relaunch work out what it missed.
-///
-/// This is the whole of watchOS durability: there is no AlarmManager, so if the app is
-/// reopened after a deadline it has to reconstruct what happened from what it wrote down.
+/// The tokens that let a relaunch work out which breach it missed.
 final class BreachTokensTests: XCTestCase {
 
     private var tokens: UserDefaultsBreachTokens!
@@ -33,8 +30,7 @@ final class BreachTokensTests: XCTestCase {
     }
 
     func testLargeTokensSurvive() {
-        // Stored as a Double because NSInteger is 32-bit on arm64_32, which every Apple
-        // Watch since Series 4 is. A millisecond clock passes 2^31 in about 24 days.
+        // NSInteger is 32-bit on arm64_32, and a millisecond clock passes 2^31 in about 24 days.
         let beyond32Bit: Int64 = 9_000_000_000
         tokens.open(token: beyond32Bit)
         XCTAssertEqual(tokens.openToken(), beyond32Bit)
@@ -59,7 +55,6 @@ final class BreachTokensTests: XCTestCase {
     }
 
     func testARecentlyMissedBreachIsDecidedAsEscalate() {
-        // The tokens feed MissedBreach, which is where the rule lives.
         tokens.open(token: 10_000)
         let action = MissedBreach.shared.actionFor(
             openDeadlineMillis: tokens.openToken(),

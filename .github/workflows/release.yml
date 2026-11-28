@@ -13,11 +13,6 @@ permissions:
   contents: write
 
 jobs:
-  # Checked before anything is built, so a mismatch costs seconds rather than two runners and
-  # a half-published release. The tag is the version users will see; gradle/libs.versions.toml
-  # is the version compiled into both apps. If those disagree, the stores get a build labelled
-  # differently from the tag it came from, and there is no way to tell afterwards which is
-  # wrong.
   verify-version:
     name: Verify version
     runs-on: ubuntu-24.04
@@ -32,9 +27,7 @@ jobs:
         run: |
           set -eu
 
-          # Fails closed. A workflow_dispatch from a branch has no tag, and publishing
-          # "refs/heads/main" to a store is not recoverable. Dispatching from a tag ref is
-          # still allowed, and is the supported way to re-run a failed release.
+          # Fails closed on a branch dispatch; dispatching from a tag ref re-runs a release.
           case "$GITHUB_REF" in
             refs/tags/*) ;;
             *) echo "::error::release.yml must run from a tag, not $GITHUB_REF"; exit 1 ;;
@@ -48,8 +41,6 @@ jobs:
             exit 1
           fi
 
-          # A release with no changelog entry is one nobody can read afterwards. Cheap to
-          # check here, impossible to add once the build is on a store.
           BARE="${DECLARED#v}"
           grep -q "^## \[$BARE\]" CHANGELOG.md \
             || { echo "::error::CHANGELOG.md has no '## [$BARE]' section"; exit 1; }
@@ -57,10 +48,7 @@ jobs:
           echo "version=$DECLARED" >> "$GITHUB_OUTPUT"
           echo "tag $GITHUB_REF_NAME matches appVersion $DECLARED"
 
-  # The whole build suite -- shared tests on the JVM and on a real watchOS target, detekt,
-  # Android lint, both APKs, the Wear device tests and the watch tests -- before anything is
-  # signed or uploaded. Publishing a build whose tests never ran is the one thing a release
-  # pipeline for a safety app must not do, and this used to do exactly that.
+  # Nothing is signed or uploaded until the full build suite passes.
   verify:
     name: Verify
     needs: verify-version
@@ -70,8 +58,7 @@ jobs:
     name: Android
     needs: [verify-version, verify]
     runs-on: ubuntu-24.04
-    # Normalised to booleans at job level: a step's own `env:` is not in scope for its own
-    # `if:`, so checking the secret inside the step that defines it would never fire.
+    # Job-level: a step's own `env:` is not in scope for its own `if:`.
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
@@ -93,8 +80,7 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
 
-      # Written to a file rather than passed inline: Gradle's signing config wants a path, and
-      # a base64 secret echoed into a command line would land in the process table.
+      # A file, not a command-line argument, so the secret stays out of the process table.
       - name: Decode keystore
         if: env.HAS_KEYSTORE == 'true'
         env:
@@ -119,9 +105,6 @@ jobs:
           path: "*/build/outputs/bundle/release/*.aab"
           if-no-files-found: error
 
-      # Skipped rather than failed when no credentials exist, so that tagging works before the
-      # Play listing does. The notice makes the skip visible: a release that quietly published
-      # nothing would be worse than one that refused.
       - name: Publish to Play
         if: env.HAS_PLAY == 'true'
         env:
@@ -138,11 +121,10 @@ jobs:
         run: echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so nothing was published to Play. The bundles are attached to this run."
 
   apple:
-    name: Apple Watch
+    name: iPhone and Apple Watch
     needs: [verify-version, verify]
     runs-on: macos-latest
     env:
-      HAS_APPLE_CERT: ${{ secrets.APPLE_CERT_P12_BASE64 != '' }}
       HAS_ASC_KEY: ${{ secrets.APP_STORE_CONNECT_KEY_P8 != '' }}
     steps:
       - name: Checkout
@@ -163,95 +145,42 @@ jobs:
       - name: Install xcodegen
         run: brew install xcodegen
 
-      - name: Generate the Xcode project
-        run: |
-          chmod +x gradlew
-          ./gradlew generateWatchVersionConfig
-          cd watchApp && xcodegen generate
+      - name: Ruby
+        if: env.HAS_ASC_KEY == 'true'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
 
-      # Unsigned unless a certificate is available, which keeps a tag push useful before the
-      # Apple Developer account exists: it still proves the release configuration archives.
-      - name: Import signing certificate
-        if: env.HAS_APPLE_CERT == 'true'
-        env:
-          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
-          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
-          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
-        run: |
-          set -eu
-          KEYCHAIN="$RUNNER_TEMP/halotap.keychain-db"
-          security create-keychain -p "" "$KEYCHAIN"
-          security set-keychain-settings -lut 3600 "$KEYCHAIN"
-          security unlock-keychain -p "" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-
-          echo "$APPLE_CERT_P12_BASE64" | base64 -d > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$APPLE_CERT_PASSWORD" \
-            -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple: -k "" "$KEYCHAIN"
-
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -d \
-            > ~/Library/MobileDevice/Provisioning\ Profiles/halotap.mobileprovision
-
-          echo "SIGNING_AVAILABLE=true" >> "$GITHUB_ENV"
-
-      - name: Archive
-        run: |
-          set -eu
-          cd watchApp
-          if [ "${SIGNING_AVAILABLE:-}" = "true" ]; then
-            # Archives for every device architecture, which links because the pre-build
-            # script stages the fat watchOS slice carrying both arm64 and arm64_32.
-            xcodebuild -project watchApp.xcodeproj -scheme Halotap \
-              -configuration Release -sdk watchos -archivePath "$RUNNER_TEMP/Halotap.xcarchive" archive
-          else
-            # A build check, not an archive: nothing is uploaded from this branch, so the
-            # question is only whether the Release configuration still compiles and links for
-            # real watch hardware.
-            #
-            # Not ad-hoc. Ad-hoc signing is refused outright on the device SDK -- Xcode 26
-            # says so in as many words, and Xcode 16 fails the same build on entitlements
-            # needing a development certificate. The original reason for preferring it,
-            # that CODE_SIGNING_ALLOWED=NO strips the keychain entitlement and yields an app
-            # that cannot store a PIN, does not apply to an artifact that is thrown away, and
-            # that regression is caught where it actually bites: `make test-watch` runs
-            # ad-hoc signed on the simulator in the verify job above, which is the suite that
-            # found it in the first place.
-            #
-            # Both device architectures, unpinned, so this exercises the same link the
-            # signed archive above would do.
-            echo "::notice::no signing certificate configured; checking the release build compiles for device"
-            xcodebuild -project watchApp.xcodeproj -scheme Halotap \
-              -configuration Release -destination 'generic/platform=watchOS' \
-              CODE_SIGNING_ALLOWED=NO build
-          fi
-
-      - name: Publish to App Store Connect
+      - name: Upload to TestFlight
         if: env.HAS_ASC_KEY == 'true'
         env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
         run: |
-          gem install bundler --no-document
-          bundle install
-          bundle exec fastlane ios appstore
+          chmod +x gradlew
+          bundle exec fastlane ios beta
 
-      - name: Note skipped publish
+      # Compile check only. Unsigned rather than ad-hoc: the device SDK refuses ad-hoc signing.
+      - name: Check the release build compiles for device
         if: env.HAS_ASC_KEY != 'true'
-        run: echo "::notice::APP_STORE_CONNECT_KEY_P8 is not set, so nothing was uploaded to App Store Connect."
+        run: |
+          chmod +x gradlew
+          ./gradlew generateWatchVersionConfig
+          cd watchApp && xcodegen generate
+          echo "::notice::APP_STORE_CONNECT_KEY_P8 is not set, so nothing was uploaded to TestFlight."
+          xcodebuild -project watchApp.xcodeproj -scheme HalotapPhone \
+            -configuration Release -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
 
   github-release:
     name: GitHub release
     needs: [verify-version, verify, android, apple]
     runs-on: ubuntu-24.04
     env:
-      # Whether the bundles this run produced are signed at all. Without a keystore the
-      # release build still succeeds, but it produces unsigned bundles that no device will
-      # install -- and offering those from a safety app's release page invites somebody to
-      # try to sideload one and conclude the app is broken. They stay as a run artifact for
-      # the maintainer; only signed bundles are published.
+      # Only signed bundles are attached to the release; unsigned ones install nowhere.
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout
@@ -264,10 +193,6 @@ jobs:
           name: android-release-bundles
           path: artifacts
 
-      # Derived from CHANGELOG.md rather than written twice, but not copied from it wholesale.
-      # The entries there explain what broke and why each fix has the shape it does, which is
-      # worth keeping and far too long for a release page -- 0.2.1 ran to 2,600 characters.
-      # scripts/release-notes.py publishes their headlines and links to the rest.
       - name: Extract release notes
         run: |
           python3 scripts/release-notes.py "${GITHUB_REF_NAME#v}" CHANGELOG.md > notes.md
@@ -277,7 +202,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md
-          # Matches nothing when the download above was skipped, which is why the release is
-          # allowed to carry no files rather than failing.
+          # Matches nothing when the signed-bundle download was skipped.
           files: artifacts/**/*.aab
           fail_on_unmatched_files: false

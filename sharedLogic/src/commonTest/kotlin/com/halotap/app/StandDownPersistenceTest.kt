@@ -6,14 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/**
- * That the stand-down delay outlives the process it was earned in.
- *
- * The penalty used to be two fields on [StandbySession], which made it worth nothing: the
- * delay guarding the one record that an alert went out could be reset by force-quitting the
- * app, because the next launch built a fresh session with the counter at zero. Four digits is
- * ten thousand guesses, so the doubling has to actually hold.
- */
 class StandDownPersistenceTest {
 
     private val secret = DisarmSecret.ofPin("1234")
@@ -22,7 +14,6 @@ class StandDownPersistenceTest {
         StandbySession(secret = secret, penalties = penalties).also { session ->
             session.hold(nowMillis = 0)
             session.release(nowMillis = 100)
-            // Two wrong codes inside the window, which is what breaches on the secret.
             session.submit(entry = "9999", nowMillis = 200)
             session.submit(entry = "9999", nowMillis = 300)
             assertIs<StandbyState.Breached>(session.state)
@@ -71,7 +62,6 @@ class StandDownPersistenceTest {
         val session = breached(penalties)
 
         session.clearBreach(entry = "0000", nowMillis = 1_000)
-        // Past the delay it just earned, then the real code.
         val past = 1_000 + StandbySession.FIRST_STAND_DOWN_PENALTY_MILLIS
         assertIs<StandbyState.Idle>(session.clearBreach(entry = "1234", nowMillis = past))
 
@@ -80,13 +70,8 @@ class StandDownPersistenceTest {
         assertEquals(0L, breached(penalties).standDownDelayMillis(nowMillis = past))
     }
 
-    // MARK: - Reboot
-
     @Test
     fun aDeadlineFromBeforeARebootIsNotHonoured() {
-        // The stored deadline is a monotonic reading, which restarts near zero on reboot. Read
-        // literally, last boot's value sits minutes in the future and would lock the user out
-        // of their own alert screen.
         val stale = 9_000_000L
         assertEquals(
             0L,
@@ -113,8 +98,6 @@ class StandDownPersistenceTest {
         val afterReboot = breached(penalties)
         assertEquals(0L, afterReboot.standDownDelayMillis(nowMillis = 1_000))
 
-        // The count survived, so the next wrong code pays what the ladder had reached rather
-        // than starting over at two seconds.
         afterReboot.clearBreach(entry = "0000", nowMillis = 1_000)
         assertTrue(
             afterReboot.standDownDelayMillis(nowMillis = 1_000) >

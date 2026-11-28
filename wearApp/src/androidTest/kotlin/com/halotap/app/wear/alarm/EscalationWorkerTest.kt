@@ -24,19 +24,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The worker that actually sends the alert.
- *
- * This is the whole durability claim -- "on Wear OS the alert survives the app being killed,
- * because an exact alarm hands the sending to a worker" -- and it had no test of any kind.
- * Driven through [TestListenableWorkerBuilder] rather than through WorkManager's scheduler, so
- * each case runs `doWork` directly and nothing depends on when the system decides to schedule.
- *
- * The stores are the in-memory ones: a device run must not touch the PIN and contacts of
- * whoever is wearing the watch.
- *
- * No case here lets an SMS out. `SEND_SMS` is not granted to the test, and every case that
- * needs a failing channel uses an unroutable webhook instead, so nothing is ever sent to a
- * real number.
+ * In-memory stores, so a device run never touches the wearer's PIN and contacts. No case
+ * configures a contact, so no SMS is sent; failing channels use an unroutable webhook.
  */
 class EscalationWorkerTest {
 
@@ -101,13 +90,8 @@ class EscalationWorkerTest {
         return runBlocking { worker.doWork() }
     }
 
-    // MARK: - Deduplication
-
     @Test
     fun aBreachAlreadyHandledIsNotSentAgain() {
-        // The case the token exists for. KEEP only deduplicates against *pending* work, so
-        // once the first run has finished, the other path's enqueue starts a second run --
-        // and before the token, that second run texted everybody again.
         val sentinel = AlertRecord(
             occurredAtMillis = 1_700_000_000_000,
             reason = BreachReason.DURESS,
@@ -140,8 +124,6 @@ class EscalationWorkerTest {
         assertEquals(2_000L, tokens().handledToken())
     }
 
-    // MARK: - Effects of a run
-
     @Test
     fun aRunRecordsTheAlertAndMarksTheBreachHandled() {
         val result = runWorker(token = 7_000, reason = BreachReason.DURESS)
@@ -151,14 +133,11 @@ class EscalationWorkerTest {
 
         val record = assertNotNull(settings.loadLastAlert())
         assertEquals(BreachReason.DURESS, record.reason)
-        // Nothing is set up, so both channels report it rather than failing.
         assertTrue(record.detail.contains("not-configured"), "unexpected summary: ${record.detail}")
     }
 
     @Test
     fun theAlertIsRecordedEvenWhenNothingIsConfigured() {
-        // Afterwards the user needs to know an alert was raised and how it went. "Nobody was
-        // reachable" is exactly the outcome they most need to see.
         runWorker(token = 8_000)
 
         assertNotNull(settings.loadLastAlert())
@@ -179,16 +158,12 @@ class EscalationWorkerTest {
     @Suppress("RestrictedApi") // Result.Success.outputData is library-group in androidx.work.
     @Test
     fun theTokenTravelsBackOutWithTheSummary() {
-        // The alert screen matches on it, so a finished run for an older breach is not read
-        // as this one's result.
         val result = runWorker(token = 11_000)
 
         val output = (result as ListenableWorker.Result.Success).outputData
         assertEquals(11_000L, output.getLong(EscalationWorker.KEY_TOKEN, 0L))
         assertNotNull(output.getString(EscalationWorker.KEY_SUMMARY))
     }
-
-    // MARK: - The retry ladder
 
     @Test
     fun aFailedSendIsRetried() {
@@ -201,9 +176,6 @@ class EscalationWorkerTest {
 
     @Test
     fun aRetryIsNotDeduplicatedAgainstItself() {
-        // The bug this pins down: the token used to be marked handled before the retry was
-        // returned, so the retry hit the dedup check, reported success and sent nothing. The
-        // entire ladder was unreachable and a breach that failed on no signal was dropped.
         settings = InMemorySettingsStore(HalotapSettings(http = deadWebhook))
 
         runWorker(token = 13_000, store = settings)
@@ -231,8 +203,6 @@ class EscalationWorkerTest {
 
     @Test
     fun nothingConfiguredIsNotRetriedForever() {
-        // A user who has not finished setup, not a transport failure. Retrying would drain
-        // the battery for nobody's benefit.
         val result = runWorker(token = 15_000)
 
         assertTrue(result is ListenableWorker.Result.Success, "expected success, got $result")

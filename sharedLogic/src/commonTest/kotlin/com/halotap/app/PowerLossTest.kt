@@ -20,15 +20,12 @@ class PowerLossTest {
 
     @Test
     fun dyingWhileArmedIsFound() {
-        // The marker is ahead of the post-boot clock, which can only mean it predates the
-        // reboot. This is the battery-ran-out-mid-walk case.
+        // A marker ahead of the post-boot clock predates the reboot.
         assertTrue(found(armedSince = 900_000, now = 5_000))
     }
 
     @Test
     fun dyingDuringTheChallengeIsFound() {
-        // The alarm that would have escalated did not survive the reboot, and no breach was
-        // ever recorded as handled.
         assertTrue(found(open = 900_000, handled = 0))
     }
 
@@ -39,15 +36,12 @@ class PowerLossTest {
 
     @Test
     fun aMarkerFromThisBootIsNotAPowerLoss() {
-        // Still armed, app merely restarted. The marker restore handles that; it is not a
-        // power loss and must not be announced as one.
         assertFalse(found(armedSince = 1_000, now = 5_000))
     }
 
     @Test
     fun aStaleTokenFromAResolvedSessionIsNotReported() {
-        // Disarming clears the open token, so a cleared one must never look unresolved --
-        // otherwise every normal disarm would announce a power loss on the next boot.
+        // Disarming clears the open token.
         assertFalse(found(open = 0, handled = 900_000))
     }
 

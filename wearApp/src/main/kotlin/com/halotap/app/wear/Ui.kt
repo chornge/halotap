@@ -33,16 +33,7 @@ internal val Key = Color(0xFF1C2430)
 
 internal const val PIN_LENGTH = 4
 
-/**
- * The digit pad, shared by disarming and by first-run setup.
- *
- * [caption] carries whatever the caller needs to say above the keys — attempts remaining when
- * disarming, the step when setting up — because the keys themselves are identical either way
- * and a second near-copy of this would drift.
- *
- * [remainingFraction] draws the disarm countdown. Null everywhere there is no deadline, which
- * is every use of this pad except the challenge itself.
- */
+/** [remainingFraction] draws the disarm countdown; null when there is no deadline. */
 @Composable
 internal fun PinKeypad(
     entry: String,
@@ -86,14 +77,6 @@ internal fun PinKeypad(
     }
 }
 
-/**
- * How much of the disarm window is left, as a bar that drains left to right.
- *
- * Deliberately not a number. A ticking "7, 6, 5" reads as a threat and is harder to take in
- * at a glance in the dark than a length, and the exact second is not the thing the user needs
- * — whether there is time to finish typing is. It turns red near the end so the state is
- * legible from colour alone, which is also what survives being glanced at sideways.
- */
 @Composable
 private fun CountdownBar(fraction: Float) {
     Box(
@@ -115,7 +98,6 @@ private fun CountdownBar(fraction: Float) {
     }
 }
 
-/** Below this much of the window left, the countdown turns red. */
 private const val LOW_TIME_FRACTION = 0.3f
 
 @Composable
@@ -167,13 +149,7 @@ internal fun Banner(
     }
 }
 
-/**
- * What to show under "Alert".
- *
- * Null means the worker has not reported yet, which is the normal case for the first second
- * or so and stays true indefinitely if the app is killed before it finishes. The alert still
- * goes out; nobody is here to read about it.
- */
+/** Null means the worker has not reported yet, not that nothing was sent. */
 internal fun String?.describe(): String = when {
     this == null -> "Alerting contacts\u2026"
     contains("delivered") -> "Contacts alerted"

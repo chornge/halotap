@@ -73,8 +73,6 @@ class EscalatorTest {
 
     @Test
     fun aThrowingChannelCannotTakeTheAlarmDown() = runTest {
-        // The whole point of the seam: a misconfigured bring-your-own channel must not
-        // cost the platform alarm that was going to work.
         val exploding = FakeChannel("http", outcome = null)
         val platform = FakeChannel("sms")
 
@@ -153,8 +151,6 @@ class HttpEscalationChannelTest {
 
     @Test
     fun oneBadNumberDoesNotStopTheOthers() = runTest {
-        // Alternating failure would be better, but a single poster result is enough to
-        // show every contact is attempted rather than the loop breaking on the first.
         val poster = FakePoster(HttpPostResult.Response(400, "bad number"))
         val channel = HttpEscalationChannel(
             poster,
@@ -208,9 +204,6 @@ class UnconfirmedOutcomeTest {
 
     @Test
     fun unconfirmedIsNotSuccess() {
-        // The Apple Watch call channel ends here on every breach, because openSystemURL
-        // reports nothing back. Counting it as delivery would tell a user their emergency
-        // contacts were alerted when nobody knows whether they were.
         val escalator = Escalator(listOf(FakeChannel("call", EscalationOutcome.Unconfirmed("dialling Ada"))))
         val attempts = escalator.escalate2(breach)
 
@@ -247,7 +240,6 @@ class UnconfirmedOutcomeTest {
     }
 }
 
-/** Shorthand so these tests read without a runTest wrapper on every line. */
 private fun Escalator.escalate2(context: BreachContext): List<EscalationAttempt> {
     var result: List<EscalationAttempt> = emptyList()
     runTest { result = escalate(context) }

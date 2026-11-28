@@ -2,13 +2,14 @@ package com.halotap.app.wear.sync
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.android.gms.wearable.PutDataMapRequest
 import com.halotap.app.DisarmSecret
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
 import com.halotap.app.settings.KeystoreSettingsStore
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.SettingsSync
+import io.github.chornge.kmpeer.toDataMap
+import io.github.chornge.kmpeer.toPayload
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -17,11 +18,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The sync payload through a real Wearable `DataMap`, not a hand-made map.
- *
- * `SettingsSyncTest` in commonTest proves the encoding; this proves it survives the container
- * it actually travels in. A `putStringArray` that comes back as something other than an
- * `Array<String>` would pass every unit test and still leave the watch with no contacts.
+ * The sync payload through a real Wearable `DataMap`, not a hand-made map: the container can
+ * change value types in ways a plain map would not.
  */
 class SettingsSyncDataMapTest {
 
@@ -38,22 +36,8 @@ class SettingsSyncDataMapTest {
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    /** Mirrors exactly what SettingsPublisher does on the phone. */
-    private fun publish(settings: HalotapSettings, stamp: Long = 1L): Map<String, Any?> {
-        val request = PutDataMapRequest.create(SettingsSync.PATH)
-        val map = request.dataMap
-        SettingsSync.encode(settings, stamp).forEach { (key, value) ->
-            when (value) {
-                null -> map.remove(key)
-                is Int -> map.putInt(key, value)
-                is Long -> map.putLong(key, value)
-                is String -> map.putString(key, value)
-                is Array<*> -> map.putStringArray(key, value.map { it.toString() }.toTypedArray())
-                else -> error("unsupported: $key")
-            }
-        }
-        return map.toValues()
-    }
+    private fun publish(settings: HalotapSettings, stamp: Long = 1L): Map<String, Any?> =
+        SettingsSync.encode(settings, stamp).toDataMap().toPayload()
 
     @Test
     fun contactsSurviveTheDataMap() {
@@ -73,8 +57,6 @@ class SettingsSyncDataMapTest {
 
     @Test
     fun aWatchThatReceivesContactsCanEscalate() {
-        // The claim the whole feature exists to make true. Before sync, this was false on
-        // every watch: nothing could put contacts there, so a breach reached nobody.
         assertFalse(store().load().canEscalate)
 
         SettingsSync.apply(
@@ -101,10 +83,6 @@ class SettingsSyncDataMapTest {
 
     @Test
     fun aDuressCodeOnTheWatchSurvivesARealDataMapRoundTrip() {
-        // The commonTest suite proves the encoding leaves the duress code alone. This proves
-        // it through the container it actually travels in -- including that a `DataMap` with no
-        // duress key cannot arrive as one that clears the field, which is how the watch used
-        // to lose a code the user had set on it.
         store().saveDuressSecret(DisarmSecret.ofPin("5150"))
 
         SettingsSync.apply(

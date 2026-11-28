@@ -3,15 +3,11 @@ package com.halotap.app.settings
 import platform.Foundation.NSUserDefaults
 
 /**
- * Which breach is open, and which one has been dealt with.
+ * Which breach is open, and which one has been dealt with. The token is the challenge deadline,
+ * unique per challenge.
  *
- * The watchOS counterpart of the Wear app's BreachTokens, and the reason a relaunch can work
- * out what it missed. The token is the challenge deadline: unique per challenge and
- * monotonic, so nothing has to be generated.
- *
- * Stored as Doubles for the same reason the armed marker is: `NSInteger` is 32-bit on
- * arm64_32, which every Apple Watch since Series 4 is, and a millisecond clock overflows that
- * in about 24 days of uptime.
+ * Stored as Doubles: `NSInteger` is 32-bit on arm64_32, and a millisecond clock overflows that in
+ * about 24 days of uptime.
  */
 class UserDefaultsBreachTokens(
     private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults,
@@ -23,7 +19,7 @@ class UserDefaultsBreachTokens(
 
     fun open(token: Long) = defaults.setDouble(token.toDouble(), KEY_OPEN)
 
-    /** Disarmed. Without this a normal disarm would look unresolved on the next launch. */
+    /** Call on disarm, or a normal disarm looks unresolved on the next launch. */
     fun clearOpen() = defaults.removeObjectForKey(KEY_OPEN)
 
     fun markHandled(token: Long) = defaults.setDouble(token.toDouble(), KEY_HANDLED)

@@ -17,12 +17,6 @@ import platform.Foundation.setValue
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
-/**
- * NSURLSession, bridged to a suspending call.
- *
- * NSURLSession is already asynchronous, so unlike the Android side this needs no thread of its
- * own: its completion handler maps straight onto a continuation.
- */
 @OptIn(ExperimentalForeignApi::class)
 class DarwinHttpPoster(
     private val session: NSURLSession = NSURLSession.sharedSession,

@@ -11,7 +11,185 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **An iPhone app, for the one thing an Apple Watch cannot do itself.** An Apple Watch breach
+  used to dial one contact and nothing else, because the bring-your-own channel (a webhook or
+  the user's own Twilio account) had no way in: nobody can type a URL or an auth token on a
+  watch. `iosApp/` is a single screen for exactly that. It saves the channel, sends it over
+  WatchConnectivity, and the watch writes it into the Keychain the breach path already reads.
+  Its settings now show which channel it holds, or in orange that it has none.
+
+  **It owns nothing else.** Contacts, the alert message, the PIN and the duress code stay the
+  watch's own, because the watch can set all four itself, and a field with two writers is how
+  the duress code once got silently deleted. `SettingsSync.encodeChannel` sends the endpoint
+  alone, and `apply` now reads an absent contact list as "not the sender's to say" rather than
+  "cleared". The watch still installs and runs with no iPhone app
+  (`WKRunsIndependentlyOfCompanionApp`); the App Store record is now the iPhone app, carrying
+  the watch app inside it, which is free to change because nothing has been uploaded yet.
+
+- **kmpeer, phone-to-watch sync as its own module.** One Kotlin API (`publish` and `received`,
+  last write wins) over the Wearable Data Layer and WatchConnectivity, with the Apple side
+  written in Kotlin/Native so a KMP app gets both from `commonMain`. Wear OS now syncs through it
+  too, with no change in behaviour. All 55 Wear instrumented tests pass, including the 7 real
+  `DataMap` round trips. It imports nothing from Halotap, so it can leave as its own library
+  once it has run between real paired devices. It caught four silent failures on the way:
+  - Apple's wire format cannot tell an `Int` from a `Long`, and `apply` read the version
+    `as? Int`, so every payload would have been refused.
+  - Kotlin/Native's bridged maps and lists serialise to a binary property list that cannot be
+    read back.
+  - Any `NSNumber` held in Kotlin turns a Boolean into the integer 1 on the wire.
+  - Kotlin/Native's variadic `NSLog` segfaults on a Kotlin string, which crashed the watch the
+    moment it had applied its first channel. This was found by `make pair-check`.
+
+- **`make pair-check`**, the iPhone-to-watch path end to end on paired simulators. The iPhone
+  clears the channel, then sets one, and after each step the relaunched watch must report what
+  its Keychain holds.
+
+- **A way in from the watch face on both platforms.** The app could only be opened by finding
+  its icon, which on a watch means scrolling a grid in the dark at the moment somebody has
+  decided to walk home a different way. Wear OS now has a tile, one swipe from the face;
+  Apple Watch has a WidgetKit complication, one tap, in the circular, corner, rectangular and
+  inline families. Tapping either opens the hold screen.
+
+  **Neither shows whether the watch is armed, and that is the decision rather than an
+  omission.** A tile or complication reading ON WATCH would be the most useful thing on that
+  screen and the most dangerous: neither surface decides when it is redrawn, the system does,
+  and WidgetKit budgets reloads outright. The only thing either could honestly promise is that
+  its text was true at some point, and a face still reading ON WATCH over a session that ended
+  twenty minutes ago is a lie exactly where somebody would rely on it. The app is the only
+  honest answer to "am I covered". The tile's rendered words are asserted in a test, so adding
+  state has to break it and be argued for; the complication serves a single timeline entry with
+  a `.never` reload policy for the same reason.
+
+  It also removes the reason to leave the app open through a walk, which on Wear OS means
+  `FLAG_KEEP_SCREEN_ON` draining a battery whose failure mode is that no alert is sent at all.
+
+  On Wear the tile is ProtoLayout, because the system renders tiles in its own process, and its
+  colours are read from `Ui.kt` rather than written out again so it cannot drift from the screen
+  it leads to. On Apple Watch it is WidgetKit rather than ClockKit, which is deprecated for new
+  work from watchOS 9, and the extension links no `SharedLogic`: it holds no state and answers
+  no questions, so the Kotlin framework stays out of a second bundle. Its version comes from the
+  same generated `Version.xcconfig` as the app, because an extension whose version disagrees
+  with its container is rejected at upload.
+
+- **The alert message is the user's to write.** What the contacts receive was three fixed
+  sentences compiled in. They are deliberately clinical, which is right as a default and wrong
+  as the only option: the useful things are the ones the app cannot know, like who to call
+  first, which way the walk home goes, or what name the recipient will recognise. It is also
+  the only part of this app a stranger ever reads, and they read it once, having just been told
+  that someone they care about may be in trouble.
+
+  Written on the phone, where there is a keyboard, and pushed to Wear OS with the contacts and
+  the endpoint. Apple Watch has no companion at all, so it edits its own copy in its own
+  settings screen, by dictation or Scribble. Both editors preview the finished text for all
+  three breach reasons before it can be saved, and Wear OS shows the current wording read-only
+  so it can be checked without going to find the phone. Empty means the built-in wording, so
+  improving the default still reaches everyone who never wrote their own.
+
+  **A duress breach always carries its warning, custom message or not.** "They are being forced
+  to disarm and cannot speak freely" is not a description of the alarm, it is an instruction to
+  whoever is reading: do not call back expecting a normal conversation. The recipient cannot
+  infer it, and the user cannot be relied on to have thought of it, because they wrote their
+  message calmly months earlier and duress is the case where being misread costs the most. It
+  is appended rather than replaced, and both previews show it, so it is visible rather than
+  discovered.
+
+  Capped at 280 characters: two concatenated SMS segments with the duress warning still able to
+  fit. Over-long text is trimmed rather than refused, because on a watch it arrived by
+  dictation and losing the whole thing at the moment of saving would be worse. The editors show
+  the count and preview exactly what survives.
+
+- **UI tests on both watches.** The two worst bugs this project has had were both invisible to
+  the state machine and obvious on the screen. The duress code is meant to draw an ordinary
+  disarm and alert silently; on Apple Watch the escalation was hung off the red alert view,
+  which a duress breach never draws, so it showed a perfect disarm and sent nothing at all.
+  `StandbySession` was right the whole time. Nothing until now said what was *drawn*.
+
+  Wear OS uses Compose UI tests with the clock frozen, which is what lets the duress invariant
+  be asserted as an equality rather than a resemblance: the rendered tree after a duress code
+  and after a real disarm must match exactly, position for position. watchOS uses XCUITest,
+  which does now run on the watch -- `XCUIAutomation` ships for the watch simulator -- and
+  asserts the same invariant through what another process can see: the same banner, a return
+  to idle rather than an alert, and an alert record in settings afterwards proving the alarm
+  was raised anyway.
+
+  Twelve tests on Wear OS, eight on watchOS, covering first-run setup, arming, the challenge,
+  both disarm codes, running out of attempts and the way back out of an alert. Each claim they
+  exist to defend was checked by breaking the app three ways -- drawing duress differently,
+  letting duress alert nothing, moving the interrupted-hold restore into an effect -- and
+  confirming exactly one test failed each time.
+
+### Fixed
+
+- **Apple Watch threw away its notification permission, so refusing it quietly withdrew the
+  one guarantee that platform makes.** Setup asked with a completion handler of `{ _, _ in }`
+  and nothing read the settings back afterwards. That notification is the only part of the
+  breach machinery that works with the app dead, and "a breach is guaranteed to be noticed on
+  Apple Watch" rests on it entirely. Tapping Don't Allow made that sentence false with nothing
+  on screen to say so. The development simulator was found in exactly that state: refused, and
+  nothing anywhere had noticed.
+
+  Settings now says what the notification will do, straight after the contacts and in the same
+  register as "No one will be alerted yet": "On", or what refusing it costs. A watch that never
+  answered the prompt gets a button to ask, because that prompt can still be shown; one that
+  refused is told to turn it on in notification settings, because watchOS shows the prompt once.
+  The answer is read back from the settings rather than taken from the prompt's Bool, since
+  "allowed, with alerts turned off" is a yes that never reaches the wrist.
+
+  The reading is `NotificationReach`, built from two raw values because `UNNotificationSettings`
+  has no public initialiser, so every case is unit tested without a prompt. The three live
+  states were also checked on the simulator by answering the real system prompt: refused, never
+  answered and then allowed from the new button, and allowed.
+
+  **Not done: the time-sensitive interruption level.** A Focus can hold the notification back,
+  and `.timeSensitive` exists to get past that, but it needs an entitlement. Whether a free
+  Apple ID can sign it is unclear, and so is what happens without it: one report has the
+  notification not appearing at all, which is the worst outcome on offer. Both are questions for
+  a real watch and are in `docs/hardware-test-plan.md`.
+
+- **Wear OS asked for notification permission nowhere, so the one notice that admits the app
+  stopped covering you could never appear.** `POST_NOTIFICATIONS` was declared in the manifest
+  and never requested: `MainActivity` registered a single-permission launcher and used it for
+  `SEND_SMS` only. From API 33 an ungranted `notify` is not an error, it is dropped, and a fresh
+  install on a Wear OS 4 watch confirms it: `granted=false`, and the appop reads `ignore`.
+
+  What that silenced is `BootReceiver`'s "Halotap stopped watching. The watch lost power while
+  on watch. No alert was sent." A watch dying mid-walk is the most ordinary failure this app
+  has, and that notice is the only thing that tells anyone it happened. Someone could believe
+  they were covered for an entire walk and never learn otherwise, which is the exact failure the
+  notice was written to prevent.
+
+  Both permissions are now requested together, up front, for the reason the SMS one already
+  was: a receiver running after a reboot has no screen to ask on. The set lives in
+  `permissionsNeeded(sdkInt)` rather than inline, so the API 33 branch is testable on one watch
+  and so adding a prompt has to be a decision rather than a drift.
+
+### Changed
+
+- **Both phones validate a channel through the shared `ChannelForm`.** The rules were the
+  `require`s in `HttpEscalationConfig`'s constructors, which Swift cannot catch: a Kotlin
+  exception reaching Swift is a crash. Android uses the same form, so the two phones cannot
+  disagree about what a valid channel is.
+
+- **The standby screen reaches escalation through a `Breaches` interface.** It depended on
+  `BreachCoordinator` directly, which schedules a real exact alarm and enqueues real work, so a
+  test that armed the watch had to either let that alarm fire into a genuine escalation attempt
+  or say nothing about whether an alert was raised at all. Saying nothing is not an option for
+  the duress tests, where "it alerted" is half the assertion. The interface is the five calls
+  the screen makes and nothing more.
+
+- **The Apple Watch settings button announces itself.** It is an SF Symbol with no text, so it
+  had no accessibility label and VoiceOver read nothing for it.
+
+- **Two DEBUG-only launch hooks on watchOS**, collected in `UITestHooks` so the whole test-only
+  surface is one file. `uiTestReset` clears the Keychain and the app's defaults, because the
+  Keychain outlives deleting an app and the second test to run would otherwise find the PIN the
+  first one chose. `uiTestSlowMotion` stretches the standby screen's timings, because XCUITest
+  taps a watch simulator at about a second and a half per key and polls for an element about
+  once a second: at full speed a four-digit PIN does not fit in the ten-second window, and the
+  600ms disarm confirmation can pass between two looks. Neither is compiled into a release
+  build, and the one UI test that opens a challenge without typing into it runs at full speed.
 
 ## [0.2.4] - 2026-11-05
 

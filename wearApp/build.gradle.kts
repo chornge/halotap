@@ -12,39 +12,41 @@ kotlin {
 }
 
 dependencies {
-    // Only :sharedLogic, deliberately. :sharedUI is Compose Multiplatform, whose Material 3 is
-    // built for round-rectangle screens; Wear OS needs androidx.wear.compose instead, so the
-    // watch draws its own UI over the shared state machine.
+    // No :sharedUI: Wear OS needs androidx.wear.compose, not Compose Multiplatform's Material 3.
     implementation(project(":sharedLogic"))
+    implementation(project(":kmpeer"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.wearable)
-    // play-services-wearable drags in androidx.fragment 1.1.0, which predates the
-    // ActivityResult APIs this app registers in onCreate. Lint fails the build on it
-    // rather than letting it break at runtime.
+    // Pinned: play-services-wearable pulls androidx.fragment 1.1.0, which lacks the
+    // ActivityResult APIs this app uses, and lint fails the build on it.
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.work.runtime)
     implementation(libs.wear.compose.material3)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.navigation)
 
+    implementation(libs.wear.tiles)
+    implementation(libs.wear.protolayout)
+    implementation(libs.androidx.concurrentFutures)
+
     implementation(libs.wear.toolingPreview)
-    // The JUnit variant: a plain Android module has no multiplatform test runner,
-    // so kotlin.test needs to be mapped onto JUnit4 explicitly.
+    // The JUnit variant: a plain Android module has no multiplatform runner to map kotlin.test.
     androidTestImplementation(libs.kotlin.testJunit)
     androidTestImplementation(libs.androidx.testRunner)
     androidTestImplementation(libs.androidx.testExt.junit)
-    // TestListenableWorkerBuilder, so the escalation worker can be driven directly rather
-    // than through WorkManager's scheduler. The alarm and worker path is the app's headline
-    // durability claim and had no test of its own at all.
     androidTestImplementation(libs.androidx.work.testing)
+    androidTestImplementation(libs.androidx.composeUi.testJunit4)
+    // Supplies the empty ComponentActivity createComposeRule() hosts; without it the rule
+    // fails with "Activity not found".
+    debugImplementation(libs.androidx.composeUi.testManifest)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
 }
 
-// Derived from the single `appVersion` entry in gradle/libs.versions.toml. Computed here
-// rather than read from the root project, which the configuration cache discourages.
+// Computed per module rather than read from the root project, which the configuration
+// cache discourages.
 val appVersionName: String = libs.versions.appVersion.get().removePrefix("v")
 val appVersionCode: Int = appVersionName.split(".").let { (major, minor, patch) ->
     major.toInt() * 100_000 + minor.toInt() * 1_000 + patch.toInt() * 10
@@ -55,31 +57,24 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        // Same applicationId as :androidApp on purpose. Play delivers a Wear APK and a phone
-        // APK from one listing only when they share it, differing by version code.
+        // Same applicationId as :androidApp: Play serves the phone and Wear APKs from one
+        // listing only when they share it.
         applicationId = "com.halotap.app"
         minSdk = libs.versions.android.wearMinSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // Both derived from `appVersion` in gradle/libs.versions.toml, which is the only
-        // place the version is declared. 0.1.0 -> 1000, 0.2.1 -> 2010, 1.0.0 -> 100000.
-        // Patches are spaced ten apart so the wear +1 below cannot collide with the
-        // next patch's phone code -- under the old x100 spacing, wear 0.2.0 and phone
-        // 0.2.1 were both 201, which Play rejects as a duplicate for one applicationId.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // +1: Play requires a distinct versionCode per APK under one applicationId. Patch codes
+        // are spaced ten apart so this never reaches the next patch's phone code.
         versionCode = appVersionCode + 1
         versionName = appVersionName
-        // +1 so the Wear APK never collides with the phone APK: Play requires every
-        // APK in one release to carry a distinct versionCode, and these two share an
-        // applicationId on purpose.
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
-    // Release signing comes from the environment so that no keystore or password is ever
-    // committed. Absent -- which is every local build -- the release type stays unsigned and
-    // `assembleRelease` still works; only the publishing pipeline needs real credentials.
+    // Signing credentials come only from the environment so none is ever committed; without
+    // them the release build is unsigned.
     val keystorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")
     signingConfigs {
         if (keystorePath != null) {

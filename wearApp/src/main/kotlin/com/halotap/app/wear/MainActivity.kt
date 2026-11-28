@@ -1,6 +1,7 @@
 package com.halotap.app.wear
 
 import android.Manifest
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -20,10 +21,23 @@ import com.halotap.app.settings.StandDownPenaltyStore
 import com.halotap.app.wear.alarm.BreachCoordinator
 import com.halotap.app.wear.sync.SettingsCatchUp
 
+/**
+ * `POST_NOTIFICATIONS` must be requested here from API 33: ungranted, the power-loss notice
+ * shown after a reboot is silently dropped, and a boot receiver has no screen to ask on.
+ */
+internal fun permissionsNeeded(sdkInt: Int = Build.VERSION.SDK_INT): Array<String> = buildList {
+    add(Manifest.permission.SEND_SMS)
+    if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}.toTypedArray()
+
 class MainActivity : ComponentActivity() {
 
-    private val requestSms =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* best effort */ }
+    private val requestPermissions =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) { /* best effort */ }
 
     private lateinit var store: SettingsStore
     private lateinit var armedMarkers: ArmedMarkerStore
@@ -33,8 +47,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The screen must not sleep mid-hold: a blanked screen would drop the touch and fire
-        // the challenge while the user is still walking.
+        // The screen must not sleep mid-hold: blanking drops the touch and fires the challenge.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         store = KeystoreSettingsStore(applicationContext)
@@ -42,17 +55,14 @@ class MainActivity : ComponentActivity() {
         standDownPenalties = AndroidStandDownPenaltyStore(applicationContext)
         breaches = BreachCoordinator(applicationContext)
 
-        // Asked for up front, not at the moment of a breach. A permission dialog appearing
-        // during an emergency would be both useless and dangerous.
-        requestSms.launch(Manifest.permission.SEND_SMS)
+        // Asked up front: a permission dialog must never appear during a breach.
+        requestPermissions.launch(permissionsNeeded())
 
         setContent {
             var settings by remember { mutableStateOf(store.load()) }
 
-            // Covers everything the listener service cannot: the app installed after the
-            // contacts were chosen, or a watch that was off when they changed.
             LaunchedEffect(Unit) {
-                SettingsCatchUp(applicationContext).refresh(store) { settings = store.load() }
+                if (SettingsCatchUp(applicationContext).refresh(store)) settings = store.load()
             }
 
             val secret = settings.secret

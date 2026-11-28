@@ -1,47 +1,30 @@
 package com.halotap.app.wear.sync
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
-import com.google.android.gms.wearable.DataMapItem
-import com.google.android.gms.wearable.Wearable
 import com.halotap.app.settings.SettingsStore
 import com.halotap.app.settings.SettingsSync
+import io.github.chornge.kmpeer.DataLayerLink
+import io.github.chornge.kmpeer.PeerLink
+import io.github.chornge.kmpeer.PeerLinkException
 
 /**
- * Reads whatever the phone last published, on launch.
- *
- * The listener service covers changes made while the watch is reachable. This covers the rest:
- * the app installed after the contacts were chosen, the watch that was off, the delivery that
- * was dropped. Without it a user could set everything up on the phone, open the watch, and
- * find it had no contacts with nothing to indicate why.
+ * Reads whatever the phone last published, on launch, covering anything the listener service
+ * missed (the app installed later, the watch off or unreachable).
  */
-class SettingsCatchUp(private val context: Context) {
+class SettingsCatchUp(context: Context) {
 
-    fun refresh(store: SettingsStore, onApplied: () -> Unit) {
-        val uri = Uri.Builder().scheme("wear").path(SettingsSync.PATH).build()
+    private val link: PeerLink = DataLayerLink(context)
 
-        Wearable.getDataClient(context)
-            .getDataItems(uri)
-            .addOnSuccessListener { buffer ->
-                val applied = buffer.use { items ->
-                    items.any { item ->
-                        SettingsSync.apply(
-                            DataMapItem.fromDataItem(item).dataMap.toValues(),
-                            store,
-                        )
-                    }
-                }
-                if (applied) {
-                    Log.i(TAG, "settings caught up from the phone")
-                    onApplied()
-                }
-            }
-            .addOnFailureListener { failure ->
-                // Not fatal: the watch keeps whatever it already had, which may be nothing.
-                // The setup screen is what tells the user they have no contacts, not this.
-                Log.w(TAG, "could not reach the phone for settings", failure)
-            }
+    /** True if anything from the phone was applied, so the caller knows to reload. */
+    suspend fun refresh(store: SettingsStore): Boolean = try {
+        val applied = link.received(SettingsSync.PATH).any { SettingsSync.apply(it, store) }
+        if (applied) Log.i(TAG, "settings caught up from the phone")
+        applied
+    } catch (failure: PeerLinkException) {
+        // Not fatal: the watch keeps whatever it already had.
+        Log.w(TAG, "could not reach the phone for settings", failure)
+        false
     }
 
     private companion object {

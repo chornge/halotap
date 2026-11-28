@@ -2,16 +2,17 @@ import SwiftUI
 import SharedLogic
 
 /// Who gets alerted, and the state of the codes.
-///
-/// Reachable only while idle. When the watch is armed the whole screen is a hold target and
-/// a stray tap must never open a menu — and nobody should be editing contacts mid-walk.
 struct SettingsView: View {
     let store: SettingsStore
     let onChanged: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var settings: HalotapSettings
+    /// Nil until the system answers, so no warning flashes before the answer is known.
+    @State private var reach: NotificationReach?
     @State private var pickingContact = false
+    @State private var editingMessage = false
     @State private var editing: CodeEditorView.Mode?
     @State private var lastAlert: AlertRecord?
     #if DEBUG
@@ -20,7 +21,6 @@ struct SettingsView: View {
 
     private static let whenFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        // The user's own date and time format: this is read by a person, not parsed.
         formatter.dateStyle = .short
         formatter.timeStyle = .short
         return formatter
@@ -33,8 +33,18 @@ struct SettingsView: View {
         _lastAlert = State(initialValue: store.loadLastAlert())
     }
 
-    /// Stored in the words the alert screen used, so it is shown as it was written. The Wear
-    /// app has to translate its worker's machine summary here; this one does not.
+    /// Never shows the token or the full URL: this screen is glanced at in public.
+    private var channelSummary: String {
+        switch settings.http {
+        case let webhook as HttpEscalationConfigWebhook:
+            return "Webhook to \(URL(string: webhook.url)?.host ?? "your server") · set on iPhone"
+        case let twilio as HttpEscalationConfigTwilio:
+            return "Twilio SMS from \(twilio.fromNumber) · set on iPhone"
+        default:
+            return "None. A breach calls one contact. Add a webhook or Twilio in the Halotap iPhone app to alert everyone."
+        }
+    }
+
     private func describe(_ detail: String) -> String {
         detail.isEmpty ? "Alert raised" : detail
     }
@@ -43,8 +53,6 @@ struct SettingsView: View {
         List {
             Section {
                 if settings.contacts.isEmpty {
-                    // Stated as a consequence, not a status. "None" alone would not tell
-                    // anyone that a breach currently reaches nobody at all.
                     Text("No one will be alerted yet.")
                         .font(.system(size: 12))
                         .foregroundColor(.red)
@@ -68,17 +76,39 @@ struct SettingsView: View {
             }
 
             Section {
+                notificationStatus
+            } header: {
+                Text("Notifications")
+            }
+
+            // Read-only: nobody can type a URL or token on a watch, so the iPhone app sets it.
+            Section {
+                Text(channelSummary)
+                    .font(.system(size: 12))
+                    .foregroundColor(settings.http == nil ? .orange : .primary)
+            } header: {
+                Text("Alert channel")
+            }
+
+            Section {
                 Button("Change PIN") { editing = .changePin }
                     .font(.system(size: 13))
             } header: {
                 Text("Disarm PIN")
             }
 
+            Section {
+                Text(settings.alertMessage ?? "Built-in wording")
+                    .font(.system(size: 11))
+                    .foregroundColor(settings.alertMessage == nil ? .gray : .primary)
+                Button("Edit message") { editingMessage = true }
+                    .font(.system(size: 13))
+            } header: {
+                Text("Alert message")
+            }
+
             if let alert = lastAlert {
                 Section {
-                    // Survives standing down, on purpose. The alert screen can be cleared --
-                    // with the PIN, or by force-quitting -- and without this the user would
-                    // have no way to tell afterwards whether their contacts were ever told.
                     Text(Self.whenFormatter.string(
                         from: Date(timeIntervalSince1970: Double(alert.occurredAtMillis) / 1000)
                     ))
@@ -113,11 +143,8 @@ struct SettingsView: View {
             }
 
             #if DEBUG
-            // Debug only. Measures whether the clock every deadline here is built on keeps
-            // counting while the watch sleeps; see ClockProbe.
             Section {
-                // A sheet, not a NavigationLink: this view is itself presented as a sheet
-                // from StandbyView and has no navigation stack of its own to push onto.
+                // A sheet, not a NavigationLink: this view has no navigation stack to push onto.
                 Button("Clock probe") { showingClockProbe = true }
                     .font(.system(size: 13))
             } header: {
@@ -129,12 +156,17 @@ struct SettingsView: View {
             CodeEditorView(mode: mode) { done in
                 switch mode {
                 case .changePin:
-                    // Only the PIN. A duress code already set must survive a PIN change.
+                    // Only the PIN: a duress code already set must survive a PIN change.
                     store.saveSecret(secret: done.secret)
                 case .setDuress:
                     store.saveDuressSecret(secret: done.duress)
                 }
                 reload()
+            }
+        }
+        .sheet(isPresented: $editingMessage) {
+            NavigationStack {
+                AlertMessageView(store: store, onChanged: reload)
             }
         }
         .sheet(isPresented: $pickingContact) {
@@ -148,10 +180,50 @@ struct SettingsView: View {
             NavigationStack { ClockProbeView() }
         }
         #endif
+        .task { reach = await BreachScheduler.notificationReach() }
+        // Re-read on return: notifications are turned on outside this app.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { reach = await BreachScheduler.notificationReach() }
+        }
     }
 
+    @ViewBuilder
+    private var notificationStatus: some View {
+        switch reach {
+        case nil:
+            EmptyView()
+        case .tapsWrist?:
+            Text("On")
+                .font(.system(size: 12))
+                .foregroundColor(.gray)
+        case .refused?:
+            consequence("Off. \(Self.unnoticed)")
+            // No button: after a refusal, watchOS never shows the permission prompt again.
+            Text("Turn them on for Halotap in notification settings.")
+                .font(.system(size: 11))
+                .foregroundColor(.gray)
+        case .silent?:
+            consequence("Alerts are off. \(Self.unnoticed)")
+        case .unanswered?:
+            consequence("Not allowed yet. \(Self.unnoticed)")
+            Button("Allow notifications") {
+                Task { reach = await BreachScheduler.requestNotificationAuthorization() }
+            }
+            .font(.system(size: 13))
+        }
+    }
+
+    private func consequence(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .foregroundColor(.red)
+    }
+
+    private static let unnoticed =
+        "If Halotap is closed when time runs out, nothing will tell you to send the alert."
+
     private func add(_ contact: EmergencyContact) {
-        // The same number twice would text the person twice on a breach.
         guard !settings.contacts.contains(where: { $0.phoneNumber == contact.phoneNumber }) else {
             return
         }

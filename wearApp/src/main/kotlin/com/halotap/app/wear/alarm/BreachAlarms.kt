@@ -8,17 +8,11 @@ import android.os.Build
 import com.halotap.app.BreachReason
 
 /**
- * Schedules the breach so it happens whether or not the app is still alive.
+ * Schedules the breach so it fires whether or not the app is still alive.
  *
- * Until this existed, escalation ran inside the composition: an attacker who powered the watch
- * off, or simply a phone call that tore the activity down mid-challenge, meant no alert was
- * ever sent. An alarm app whose alarm dies with the app is not an alarm.
- *
- * `ELAPSED_REALTIME_WAKEUP` matches the monotonic clock the session already uses, so the
- * deadline cannot be moved by changing the device time, and `setExactAndAllowWhileIdle` is
- * what gets it through Doze. Ten seconds is far too short for WorkManager, whose minimum
- * latency is measured in minutes; WorkManager does the sending afterwards, where retries and
- * surviving process death are what matter.
+ * `ELAPSED_REALTIME_WAKEUP` matches the session's monotonic clock, so changing the device time
+ * cannot move the deadline. The deadline is too short for WorkManager, which only does the
+ * sending afterwards.
  */
 class BreachAlarms(private val context: Context) {
 
@@ -32,9 +26,9 @@ class BreachAlarms(private val context: Context) {
                     intent,
                 )
             } else {
-                // Exact alarms can be refused by the user on API 31+. Inexact still fires,
-                // just late, and a late alarm beats none at all. The app surfaces this in
-                // setup rather than failing silently here.
+                // The usual path from API 34, where SCHEDULE_EXACT_ALARM is not pre-granted. It is
+                // on time only because AlarmManager does not defer an inexact alarm under ten
+                // seconds out; a longer deadline could be delayed by up to 75% of its length.
                 manager.setAndAllowWhileIdle(
                     AlarmManager.ELAPSED_REALTIME_WAKEUP,
                     deadlineElapsedRealtime,
@@ -44,7 +38,7 @@ class BreachAlarms(private val context: Context) {
         }
     }
 
-    /** Called the moment a session stops being able to breach, which must be every such path. */
+    /** Must be called on every path where a session stops being able to breach. */
     fun cancel() {
         alarmManager()?.cancel(pendingIntent(BreachReason.DEADLINE_PASSED, token = 0L))
     }
@@ -57,8 +51,8 @@ class BreachAlarms(private val context: Context) {
     private fun alarmManager(): AlarmManager? =
         context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
 
-    // The request code is constant so that cancel() addresses the same alarm schedule()
-    // created; FLAG_UPDATE_CURRENT then replaces rather than stacking a second one.
+    // Constant request code so cancel() matches the alarm schedule() set, and a reschedule
+    // replaces it rather than stacking a second one.
     private fun pendingIntent(reason: BreachReason, token: Long): PendingIntent =
         PendingIntent.getBroadcast(
             context,
@@ -71,6 +65,6 @@ class BreachAlarms(private val context: Context) {
         )
 
     private companion object {
-        const val REQUEST_CODE = 0x4D57 // "MW"
+        const val REQUEST_CODE = 0x4D57
     }
 }

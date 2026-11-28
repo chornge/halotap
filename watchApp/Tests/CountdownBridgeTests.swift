@@ -2,11 +2,7 @@ import XCTest
 import SharedLogic
 @testable import Halotap
 
-/// The disarm countdown, driven across the Kotlin-to-Swift bridge the way the keypad drives it.
-///
-/// The shared tests pin the arithmetic. This pins the *call*, because the bar is what tells
-/// the user whether there is still time to finish typing: a fraction that arrives wrong here
-/// would either rush someone who had seconds left or reassure someone who had none.
+/// The disarm countdown, called across the Kotlin-to-Swift bridge the way the keypad calls it.
 final class CountdownBridgeTests: XCTestCase {
 
     private func challenging() -> StandbySession {
