@@ -30,7 +30,9 @@ class MainActivity : ComponentActivity() {
         val store = KeystoreSettingsStore(applicationContext)
         val publisher = SettingsPublisher(applicationContext)
 
-        // The duress code lives only on the watch; never keep a copy at rest on the phone.
+        // Both codes live only on the watch; never keep a copy at rest on the phone. Earlier
+        // versions saved a PIN here that nothing read.
+        store.saveSecret(secret = null)
         store.saveDuressSecret(secret = null)
 
         setContent {
