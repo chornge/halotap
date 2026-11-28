@@ -25,7 +25,7 @@ Nothing, until a breach. When one happens:
 - **A request to your own endpoint**, only if you configured one. If you set up Twilio, your
   Twilio account sends the message and your credentials go to Twilio and nowhere else. If you
   set up a webhook, the breach is posted to the URL you supplied and nowhere else.
-- **A phone call** on Apple Watch, placed through the system dialler.
+- **A phone call** on Apple Watch, placed through the system dialer.
 
 The message says a breach happened and why. It does not include your location — Halotap does
 not request location permission at all.

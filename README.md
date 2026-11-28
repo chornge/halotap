@@ -52,7 +52,7 @@ ended days ago cannot arm the app behind your back.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself — `WKApplication` exposes no such call and `exit()` is forbidden by the HIG —
-so both platforms return to `Idle` instead. Identical behaviour is worth more than Android's
+so both platforms return to `Idle` instead. Identical behavior is worth more than Android's
 ability to finish its own task.
 
 ## Layout
@@ -152,7 +152,7 @@ a bring-your-own channel matters much more on Apple Watch.
 The built-in wording is deliberately clinical and says only what happened: the code was wrong,
 or no code came in time, or the duress code was used. That is the right default and the wrong
 only option, so the message is yours to write. The useful parts are the ones the app cannot
-know: who to call first, which way the walk home goes, what name the reader will recognise.
+know: who to call first, which way the walk home goes, what name the reader will recognize.
 
 Written on the phone, where there is a keyboard, and pushed to Wear OS along with the contacts.
 Apple Watch edits its own copy in its settings screen by dictation; its iPhone app deliberately

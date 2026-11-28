@@ -60,12 +60,12 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
 - **kmpeer, phone-to-watch sync as its own module.** One Kotlin API (`publish` and `received`,
   last write wins) over the Wearable Data Layer and WatchConnectivity, with the Apple side
   written in Kotlin/Native so a KMP app gets both from `commonMain`. Wear OS now syncs through it
-  too, with no change in behaviour. All 55 Wear instrumented tests pass, including the 7 real
+  too, with no change in behavior. All 55 Wear instrumented tests pass, including the 7 real
   `DataMap` round trips. It imports nothing from Halotap, so it can leave as its own library
   once it has run between real paired devices. It caught four silent failures on the way:
   - Apple's wire format cannot tell an `Int` from a `Long`, and `apply` read the version
     `as? Int`, so every payload would have been refused.
-  - Kotlin/Native's bridged maps and lists serialise to a binary property list that cannot be
+  - Kotlin/Native's bridged maps and lists serialize to a binary property list that cannot be
     read back.
   - Any `NSNumber` held in Kotlin turns a Boolean into the integer 1 on the wire.
   - Kotlin/Native's variadic `NSLog` segfaults on a Kotlin string, which crashed the watch the
@@ -95,7 +95,7 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
   `FLAG_KEEP_SCREEN_ON` draining a battery whose failure mode is that no alert is sent at all.
 
   On Wear the tile is ProtoLayout, because the system renders tiles in its own process, and its
-  colours are read from `Ui.kt` rather than written out again so it cannot drift from the screen
+  colors are read from `Ui.kt` rather than written out again so it cannot drift from the screen
   it leads to. On Apple Watch it is WidgetKit rather than ClockKit, which is deprecated for new
   work from watchOS 9, and the extension links no `SharedLogic`: it holds no state and answers
   no questions, so the Kotlin framework stays out of a second bundle. Its version comes from the
@@ -105,7 +105,7 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
 - **The alert message is the user's to write.** What the contacts receive was three fixed
   sentences compiled in. They are deliberately clinical, which is right as a default and wrong
   as the only option: the useful things are the ones the app cannot know, like who to call
-  first, which way the walk home goes, or what name the recipient will recognise. It is also
+  first, which way the walk home goes, or what name the recipient will recognize. It is also
   the only part of this app a stranger ever reads, and they read it once, having just been told
   that someone they care about may be in trouble.
 
@@ -153,7 +153,7 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
 
 - **On Wear OS, disarming could recall an alert that was still being sent, and a second breach
   could be dropped.** Every breach's escalation shared one WorkManager name. Disarming any later
-  challenge cancelled that name, so a duress or wrong-code alert still retrying after a failed
+  challenge canceled that name, so a duress or wrong-code alert still retrying after a failed
   send was quietly withdrawn, which is the case `challengeOpened` already promised to protect.
   And because that name was enqueued with `KEEP`, a breach that happened while an earlier send
   was still retrying was never sent at all.
@@ -179,7 +179,7 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
   "allowed, with alerts turned off" is a yes that never reaches the wrist.
 
   The reading is `NotificationReach`, built from two raw values because `UNNotificationSettings`
-  has no public initialiser, so every case is unit tested without a prompt. The three live
+  has no public initializer, so every case is unit tested without a prompt. The three live
   states were also checked on the simulator by answering the real system prompt: refused, never
   answered and then allowed from the new button, and allowed.
 
@@ -333,7 +333,7 @@ after the first public CI run exposed it.
   `xcodebuild -showdestinations`, taking the newest watchOS runtime — asked of the tool that
   owns the answer rather than parsed out of `simctl list devices`, whose runtime-grouped text
   has to be section-tracked to tell a watch from a phone. Getting that wrong handed xcodebuild
-  an id it did not recognise, and it silently fell back to an **iPhone** destination
+  an id it did not recognize, and it silently fell back to an **iPhone** destination
 - **A two-architecture build could not link the one Kotlin slice.** That iPhone fallback built
   `arm64 x86_64` while the pre-build script stages exactly one slice, so the link failed with
   `ignoring file SharedLogic... found architecture 'arm64', required architecture 'x86_64'`.
@@ -362,7 +362,7 @@ after the first public CI run exposed it.
 
 ### Fixed
 
-- **A phone sync silently deleted a duress code set on the watch.** The duress code travelled
+- **A phone sync silently deleted a duress code set on the watch.** The duress code traveled
   in the sync payload, and the watch applied it unconditionally — so every push rewrote the
   field from the phone's copy, which for most users is nothing. Set a duress code on the watch,
   add a contact on the phone, and the code was gone with nothing said, leaving the user
@@ -392,7 +392,7 @@ after the first public CI run exposed it.
   affected: `SystemClock.elapsedRealtime()` counts sleep. **This makes the app fire more
   readily than it did** — a true ten seconds of real time rather than ten seconds of screen-on
   time — which is the documented intent, but expect false alarms to rise relative to the buggy
-  behaviour. `DEFAULT_GRACE_MILLIS` is left at 10 s deliberately, so the clock change can be
+  behavior. `DEFAULT_GRACE_MILLIS` is left at 10 s deliberately, so the clock change can be
   measured on its own. See `docs/clock-measurement.md`
 - **The duress code raised no alarm at all on Apple Watch.** Escalation was started from the
   red alert branch of the standby view — and a duress breach is drawn as an ordinary
@@ -411,9 +411,9 @@ after the first public CI run exposed it.
   success and sent nothing. A breach that failed because there was no signal — the case the
   worker exists for — was dropped after one attempt. The token is now recorded only once no
   further attempt is coming
-- **Re-arming could abandon an alert that had not got out.** Opening a challenge cancelled the
+- **Re-arming could abandon an alert that had not got out.** Opening a challenge canceled the
   escalation work, which with the retry ladder working means discarding a pending retry for an
-  alert that never reached anybody. Nothing needed cancelling: `KEEP` already ignores finished
+  alert that never reached anybody. Nothing needed canceling: `KEEP` already ignores finished
   work, and the alert screen now matches the worker's result on the breach token instead of
   taking whichever run finished last
 - **`occurredAtMillis` was not a timestamp on Apple Watch.** Wear OS sent milliseconds since
@@ -426,14 +426,14 @@ after the first public CI run exposed it.
   a fresh set of attempts — and on watchOS the Digital Crown suspends rather than quits, so
   relaunching is the ordinary way to leave the app. The wait and the failure count now persist
   (SharedPreferences on Wear OS, `NSUserDefaults` on watchOS). A deadline written before a
-  reboot is discarded rather than honoured, since it is a monotonic reading and would otherwise
+  reboot is discarded rather than honored, since it is a monotonic reading and would otherwise
   lock the user out of their own alert screen; the failure count survives, so a reboot buys one
   immediate attempt rather than a fresh ladder
 - **An unconfirmed hand-off was retried.** A text sitting in the radio queue with no signal, or
   a watchOS call placed through `openSystemURL`, reported `Unconfirmed` — which fell through to
   the retry branch. Retrying cannot rescue a send already on its way; it queues a second text
   to the same person and dials them again. Only `Failed` is retried now
-- **A cancelled escalation was recorded as a channel failure.** `Escalator` caught `Throwable`,
+- **A canceled escalation was recorded as a channel failure.** `Escalator` caught `Throwable`,
   which swallowed coroutine cancellation: the remaining channels were reported as tried when
   the escalation had actually been abandoned
 
@@ -591,11 +591,11 @@ after the first public CI run exposed it.
   and `ExistingWorkPolicy.KEEP` deduplicates against pending work only, not completed work.
   Each breach now carries its deadline as a token the worker records once handled
 
-- An interruption while armed no longer fires a false alarm. A cancelled press — an incoming
+- An interruption while armed no longer fires a false alarm. A canceled press — an incoming
   call, the screen going off as a wrist drops — was treated as the user letting go, which
   started a silent challenge behind whatever had taken the screen and breached ten seconds
   later, texting the user's emergency contacts while they were simply answering their phone.
-  A cancelled gesture now keeps the session armed; only a genuine lift releases. An app that
+  A canceled gesture now keeps the session armed; only a genuine lift releases. An app that
   cries wolf gets uninstalled, which is the worst failure this one has
 - The Apple Watch call channel no longer reports success it cannot verify. `openSystemURL`
   returns nothing at all, so a placed call is now `Unconfirmed` rather than `Delivered`, and

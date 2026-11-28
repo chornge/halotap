@@ -25,7 +25,7 @@ WATCH_HEIGHT = 330
 WATCH_GAP = 44
 
 AMBER = (0xFF, 0xB3, 0x00)  # Ui.kt Amber
-DIM = (0x8A, 0x94, 0xA6)  # Ui.kt Dim, and the demo's caption colour
+DIM = (0x8A, 0x94, 0xA6)  # Ui.kt Dim, and the demo's caption color
 TEXT = (0xE6, 0xEA, 0xF0)
 
 BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"

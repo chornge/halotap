@@ -42,9 +42,9 @@ Worth knowing before they bite you too:
 
 - **Kotlin default arguments do not cross into Swift.** A constructor parameter with a
   default is still required on the Apple side, spelled out at the call site. This has silently
-  split behaviour between the two watches twice: the watch once ran three disarm attempts
+  split behavior between the two watches twice: the watch once ran three disarm attempts
   while Wear ran two. Read values from shared constants rather than retyping them.
-- **A cancelled gesture is not a release.** If the system takes the screen — a call, a wrist
+- **A canceled gesture is not a release.** If the system takes the screen — a call, a wrist
   dropping — the user has not let go. Treating that as a release starts a silent challenge
   that breaches ten seconds later and texts somebody's emergency contacts for nothing.
 - **Do not escalate from the UI.** Escalation goes through `EscalationWorker` so it survives

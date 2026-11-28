@@ -60,7 +60,7 @@ class BootNoticeTest {
         val posted = awaitPosted(count = 1)
         assertEquals(1, posted.size, "the user was told nothing")
 
-        // Read by key: `extras.toString()` prints an unparcelled `Bundle[mParcelledData...]` blob.
+        // Read by key: `extras.toString()` prints an unparceled `Bundle[mParcelledData...]` blob.
         val extras = posted.single().notification.extras
         val title = extras.getString(Notification.EXTRA_TITLE)
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()

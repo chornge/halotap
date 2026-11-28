@@ -11,7 +11,7 @@ import android.os.BatteryManager
  */
 fun batteryPercent(context: Context): Int? {
     // The sticky ACTION_BATTERY_CHANGED broadcast first: unlike BATTERY_PROPERTY_CAPACITY it
-    // honours `dumpsys battery set level`, so the warning can be exercised on an emulator.
+    // honors `dumpsys battery set level`, so the warning can be exercised on an emulator.
     val status = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val level = status?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = status?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1

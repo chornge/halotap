@@ -60,5 +60,5 @@ class DataLayerLink(
 internal suspend fun <T> Task<T>.await(what: String): T = suspendCoroutine { continuation ->
     addOnSuccessListener { continuation.resume(it) }
     addOnFailureListener { continuation.resumeWithException(PeerLinkException("$what failed", it)) }
-    addOnCanceledListener { continuation.resumeWithException(CancellationException("$what was cancelled")) }
+    addOnCanceledListener { continuation.resumeWithException(CancellationException("$what was canceled")) }
 }

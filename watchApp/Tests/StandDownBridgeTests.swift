@@ -87,7 +87,7 @@ final class StandDownBridgeTests: XCTestCase {
         XCTAssertEqual(reopened.loadReadyAtMillis(), 8_000)
     }
 
-    func testADeadlineFromBeforeARebootIsNotHonoured() {
+    func testADeadlineFromBeforeARebootIsNotHonored() {
         // Monotonic readings restart on reboot, so a stored value far above now is from last boot.
         XCTAssertEqual(
             StandbySession.companion.standDownReadyAt(

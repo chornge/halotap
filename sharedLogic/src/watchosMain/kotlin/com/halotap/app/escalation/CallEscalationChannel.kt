@@ -7,7 +7,7 @@ import platform.WatchKit.WKApplication
 
 /**
  * The Apple Watch default: call the first contact. watchOS cannot send a text without the user
- * tapping Send, so dialling is the only alarm it raises without a server.
+ * tapping Send, so dialing is the only alarm it raises without a server.
  *
  * Only one call can be live, so reaching everyone else is the [HttpEscalationChannel]'s job.
  */
@@ -19,10 +19,10 @@ class CallEscalationChannel(
     override suspend fun escalate(context: BreachContext): EscalationOutcome {
         val contact = context.contacts.firstOrNull() ?: return EscalationOutcome.NotConfigured
 
-        // Dialling now would do nothing or interrupt the live call, so report it as failed.
+        // Dialing now would do nothing or interrupt the live call, so report it as failed.
         if (hasLiveCall()) {
             return EscalationOutcome.Failed(
-                "a call is already in progress, so ${contact.name} could not be dialled",
+                "a call is already in progress, so ${contact.name} could not be dialed",
             )
         }
 
@@ -30,11 +30,11 @@ class CallEscalationChannel(
         val url = NSURL.URLWithString("tel://$digits")
             ?: return EscalationOutcome.Failed("${contact.name}: unusable phone number")
 
-        @Suppress("TooGenericExceptionCaught") // Dialling must not crash the breach path.
+        @Suppress("TooGenericExceptionCaught") // Dialing must not crash the breach path.
         return try {
             WKApplication.sharedApplication().openSystemURL(url)
             // Unconfirmed, not Delivered: openSystemURL reports neither success nor failure.
-            EscalationOutcome.Unconfirmed("dialling ${contact.name}")
+            EscalationOutcome.Unconfirmed("dialing ${contact.name}")
         } catch (failure: Throwable) {
             EscalationOutcome.Failed(failure.message ?: "could not place the call")
         }

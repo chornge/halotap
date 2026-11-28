@@ -110,7 +110,7 @@ struct StandbyView: View {
                     // watchOS cannot close an app, so the confirmation returns to Idle instead.
                     // Disarmed is a Kotlin data object, so this id never changes: the task runs
                     // per disarm only because this branch is rebuilt each time.
-                    // A duress breach clears the same way; its escalation must not be cancelled.
+                    // A duress breach clears the same way; its escalation must not be canceled.
                     .task(id: ObjectIdentifier(state as AnyObject)) {
                         try? await Task.sleep(
                             for: .seconds(UITestHooks.disarmConfirmationSeconds)
@@ -180,7 +180,7 @@ struct StandbyView: View {
         .task(id: breachIdentity) {
             guard let breached = state as? StandbyStateBreached else { return }
             // Unstructured: the duress screen clears itself quickly, and a child task would be
-            // cancelled with it mid-dial. `escalate` dedupes on the breach token.
+            // canceled with it mid-dial. `escalate` dedupes on the breach token.
             Task { await escalate(breached) }
         }
         .task {
@@ -227,7 +227,7 @@ struct StandbyView: View {
                 }
                 .onEnded { _ in
                     isHolding = false
-                    // SwiftUI has no gesture-cancelled callback. An inactive scene means the system
+                    // SwiftUI has no gesture-canceled callback. An inactive scene means the system
                     // took the screen (e.g. an incoming call) and the user has not let go.
                     guard scenePhase == .active else { return }
                     state = session.release(nowMillis: AppClock.nowMillis())
