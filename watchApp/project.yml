@@ -16,6 +16,7 @@ targets:
     platform: watchOS
     sources:
       - path: Sources
+      - path: Assets.xcassets
     entitlements:
       path: Halotap.entitlements
     info:
@@ -39,6 +40,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app.watch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Without this, Xcode derives platforms from SDKROOT and rejects all simulator destinations.
         SUPPORTED_PLATFORMS: watchos watchsimulator
         SWIFT_VERSION: "5.0"
@@ -65,6 +67,7 @@ targets:
     platform: iOS
     sources:
       - path: ../iosApp/Sources
+      - path: ../iosApp/Assets.xcassets
       # Compiled into both apps so the channel is stored one way.
       - path: Sources/KeychainSettingsStore.swift
     info:
@@ -82,6 +85,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTED_PLATFORMS: iphoneos iphonesimulator
         # iPhone only: an iPad cannot pair with a watch.
         TARGETED_DEVICE_FAMILY: "1"
