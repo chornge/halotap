@@ -425,17 +425,6 @@ secrets and, for local runs, in the login keychain. Through the API key, which n
 there are no profiles to manage. `fastlane ios beta dry_run:true` signs and exports without
 uploading, which works on any Xcode.
 
-One-time setup:
-
-1. Create the API key in App Store Connect under Users and Access → Integrations → Team Keys,
-   and put the `.p8` in `~/.appstoreconnect/private_keys/`.
-2. Copy `fastlane/.env.example` to `fastlane/.env` (git ignores it) and fill it in.
-3. Create the app record:
-   `fastlane produce -u <apple-id> -a com.halotap.app --app_name Halotap --sku halotap --platform ios`.
-
-Testers install from the TestFlight app on their iPhone; the watch app comes with it. That is
-also the way onto a real watch whose watchOS is newer than the local Xcode can deploy to.
-
 ## Contributing and security
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the build, the tests, and the handful of things
