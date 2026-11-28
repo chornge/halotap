@@ -19,6 +19,16 @@ refuses a tag that disagrees with the catalog.
   digest and fails a release signed by any other key, since Android refuses an update signed
   differently from the installed app and everyone on the previous release would be stranded
 
+### Fixed
+
+- **Anyone holding the unlocked watch could replace its codes.** Changing the PIN, or setting,
+  changing or removing the duress code, now asks for the current PIN first, on both watches.
+  Without that, someone could set codes of their own from Settings and defeat the duress code
+  on the next walk. A wrong entry adds to the same persisted, doubling wait as standing down an
+  alert, so guessing there is no cheaper, and the duress code does not open it
+- **A Wear OS settings editor had no way out.** Once "Change PIN" or a duress option was
+  tapped, the only exit was finishing it. A swipe back now returns to Settings
+
 ## [0.3.0] - 2026-11-28
 
 An iPhone app joins the two watches, to set the alert channel an Apple Watch cannot set itself,
