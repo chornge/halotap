@@ -45,6 +45,19 @@ object SettingsSync {
      */
     const val KEY_STAMP: String = "stamp"
 
+    const val APPLIED_PATH: String = "/halotap/applied"
+
+    fun stampOf(values: Map<String, Any?>): Long? = (values[KEY_STAMP] as? Number)?.toLong()
+
+    fun encodeApplied(stampMillis: Long): Map<String, Any?> =
+        mapOf(KEY_VERSION to VERSION, KEY_STAMP to stampMillis)
+
+    fun appliedStamp(values: Map<String, Any?>): Long? {
+        val version = (values[KEY_VERSION] as? Number)?.toInt() ?: return null
+        if (version > VERSION) return null
+        return stampOf(values)
+    }
+
     /** Everything a Wear OS phone owns: contacts, endpoint and message. */
     fun encode(settings: HalotapSettings, stampMillis: Long): Map<String, Any?> =
         encodeChannel(settings.http, stampMillis) + mapOf(
