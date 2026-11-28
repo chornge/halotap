@@ -200,7 +200,9 @@ asked to carry an emergency path.
 > **On Apple Watch it is set in the iPhone app.** Typing an HTTPS URL or a Twilio token on a
 > watch is not reasonable, so the iPhone app has one screen for exactly this, sends it over
 > WatchConnectivity, and the watch writes it into the same Keychain the breach path reads; the
-> watch's settings show which channel it holds. Without it -- no iPhone, or never set up -- an
+> watch's settings show which channel it holds. WatchConnectivity only reports a send accepted,
+> so the watch confirms each channel back, and the iPhone shows "On your Apple Watch" once it
+> has. Without it -- no iPhone, or never set up -- an
 > Apple Watch breach dials one person and that is all, reported `Unconfirmed` because
 > `openSystemURL` reports nothing back. On Wear OS the phone companion sets it, and it reaches
 > everyone alongside the SMS. Proven between paired simulators (`make pair-check`); not yet on

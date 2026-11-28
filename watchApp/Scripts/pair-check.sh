@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# On paired simulators: the iPhone app saves a channel, it crosses WatchConnectivity, and the
-# watch holds it in its Keychain across a relaunch. Clears first so a channel left from an
-# earlier run cannot pass. Debug builds only: the log lines and -halotapSaveChannel hook are
-# compiled out of Release.
+# On paired simulators: the iPhone app saves a channel, it crosses WatchConnectivity, the watch
+# holds it in its Keychain across a relaunch, and the watch's confirmation crosses back. Clears
+# first so a channel left from an earlier run cannot pass. Debug builds only: the log lines and
+# -halotapSaveChannel hook are compiled out of Release.
 #
 #   pair-check.sh <HalotapPhone.app> [phone-udid] [watch-udid]
 #
@@ -39,21 +39,23 @@ xcrun simctl install "$WATCH" "$PHONE_APP/Watch/Halotap.app"
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
-await_watch() {
-  local since=$1 wanted=$2 waited=0
-  while [ "$waited" -lt "$TIMEOUT" ]; do
-    if xcrun simctl spawn "$WATCH" log show --start "$since" --style compact \
-         --predicate "process == \"Halotap\" AND eventMessage CONTAINS \"$wanted\"" 2>/dev/null \
+await_log() {
+  local device=$1 process=$2 who=$3 since=$4 wanted=$5 deadline=$((SECONDS + TIMEOUT))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    if xcrun simctl spawn "$device" log show --start "$since" --style compact \
+         --predicate "process == \"$process\" AND eventMessage CONTAINS \"$wanted\"" 2>/dev/null \
          | grep -q "$wanted"; then
-      echo "ok:   watch logged \"$wanted\""
+      echo "ok:   $who logged \"$wanted\""
       return 0
     fi
     sleep 3
-    waited=$((waited + 3))
   done
-  echo "FAIL: watch never logged \"$wanted\" within ${TIMEOUT}s" >&2
+  echo "FAIL: $who never logged \"$wanted\" within ${TIMEOUT}s" >&2
   exit 1
 }
+
+await_watch() { await_log "$WATCH" Halotap watch "$@"; }
+await_phone() { await_log "$PHONE" HalotapPhone iPhone "$@"; }
 
 relaunch_watch() {
   xcrun simctl terminate "$WATCH" "$WATCH_ID" 2>/dev/null || true
@@ -68,6 +70,7 @@ phase() {
   xcrun simctl terminate "$PHONE" "$PHONE_ID" 2>/dev/null || true
   xcrun simctl launch "$PHONE" "$PHONE_ID" -halotapSaveChannel "$channel" >/dev/null
   await_watch "$sent" "channel from the iPhone applied"
+  await_phone "$sent" "the watch confirmed the channel"
 
   local relaunched; relaunched=$(now)
   relaunch_watch
@@ -76,4 +79,4 @@ phase() {
 
 phase none no
 phase https://example.test/hook webhook
-echo "pair-check passed: the iPhone's channel reached the watch's Keychain and survived a relaunch"
+echo "pair-check passed: the iPhone's channel reached the watch's Keychain, survived a relaunch, and the watch confirmed it back"

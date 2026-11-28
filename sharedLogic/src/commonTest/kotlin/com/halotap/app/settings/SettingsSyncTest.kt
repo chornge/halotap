@@ -285,4 +285,24 @@ class SettingsSyncTest {
         assertTrue(SettingsSync.apply(overTheWire, watch))
         assertEquals(listOf("Ada", "Grace"), watch.load().contacts.map { it.name })
     }
+
+    @Test
+    fun theWatchConfirmsTheExactPayloadItApplied() {
+        val sent = SettingsSync.encodeChannel(http = null, stampMillis = 1_234)
+
+        val stamp = assertNotNull(SettingsSync.stampOf(sent))
+        assertEquals(1_234L, SettingsSync.appliedStamp(SettingsSync.encodeApplied(stamp)))
+    }
+
+    @Test
+    fun aConfirmationIsReadWhicheverWidthTheTransportHandsBack() {
+        assertEquals(7L, SettingsSync.appliedStamp(mapOf("version" to 2L, "stamp" to 7)))
+    }
+
+    @Test
+    fun aConfirmationFromANewerWatchIsNotGuessedAt() {
+        val newer = SettingsSync.encodeApplied(stampMillis = 5) + ("version" to SettingsSync.VERSION + 1)
+
+        assertNull(SettingsSync.appliedStamp(newer))
+    }
 }

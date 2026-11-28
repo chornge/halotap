@@ -31,6 +31,8 @@ final class ChannelModel: ObservableObject {
     @Published private(set) var status: String = "Connecting to your Apple Watch…"
 
     private let store: KeychainSettingsStore
+    private var lastSent: Int64 = 0
+    private var lastConfirmed: Int64 = 0
 
     init(store: KeychainSettingsStore) {
         self.store = store
@@ -43,7 +45,9 @@ final class ChannelModel: ObservableObject {
         authToken = twilio?.authToken ?? ""
         fromNumber = twilio?.fromNumber ?? ""
 
-        AppleSettingsLink.shared.startOnPhone()
+        AppleSettingsLink.shared.startOnPhone { [weak self] stamp in
+            self?.confirmed(stamp.int64Value)
+        }
 
         if let channel = PhoneTestHooks.channelToSave {
             kind = channel.kind
@@ -78,15 +82,21 @@ final class ChannelModel: ObservableObject {
 
     private func send(_ config: HttpEscalationConfig?) async {
         do {
-            try await AppleSettingsLink.shared.publishChannel(http: config)
+            lastSent = try await AppleSettingsLink.shared.publishChannel(http: config).int64Value
             NSLog("HalotapSync: channel accepted for delivery to the watch")
-            // WatchConnectivity only reports acceptance for delivery, never arrival.
-            status = SessionLink.shared.isCounterpartInstalled
+            status = lastConfirmed >= lastSent ? "On your Apple Watch."
+                : SessionLink.shared.isCounterpartInstalled
                 ? "Saved. Your Apple Watch gets it the next time Halotap runs there."
                 : "Saved. Install Halotap on your Apple Watch and it will be sent there."
         } catch {
             NSLog("HalotapSync: channel not sent: %@", error.localizedDescription)
             status = "Saved on this iPhone, not yet sent: \(error.localizedDescription)"
         }
+    }
+
+    private func confirmed(_ stamp: Int64) {
+        lastConfirmed = max(lastConfirmed, stamp)
+        guard lastSent != 0, stamp >= lastSent else { return }
+        status = "On your Apple Watch."
     }
 }
