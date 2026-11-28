@@ -16,7 +16,10 @@ data class EmergencyContact(
 /** The text sent to contacts, shared so both watches word an alert identically. */
 object BreachMessages {
 
-    /** A custom message alone fits in two GSM-7 SMS segments (2 × 153 characters). */
+    /**
+     * A custom alert fits in two GSM-7 SMS segments (2 × 153 characters), and a duress alert,
+     * warning included, in three. The slack absorbs characters such as € that count double.
+     */
     const val MAX_CUSTOM_LENGTH: Int = 280
 
     /** Appended to every duress alert, custom message or not. */
