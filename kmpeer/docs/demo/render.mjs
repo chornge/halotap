@@ -4,7 +4,7 @@
 //   node render.mjs                     both themes, the full loop
 //   node render.mjs --at 1.2,5.5 out/   only those moments, as PNGs, for checking a change
 //
-// Needs Node 22+, Google Chrome, ffmpeg, and a network for the Roboto web font.
+// Needs Node 22+, Google Chrome and ffmpeg.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,7 +53,7 @@ async function frames(theme, times, write) {
     awaitPromise: true,
     returnByValue: true,
   });
-  if (!fonts.result.value) throw new Error("Roboto did not load; it comes from Google Fonts, so this needs a network");
+  if (!fonts.result.value) throw new Error("Roboto did not load from fonts/Roboto.woff2");
   for (const [i, t] of times.entries()) {
     await send("Runtime.evaluate", { expression: `render(${t})` });
     const { data } = await send("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT, scale: 1 } });
