@@ -62,6 +62,9 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      # Android installs an update only over the key that signed the installed app, so a release
+      # signed by any other key (a replaced secret, a regenerated keystore) strands every user.
+      ANDROID_CERT_SHA256: 4ba2e15b08961c9fc7c69b02acdbbcc048f8c570560fced83fd5161e5634be99
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -93,14 +96,47 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/halotap.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/halotap.keystore" >> "$GITHUB_ENV"
 
-      - name: Bundle
+      # Bundles for Play, APKs for everyone else: a bundle installs only through Play.
+      - name: Build
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :wearApp:bundleRelease :androidApp:bundleRelease
+          ./gradlew :wearApp:bundleRelease :androidApp:bundleRelease \
+            :wearApp:assembleRelease :androidApp:assembleRelease
+
+      - name: Check the APKs are signed with Halotap's key
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          VERSION: ${{ needs.verify-version.outputs.version }}
+        run: |
+          set -eu
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          mkdir apks
+          for pair in androidApp:phone wearApp:wear; do
+            module=${pair%%:*}
+            apk="$module/build/outputs/apk/release/$module-release.apk"
+            test -f "$apk" || { echo "::error::no signed $apk; the signing config was not applied"; exit 1; }
+
+            digest=$("$apksigner" verify --print-certs "$apk" \
+              | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            if [ "$digest" != "$ANDROID_CERT_SHA256" ]; then
+              echo "::error::$apk is signed by '$digest', not Halotap's key $ANDROID_CERT_SHA256"
+              exit 1
+            fi
+            cp "$apk" "apks/halotap-${pair#*:}-${VERSION#v}.apk"
+          done
+          ls -l apks
+
+      - name: Upload APKs
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apks
+          path: apks/*.apk
+          if-no-files-found: error
 
       - name: Upload bundles
         uses: actions/upload-artifact@v4
@@ -186,17 +222,17 @@ jobs:
     needs: [verify-version, verify, android, apple]
     runs-on: ubuntu-24.04
     env:
-      # Only signed bundles are attached to the release; unsigned ones install nowhere.
+      # Only signed APKs are attached: unsigned ones install nowhere, and bundles only through Play.
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download signed bundles
+      - name: Download signed APKs
         if: env.HAS_KEYSTORE == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: android-release-bundles
+          name: android-release-apks
           path: artifacts
 
       - name: Extract release notes
@@ -208,6 +244,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: notes.md
-          # Matches nothing when the signed-bundle download was skipped.
-          files: artifacts/**/*.aab
+          # Matches nothing when the signed-APK download was skipped.
+          files: artifacts/*.apk
           fail_on_unmatched_files: false
