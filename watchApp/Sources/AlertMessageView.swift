@@ -1,16 +1,8 @@
 import SwiftUI
 import SharedLogic
 
-/// Editing what the contacts are told, on the watch itself.
-///
-/// Wear OS receives this from the phone, which has a keyboard. On Apple Watch the watch is the
-/// only writer -- the iPhone app owns the alert channel and nothing else, so the message cannot
-/// be written in two places -- so it has to be enterable here: dictation and Scribble are how a
-/// sentence gets entered. Slow, but this is set once and rarely changed, and the alternative on this
-/// platform is not offering it.
-///
-/// The preview is not decoration. A duress breach appends its warning whatever the user wrote,
-/// and that has to be visible here rather than discovered by the person who receives it.
+/// Edits what contacts are told; on Apple Watch the watch is the message's only writer.
+/// The preview shows the warning a duress breach appends to whatever the user wrote.
 struct AlertMessageView: View {
     let store: SettingsStore
     let onChanged: () -> Void
@@ -32,7 +24,7 @@ struct AlertMessageView: View {
 
     private var limit: Int { Int(BreachMessages.shared.MAX_CUSTOM_LENGTH) }
 
-    /// What would actually be stored, which is what the preview below has to be built from.
+    /// What would be stored; the preview must be built from this, not the raw draft.
     private var sanitized: String? {
         BreachMessages.shared.sanitize(custom: draft)
     }
@@ -42,10 +34,7 @@ struct AlertMessageView: View {
             Section {
                 TextField("Your message", text: $draft, axis: .vertical)
                     .font(.system(size: 14))
-                // Dictation can run long without the user noticing, and `sanitize` trims to
-                // fit. Trimming in silence would mean sending half a sentence in the one
-                // moment it matters, so the count turns red and the preview below shows
-                // exactly what survives.
+                // `sanitize` trims to fit: the count turns red and the preview shows what survives.
                 Text("\(draft.count) / \(limit)")
                     .font(.system(size: 10))
                     .foregroundColor(draft.count > limit ? .red : .gray)

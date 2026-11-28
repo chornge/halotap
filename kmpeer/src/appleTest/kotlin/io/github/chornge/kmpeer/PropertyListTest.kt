@@ -16,15 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/**
- * The wire, without a paired watch.
- *
- * WatchConnectivity accepts only property-list types and moves them as a serialised property
- * list, so binary property-list serialisation is the same gate a payload has to pass. Each
- * test builds the context exactly as [SessionLink] does -- the payload nested under its path
- * in one outer dictionary -- serialises it, reads it back, and unpacks it the way the
- * receiving side does.
- */
+/** Binary, not XML: the bridging defects [Portable.toPropertyList] avoids only show in binary. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 class PropertyListTest {
 
@@ -57,7 +49,6 @@ class PropertyListTest {
 
     @Test
     fun anIntArrivesAsLong() {
-        // The case that broke `as? Int` readers: a property list cannot tell Int from Long.
         assertEquals(2L, overTheWire(mapOf("version" to 2))["version"])
     }
 
@@ -112,8 +103,6 @@ class PropertyListTest {
 
     @Test
     fun publishingOnePathCarriesTheOthersAlong() {
-        // Apple keeps one context per app; replacing it wholesale would silently erase every
-        // other path the app had published.
         val none = emptyMap<Any?, Any?>()
         val first = Portable.contextWith(none, "/a", Portable.toPropertyList(mapOf("n" to 1)))
         val both = Portable.contextWith(first, "/b", Portable.toPropertyList(mapOf("n" to 2)))

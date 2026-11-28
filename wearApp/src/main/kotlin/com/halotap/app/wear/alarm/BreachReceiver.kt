@@ -6,12 +6,8 @@ import android.content.Intent
 import com.halotap.app.BreachReason
 
 /**
- * Receives the breach alarm and hands the sending to WorkManager.
- *
- * It does not escalate here. A receiver gets about ten seconds before the system may kill the
- * process, which is not enough for an SMS to several contacts plus an HTTPS request, and
- * nothing in a receiver survives being killed part-way. WorkManager owns the send precisely
- * because it retries and outlives the process.
+ * Hands the breach to WorkManager rather than sending here: a receiver may be killed after
+ * about ten seconds, and the send needs retries that outlive the process.
  */
 class BreachReceiver : BroadcastReceiver() {
 

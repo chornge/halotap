@@ -20,12 +20,7 @@ import com.halotap.app.sync.SettingsPublisher
 import com.halotap.app.setup.pickContactIntent
 import com.halotap.app.setup.resolvePickedContact
 
-/**
- * The phone companion, which exists to be the setup surface.
- *
- * Neither watch can pick contacts — Wear OS has no picker and watchOS ships no ContactsUI —
- * so this is where that happens.
- */
+/** Phone-side setup; Wear OS has no contact picker, so contacts are chosen here. */
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,19 +30,14 @@ class MainActivity : ComponentActivity() {
         val store = KeystoreSettingsStore(applicationContext)
         val publisher = SettingsPublisher(applicationContext)
 
-        // The phone used to own the duress code and no longer does: each watch sets its own,
-        // and the sync stopped carrying it. Any copy left behind here is a secret sitting at
-        // rest on the one device that has no use for it, so it is dropped. Idempotent -- after
-        // the first launch there is nothing to remove.
+        // The duress code lives only on the watch; never keep a copy at rest on the phone.
         store.saveDuressSecret(secret = null)
 
         setContent {
             val context = LocalContext.current
             var settings by remember { mutableStateOf(store.load()) }
 
-            // Every change goes to the watch immediately. Nothing in the UI asks the user to
-            // sync: a safety app that needed a manual push would be one tap away from having
-            // no contacts in an emergency.
+            // Every change is published immediately; there is deliberately no manual sync.
             fun reload() {
                 settings = store.load()
                 publisher.publish(settings, stampMillis = System.currentTimeMillis())
@@ -58,7 +48,7 @@ class MainActivity : ComponentActivity() {
             ) { result ->
                 if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
                 context.resolvePickedContact(result.data)?.let { contact ->
-                    // Same number twice would text the person twice, so collapse duplicates.
+                    // Skip a number already listed so no one is texted twice.
                     val existing = settings.contacts.none { it.phoneNumber == contact.phoneNumber }
                     if (existing) {
                         store.saveContacts(settings.contacts + contact)

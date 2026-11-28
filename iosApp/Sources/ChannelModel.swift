@@ -1,11 +1,8 @@
 import Foundation
 import SharedLogic
 
-/// The channel form's state, and getting a saved channel to the watch.
-///
-/// Validation is the shared `ChannelForm`, the same rules the Android phone applies, so the two
-/// phones cannot disagree about what a valid channel is. The channel is kept in this phone's
-/// Keychain as well as sent, so the form shows what was saved and it can be sent again.
+/// The channel form's state, and getting a saved channel to the watch. Also kept in this phone's
+/// Keychain, so the form shows what was saved and it can be resent.
 @MainActor
 final class ChannelModel: ObservableObject {
 
@@ -54,9 +51,8 @@ final class ChannelModel: ObservableObject {
             save()
             return
         }
-        // Sent again at every launch. WatchConnectivity keeps only the latest, so this is
-        // harmless when the watch already has it -- and it is what reaches a watch app that was
-        // installed, or a watch that was paired, after the channel was first saved.
+        // Resent at every launch: WatchConnectivity keeps only the latest, and this reaches a watch
+        // app installed or paired after the channel was saved.
         Task { await send(saved) }
     }
 
@@ -84,13 +80,11 @@ final class ChannelModel: ObservableObject {
         do {
             try await AppleSettingsLink.shared.publishChannel(http: config)
             NSLog("HalotapSync: channel accepted for delivery to the watch")
-            // Accepted for delivery is all WatchConnectivity ever reports, so say exactly that.
+            // WatchConnectivity only reports acceptance for delivery, never arrival.
             status = SessionLink.shared.isCounterpartInstalled
                 ? "Saved. Your Apple Watch gets it the next time Halotap runs there."
                 : "Saved. Install Halotap on your Apple Watch and it will be sent there."
         } catch {
-            // Usually no paired watch, or the watch app is not installed yet. The channel is
-            // still saved here, and the next launch sends it again.
             NSLog("HalotapSync: channel not sent: %@", error.localizedDescription)
             status = "Saved on this iPhone, not yet sent: \(error.localizedDescription)"
         }

@@ -2,21 +2,10 @@ import SwiftUI
 import SharedLogic
 
 /// First run on the watch: choose the PIN, then optionally a duress code.
-///
-/// Entirely on-device. Unlike Wear OS, watchOS needs no companion for this — and until it
-/// existed the Apple Watch build shipped a compiled-in `1234`, which is exactly the kind of
-/// placeholder that ends up in a release.
-///
-/// The PIN is asked for twice because one mistyped during setup is one the user cannot enter
-/// under pressure later, and the only way out would be deleting the app.
 struct SetupView: View {
     let store: SettingsStore
     let onFinished: () -> Void
 
-    // The rules live in PinSetupFlow, shared with Wear OS. They are small but easy to get
-    // subtly wrong, and getting them wrong on one platform only is exactly what happened
-    // with the attempt count.
-    // Every argument spelled out: Kotlin defaults do not cross into Swift.
     @State private var flow = PinSetupFlow(
         pinLength: Int32(pinLength),
         askForDuress: true,
@@ -94,12 +83,7 @@ struct SetupView: View {
         store.saveSecret(secret: done.secret)
         store.saveDuressSecret(secret: done.duress)
 
-        // Asked for here rather than at a deadline. A permission prompt appearing during a
-        // breach would be both useless and dangerous, and without it the only mechanism that
-        // survives the app being closed is gone.
-        //
-        // Not awaited. Setup is finished whatever the answer, and the answer is shown where
-        // every new user goes next anyway: Settings, to add the contacts setup never asks for.
+        // Not awaited: setup is finished whatever the answer.
         Task { await BreachScheduler.requestNotificationAuthorization() }
         onFinished()
     }

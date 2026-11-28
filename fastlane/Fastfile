@@ -1,14 +1,3 @@
-# Publishing lanes for Halotap.
-#
-# Both are driven from .github/workflows/release.yml on a v-prefixed tag, and both are
-# skipped there when the matching credentials are absent, so tagging is useful before either
-# store listing exists.
-#
-# Neither lane has been run against a real account yet. The first release will need the
-# listing created by hand in each console — Play will not accept an upload for an app that
-# does not exist, and App Store Connect needs the record and its metadata before a build can
-# be attached.
-
 default_platform(:android)
 
 platform :android do
@@ -18,9 +7,7 @@ platform :android do
     UI.user_error!("no release bundles found; run ./gradlew bundleRelease first") if bundles.empty?
     UI.message("uploading: #{bundles.join(', ')}")
 
-    # internal, not production. A safety app that auto-promoted itself to everyone on a tag
-    # push is one bad release away from leaving people without a working alarm; promotion
-    # stays a deliberate click in the console.
+    # Stops at the internal track on purpose; promotion stays a manual step in the console.
     upload_to_play_store(
       track: "internal",
       aab_paths: bundles,
@@ -44,7 +31,7 @@ platform :ios do
       is_key_content_base64: true,
     )
 
-    # The iPhone scheme, because the watch app ships inside it: one record, one upload.
+    # The iPhone scheme: the watch app ships inside it.
     build_app(
       project: "watchApp/watchApp.xcodeproj",
       scheme: "HalotapPhone",
@@ -53,7 +40,7 @@ platform :ios do
       sdk: "iphoneos",
     )
 
-    # TestFlight rather than straight to review, for the same reason Play stops at internal.
+    # Stops at TestFlight on purpose; submitting for review stays a manual step.
     upload_to_testflight(
       api_key: api_key,
       skip_waiting_for_build_processing: true,

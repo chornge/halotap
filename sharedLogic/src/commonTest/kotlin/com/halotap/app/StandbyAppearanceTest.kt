@@ -9,8 +9,6 @@ class StandbyAppearanceTest {
 
     @Test
     fun duressLooksExactlyLikeARealDisarm() {
-        // The bug this guards against shipped: duress escalated correctly but drew a red
-        // "Alert", so an onlooker saw exactly what it exists to hide.
         assertEquals(
             StandbyState.Disarmed.appearance(),
             StandbyState.Breached(BreachReason.DURESS).appearance(),
@@ -41,8 +39,6 @@ class StandbyAppearanceTest {
 
     @Test
     fun onlyARealDisarmCallsOffTheAlarm() {
-        // A duress breach looks identical but must not cancel the escalation it just
-        // started, or the code is a no-op with a convincing animation.
         assertTrue(StandbyState.Disarmed.shouldStandDown())
         assertFalse(StandbyState.Breached(BreachReason.DURESS).shouldStandDown())
         assertFalse(StandbyState.Breached(BreachReason.WRONG_SECRET).shouldStandDown())

@@ -51,7 +51,7 @@ class StandbySessionTest {
         val retry = session.submit("0000", nowMillis = 8_000) as StandbyState.Challenge
         assertEquals(18_000, retry.deadlineMillis)
 
-        // Proof the extension is real: this instant would have breached the old deadline.
+        // This instant would have breached the old deadline.
         assertTrue(session.tick(nowMillis = 10_001) is StandbyState.Challenge)
         assertEquals(StandbyState.Disarmed, session.submit("1234", nowMillis = 17_999))
     }
@@ -82,7 +82,6 @@ class StandbySessionTest {
         session.hold(nowMillis = 0)
         session.release(nowMillis = 0)
 
-        // Already escalated by this point, so accepting it would un-ring a bell.
         assertEquals(
             StandbyState.Breached(BreachReason.DEADLINE_PASSED),
             session.submit("1234", nowMillis = 1_000),
@@ -172,8 +171,6 @@ class ArmedRestoreTest {
 
     @Test
     fun aStaleMarkerMustNotDragASessionBackwards() {
-        // The user already released and is answering the challenge; a marker arriving late
-        // must not yank them back to armed and lose the attempt they are part-way through.
         val session = session()
         session.hold(nowMillis = 0)
         val challenge = session.release(nowMillis = 0)
@@ -183,8 +180,7 @@ class ArmedRestoreTest {
 
     @Test
     fun aMarkerFromBeforeARebootIsNotUsable() {
-        // elapsedRealtime resets on reboot, so a saved value ahead of the current one can
-        // only mean the device restarted. Cheapest possible reboot detection.
+        // The monotonic clock resets on reboot, so a saved value ahead of now means a restart.
         assertFalse(StandbySession.isArmedMarkerUsable(savedSinceMillis = 900_000, nowMillis = 1_000))
     }
 
@@ -197,7 +193,6 @@ class ArmedRestoreTest {
 
     @Test
     fun aFreshMarkerIsUsable() {
-        // The case this exists for: a call lasting a few minutes.
         assertTrue(StandbySession.isArmedMarkerUsable(savedSinceMillis = 1_000, nowMillis = 181_000))
     }
 }
@@ -230,9 +225,6 @@ class DuressCodeTest {
 
     @Test
     fun theDuressCodeIsIndistinguishableFromTheOutside() {
-        // The whole point: someone watching over the user's shoulder must not be able to tell
-        // which code was entered. Both consume the challenge immediately and neither burns an
-        // attempt, so there is no timing or counter difference to read either.
         val disarmed = session().apply { challenge() }.submit("1234", nowMillis = 1)
         val duressed = session().apply { challenge() }.submit("9876", nowMillis = 1)
 
@@ -242,8 +234,6 @@ class DuressCodeTest {
 
     @Test
     fun aDuressEntryDoesNotBurnAnAttempt() {
-        // If it decremented, a user who entered it would see "Last try" and know it had been
-        // read as wrong, which is the opposite of the intended behaviour.
         val session = session()
         session.challenge()
         session.submit("9876", nowMillis = 1)
@@ -271,8 +261,6 @@ class DuressCodeTest {
 
     @Test
     fun aDuressCodeEqualToTheDisarmCodeIsRefused() {
-        // It could never be entered: the disarm branch is checked first, so configuring this
-        // would silently give the user a duress code that does nothing.
         assertFailsWith<IllegalArgumentException> {
             StandbySession(
                 secret = DisarmSecret.ofPin("1234"),
@@ -305,9 +293,6 @@ class StandDownTest {
 
     @Test
     fun theCorrectSecretClearsABreach() {
-        // Breached was terminal, so leaving the app and coming back left the alert screen
-        // up with no way past it. On watchOS the Digital Crown suspends rather than quits,
-        // which makes that the normal way to leave an app.
         val session = breached()
         assertIs<StandbyState.Breached>(session.state)
 
@@ -322,8 +307,6 @@ class StandDownTest {
 
     @Test
     fun theDuressCodeDoesNotClearABreach() {
-        // Its purpose is to fake a disarm, and there is nothing left to fake. Accepting it
-        // would also let someone who extracted it tidy away the evidence.
         val session = breached()
         assertIs<StandbyState.Breached>(session.clearBreach("9876", nowMillis = 100))
     }
@@ -381,9 +364,6 @@ class RemainingTimeTest {
 
     @Test
     fun aWrongEntryRefillsIt() {
-        // The deadline resets on the first wrong entry, so the indicator has to go back to
-        // full. Showing a nearly empty bar next to a fresh ten seconds would be a lie in the
-        // one direction that matters -- it would make the user give up early.
         val session = challenging()
         session.submit("0000", nowMillis = 9_000)
 
@@ -449,7 +429,6 @@ class StandDownDelayTest {
 
     @Test
     fun evenTheRightCodeIsRefusedDuringTheWait() {
-        // Otherwise the delay would be decoration: a guesser would simply keep typing.
         val session = breached()
         session.clearBreach("0000", nowMillis = 10)
 
@@ -473,8 +452,7 @@ class StandDownDelayTest {
 
     @Test
     fun theWaitStopsGrowingAtAMinute() {
-        // Guarding against an overflow as much as a UX cliff: doubling without a ceiling would
-        // wrap to a negative wait after about fifty tries and let the guesser straight back in.
+        // Without the ceiling, fifty doublings would overflow to a negative wait.
         val session = breached()
         var now = 0L
         repeat(times = 50) {
@@ -497,7 +475,6 @@ class StandDownDelayTest {
 
     @Test
     fun theDuressCodeAlsoBuysAWait() {
-        // It is the likeliest code for someone who extracted one from the user to try.
         val session = StandbySession(
             secret = DisarmSecret.ofPin("1234"),
             duressSecret = DisarmSecret.ofPin("9876"),

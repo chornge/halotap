@@ -3,28 +3,20 @@ import UserNotifications
 import WatchKit
 import SharedLogic
 
-/// Arranging for a breach to happen when the app may not be running.
+/// Arranges for a breach to happen when the app may not be running, using both of watchOS's
+/// partial mechanisms:
 ///
-/// watchOS has no `AlarmManager`. The two mechanisms it does have are both partial, so both
-/// are used:
+/// 1. A scheduled extended runtime session relaunches the app at the deadline, but only if the
+///    user has made Halotap the default responder for its session type.
+/// 2. A local notification fires even with the app dead, given notification permission. It
+///    cannot run code; tapping it opens the app, which escalates on the way in.
 ///
-/// 1. **A scheduled extended runtime session** relaunches the app at the deadline — but only
-///    if the user has made Halotap the default responder for its session type. When they have
-///    not, `startAtDate:` fails with `notApprovedToSchedule` and nothing happens.
-/// 2. **A local notification** fires regardless, even with the app dead. It cannot run code,
-///    so it cannot send an alert by itself; it buzzes the wrist and, if tapped, opens the app,
-///    which then escalates on the way in. "Regardless" means regardless of the session: it
-///    still needs notification permission, which Settings shows (`NotificationReach`).
-///
-/// Neither matches Wear OS, where an exact alarm wakes a receiver and a worker sends the
-/// message whether or not anyone is looking. On Apple Watch a breach is only guaranteed to be
-/// *noticed*, not *sent*, unless the app happens to be alive or the user is authorised for
-/// scheduled sessions. That limitation is documented rather than papered over.
+/// So a breach is guaranteed to be noticed, not sent, unless the app is alive or (1) applies.
 final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
 
     private var session: WKExtendedRuntimeSession?
 
-    /// Called when a scheduled session actually relaunched us, so the caller can escalate.
+    /// Called when a scheduled session has relaunched the app, so the caller can escalate.
     var onSessionStarted: (() -> Void)?
 
     func challengeOpened(deadline: Date) {
@@ -39,17 +31,11 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
             .removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
     }
 
-    /// Asked for during setup, not at the deadline. A permission prompt appearing mid-breach
-    /// would be both useless and dangerous.
-    ///
-    /// The answer used to be discarded, and nothing read it back later either, so refusing
-    /// the prompt silently withdrew the one mechanism that works with the app dead. What the
-    /// system decided is now returned, and Settings shows it.
+    /// Asked for during setup, never at the deadline: a prompt mid-breach would be dangerous.
     @discardableResult
     static func requestNotificationAuthorization() async -> NotificationReach {
-        // The callback's Bool is ignored in favour of reading the settings back. It only says
-        // yes or no, and "allowed, with alerts turned off" is a yes that does not reach the
-        // wrist.
+        // The callback's Bool is ignored: "allowed, with alerts turned off" is a yes that does
+        // not reach the wrist.
         _ = try? await UNUserNotificationCenter.current()
             .requestAuthorization(options: [.alert, .sound])
         return await notificationReach()
@@ -73,14 +59,11 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
         }
     }
 
-    // MARK: - Mechanisms
-
     private func scheduleSession(at deadline: Date) {
         let session = WKExtendedRuntimeSession()
         session.delegate = self
-        // Fails with notApprovedToSchedule when the user has not made this the default
-        // responder. That is reported through the delegate rather than thrown, and the
-        // notification below is what covers it.
+        // Without default-responder approval this fails via the delegate, not by throwing;
+        // the notification covers that case.
         session.start(at: deadline)
         self.session = session
     }
@@ -103,18 +86,9 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
         center.add(request)
     }
 
-    // MARK: - WKExtendedRuntimeSessionDelegate
-
     func extendedRuntimeSessionDidStart(_ session: WKExtendedRuntimeSession) {
-        // The app is awake because the deadline arrived. Buzz the wrist, then let the caller
-        // send the alert.
-        //
-        // Which call does the buzzing matters. notifyUser(hapticType:) is ignored while the
-        // app is in the foreground, and watchOS reads a scheduled session that played no
-        // alarm as a misbehaving app: it offers the user a "disable this app's background
-        // tasks" prompt, which would take the durability with it. So when the app is already
-        // on screen -- the common case, since the deadline runs out while the user is
-        // looking at the keypad -- play the haptic directly instead.
+        // notifyUser(hapticType:) is ignored in the foreground, and a scheduled session that
+        // plays no alarm can make watchOS offer to disable the app's background tasks.
         if WKApplication.shared().applicationState == .active {
             WKInterfaceDevice.current().play(.notification)
         } else {
@@ -136,20 +110,15 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
     private static let notificationID = "halotap.breach"
 }
 
-/// Whether the deadline notification can reach the wrist, which is the whole of what a breach
-/// is guaranteed to do on Apple Watch when the app is not running.
-///
-/// Built from two raw values rather than from `UNNotificationSettings`, which has no public
-/// initialiser, so every case can be tested without a permission prompt no test can answer.
+/// Whether the deadline notification can reach the wrist. Built from raw values because
+/// `UNNotificationSettings` has no public initialiser, so every case is testable without a prompt.
 enum NotificationReach: Equatable {
-    /// Allowed, with alerts. A deadline passing while the app is closed taps the wrist.
     case tapsWrist
-    /// Allowed, but nothing will be presented: it goes to Notification Center and no further.
+    /// Allowed, but delivered only to Notification Center.
     case silent
-    /// Refused. A deadline passing while the app is closed tells nobody, the user included.
+    /// A deadline passing while the app is closed tells nobody.
     case refused
-    /// Never answered, so it can still be asked for. A refusal cannot: watchOS shows the prompt
-    /// once.
+    /// Can still be requested; watchOS shows the prompt only once.
     case unanswered
 
     init(status: UNAuthorizationStatus, alerts: UNNotificationSetting) {
@@ -158,18 +127,14 @@ enum NotificationReach: Equatable {
             self = .unanswered
         case .denied:
             self = .refused
-        // Never requested here, but a quiet delivery is what the user would get if it were.
+        // Never requested, but provisional delivery is quiet.
         case .provisional:
             self = .silent
         case .authorized, .ephemeral:
-            // Only an explicit "disabled" counts against it. A platform that does not report
-            // the alert setting at all says `notSupported`, and reading that as silent would put
-            // a false warning on every watch that does not report it.
+            // Only an explicit "disabled" counts: `notSupported` must not read as silent.
             self = alerts == .disabled ? .silent : .tapsWrist
         @unknown default:
-            // The cautious reading. A warning that turns out to be false costs a look at the
-            // settings; an all-clear that turns out to be false is the bug this type exists to
-            // prevent.
+            // Cautious: a false warning is cheaper than a false all-clear.
             self = .silent
         }
     }

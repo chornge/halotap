@@ -30,8 +30,6 @@ class SettingsSyncTest {
 
     @Test
     fun contactsReachTheWatch() {
-        // The entire point. Until this existed the watch had nobody to alert, which made the
-        // whole alarm path moot.
         val watch = roundTrip()
         assertEquals(listOf("Ada", "Grace"), watch.contacts.map { it.name })
         assertEquals("+15550002", watch.contacts[1].phoneNumber)
@@ -46,8 +44,6 @@ class SettingsSyncTest {
 
     @Test
     fun theDisarmPinDoesNotTravel() {
-        // The watch sets its own on first run. It is the one secret that should not move
-        // between devices, and the one a user can always re-set if the phone is lost.
         val watch = InMemorySettingsStore()
         watch.saveSecret(DisarmSecret.ofPin("4821"))
         SettingsSync.apply(SettingsSync.encode(phoneSettings, stampMillis = 1), watch)
@@ -87,8 +83,6 @@ class SettingsSyncTest {
 
     @Test
     fun mismatchedNamesAndNumbersAreRejectedWholesale() {
-        // A half-applied contact list would mean texting the wrong number in an emergency,
-        // which is worse than not updating at all.
         val watch = InMemorySettingsStore()
         watch.saveContacts(listOf(EmergencyContact("Ada", "+15550001")))
 
@@ -130,8 +124,6 @@ class SettingsSyncTest {
 
     @Test
     fun theStampChangesSoARemovalIsNotDiscardedAsUnchanged() {
-        // putDataItem drops an item identical to the current one, so a payload that differs
-        // only by a removal would never be delivered without this.
         val first = SettingsSync.encode(HalotapSettings(), stampMillis = 1)
         val second = SettingsSync.encode(HalotapSettings(), stampMillis = 2)
         assertFalse(first[SettingsSync.KEY_STAMP] == second[SettingsSync.KEY_STAMP])
@@ -139,14 +131,9 @@ class SettingsSyncTest {
 
     @Test
     fun aDuressCodeSetOnTheWatchSurvivesEveryPhonePush() {
-        // The bug this pins down. The duress code used to travel, so every push rewrote the
-        // field from the phone's copy -- and the phone's copy is usually nothing. Setting a
-        // duress code on the watch and then adding a contact on the phone silently deleted it,
-        // leaving the user believing they had a code that would quietly raise the alarm.
         val watch = InMemorySettingsStore()
         watch.saveDuressSecret(DisarmSecret.ofPin("5150"))
 
-        // A phone with no duress code of its own, pushing twice, as adding a contact does.
         val phone = phoneSettings.copy(duressSecret = null)
         assertTrue(SettingsSync.apply(SettingsSync.encode(phone, stampMillis = 1), watch))
         assertTrue(SettingsSync.apply(SettingsSync.encode(phone, stampMillis = 2), watch))
@@ -160,9 +147,6 @@ class SettingsSyncTest {
 
     @Test
     fun aPhoneThatStillSendsADuressCodeCannotOverwriteTheWatchs() {
-        // During a staged update the phone may be a version ahead or behind. An older phone
-        // keeps putting the key on the wire; a watch on this version must ignore it rather
-        // than take it, or the two writers come straight back for the length of the rollout.
         val watch = InMemorySettingsStore()
         watch.saveDuressSecret(DisarmSecret.ofPin("5150"))
 
@@ -177,8 +161,6 @@ class SettingsSyncTest {
 
     @Test
     fun noSecretOfEitherKindIsPutOnTheWire() {
-        // Structural, so re-adding either one has to fail here first. Neither code is checked
-        // anywhere but on the watch, so neither has any business leaving the phone.
         val encoded = SettingsSync.encode(phoneSettings, stampMillis = 1)
         val values = encoded.values.filterIsInstance<String>()
 
@@ -189,8 +171,6 @@ class SettingsSyncTest {
 
     @Test
     fun theAlertMessageReachesTheWatch() {
-        // The watch is where the text is actually sent from, so wording the user wrote on
-        // their phone is worth nothing until it arrives here.
         val written = "This is Dana. Call me before anyone else."
         val watch = roundTrip(phoneSettings.copy(alertMessage = written))
 
@@ -199,8 +179,6 @@ class SettingsSyncTest {
 
     @Test
     fun clearingTheMessageOnThePhoneClearsItOnTheWatch() {
-        // The phone is the only writer of this field, so "I went back to the default" has to
-        // travel as surely as the message itself did.
         val watch = InMemorySettingsStore()
         watch.saveAlertMessage("an older message")
 
@@ -211,10 +189,6 @@ class SettingsSyncTest {
 
     @Test
     fun aPhoneThatPredatesTheAlertMessageLeavesTheWatchsAlone() {
-        // The same shape of bug that once deleted duress codes, caught before it could happen
-        // twice. A phone too old to know about the message sends no key at all, and a missing
-        // key is not the user clearing anything. The publisher drops nulls from the DataMap,
-        // so absent and empty would otherwise be impossible to tell apart on this side.
         val watch = InMemorySettingsStore()
         watch.saveAlertMessage("written months ago and still wanted")
 
@@ -233,20 +207,13 @@ class SettingsSyncTest {
 
     @Test
     fun aMessageArrivesAlreadyTrimmedToWhatWillBeSent() {
-        // Sanitised on the way in, so the watch cannot hold a value its own preview would
-        // disagree with.
         val watch = roundTrip(phoneSettings.copy(alertMessage = "  padded  "))
 
         assertEquals("padded", watch.alertMessage)
     }
 
-    // --- An iPhone owns only the endpoint of an Apple Watch --------------------------------
-
     @Test
     fun aChannelOnlyPayloadSetsTheEndpointAndLeavesEverythingTheWatchOwnsAlone() {
-        // Apple Watch picks its own contacts and dictates its own message. If an absent
-        // contact list read as "cleared", the iPhone would wipe them on every save -- the same
-        // two-writer bug that once deleted duress codes.
         val watch = InMemorySettingsStore()
         watch.saveContacts(listOf(EmergencyContact("Ada", "+15550001")))
         watch.saveAlertMessage("my own words")
@@ -265,7 +232,6 @@ class SettingsSyncTest {
 
     @Test
     fun clearingTheChannelOnTheIphoneClearsItOnTheWatch() {
-        // The iPhone owns this field, so "none" is a real answer, not "not mine to say".
         val watch = InMemorySettingsStore()
         SettingsSync.apply(SettingsSync.encodeChannel(phoneSettings.http, stampMillis = 1), watch)
         assertNotNull(watch.load().http)
@@ -288,7 +254,6 @@ class SettingsSyncTest {
 
     @Test
     fun oneContactArrayWithoutTheOtherIsStillRejectedWholesale() {
-        // Owning contacts is all-or-nothing: names with no numbers is corruption, not absence.
         val watch = InMemorySettingsStore()
         watch.saveContacts(listOf(EmergencyContact("Ada", "+15550001")))
 
@@ -302,8 +267,7 @@ class SettingsSyncTest {
 
     @Test
     fun aVersionThatArrivesAsLongIsAccepted() {
-        // kmpeer delivers every integer as a Long, because Apple's wire format cannot tell an
-        // Int from a Long. An `as? Int` read refused every payload that crossed it.
+        // kmpeer delivers every integer as a Long.
         val overTheWire = SettingsSync.encode(phoneSettings, stampMillis = 1)
             .toMutableMap()
             .apply { put(SettingsSync.KEY_VERSION, SettingsSync.VERSION.toLong()) }
@@ -313,7 +277,7 @@ class SettingsSyncTest {
 
     @Test
     fun contactsThatArriveAsListsRatherThanArraysAreAccepted() {
-        // The other half of what crossing kmpeer does to a payload: string arrays arrive as lists.
+        // kmpeer delivers string arrays as lists.
         val overTheWire = SettingsSync.encode(phoneSettings, stampMillis = 1)
             .mapValues { (_, value) -> if (value is Array<*>) value.toList() else value }
         val watch = InMemorySettingsStore()

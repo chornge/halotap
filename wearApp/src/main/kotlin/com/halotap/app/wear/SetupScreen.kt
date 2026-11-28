@@ -27,22 +27,12 @@ import com.halotap.app.DisarmSecret
 import com.halotap.app.PinSetupFlow
 import com.halotap.app.PinSetupState
 
-/**
- * First run: choose the PIN that will disarm the watch.
- *
- * Asked for twice, because a PIN mistyped once during setup is a PIN the user cannot enter
- * under pressure later — and the only way out of that would be clearing app data.
- *
- * Contacts are not asked for here. Wear OS has no contact picker, so that belongs on the
- * phone; a watch with a PIN and nobody to call is still a working watch.
- */
+/** First run: choose the disarm PIN and an optional duress code. Contacts come from the phone. */
 @Composable
 fun SetupScreen(
     onSecretsChosen: (DisarmSecret, DisarmSecret?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The rules live in PinSetupFlow, shared with watchOS. Keeping them in one tested place
-    // is why the two watches cannot disagree about what setup does.
     val flow = remember { PinSetupFlow() }
     var state by remember { mutableStateOf<PinSetupState>(flow.state) }
     var entry by remember { mutableStateOf("") }
@@ -52,8 +42,7 @@ fun SetupScreen(
             modifier = modifier
                 .fillMaxSize()
                 .background(Ink)
-                // Swallows stray touches so a tap outside the keys cannot reach a screen
-                // underneath during the transition out of setup.
+                // Swallows stray touches so none reaches the screen underneath mid-transition.
                 .pointerInput(key1 = Unit) {},
             contentAlignment = Alignment.Center,
         ) {
@@ -83,7 +72,6 @@ fun SetupScreen(
     }
 }
 
-/** Saving happens at the call site; the flow performs no I/O by design. */
 private fun onComplete(
     onSecretsChosen: (DisarmSecret, DisarmSecret?) -> Unit,
 ): (PinSetupState) -> Unit = { state ->

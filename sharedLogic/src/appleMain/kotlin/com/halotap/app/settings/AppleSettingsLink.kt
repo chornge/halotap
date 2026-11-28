@@ -11,32 +11,24 @@ import kotlin.coroutines.cancellation.CancellationException
 /**
  * Halotap's settings over WatchConnectivity, between the iPhone app and the Apple Watch app.
  *
- * Kept in Kotlin so a payload never crosses into Swift. A map that went Kotlin -> Swift ->
- * Kotlin would come back with its numbers re-boxed as plain `NSNumber`s, and [SettingsSync]
- * reading the version as a Kotlin number would then refuse every payload -- silently, which
- * for this app means a watch that never learns its alert channel.
- *
- * The iPhone owns exactly one thing, the bring-your-own channel, so it only ever sends
- * [SettingsSync.encodeChannel]. Everything else stays the watch's own.
+ * Payloads stay on the Kotlin side end to end, so their values never pass through Swift's
+ * number bridging.
  */
 object AppleSettingsLink {
 
-    /** On the iPhone, at launch. It receives nothing; this only starts the session. */
+    /** On the iPhone, at launch. Receives nothing; only starts the session. */
     fun startOnPhone() = SessionLink.activate { _, _ -> }
 
     /**
      * On the watch, at launch: applies whatever the iPhone sends into [store], then calls
-     * [onApplied] (on the main queue) so the UI can reload. A context that arrived while the
-     * app was closed is delivered just after this, so calling it late means hearing late.
+     * [onApplied] on the main queue. A context that arrived while the app was closed is delivered
+     * just after this is called.
      */
     fun startOnWatch(store: SettingsStore, onApplied: () -> Unit) = SessionLink.activate { path, payload ->
         if (path != SettingsSync.PATH) return@activate
         val applied = SettingsSync.apply(payload, store)
-        // Never the endpoint itself: a webhook URL or Twilio token does not belong in a log.
-        //
-        // Two literals and no format arguments, on purpose. Kotlin/Native's variadic NSLog
-        // segfaults when handed a Kotlin String for `%@` -- found on a paired simulator, where
-        // the watch saved the channel and then crashed on the line that announced it.
+        // Never log the endpoint: a webhook URL or Twilio token does not belong in a log.
+        // Literal-only NSLog: Kotlin/Native's variadic NSLog segfaults on a Kotlin String argument.
         if (applied) {
             NSLog("HalotapSync: channel from the iPhone applied")
             onApplied()

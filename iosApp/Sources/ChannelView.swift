@@ -14,7 +14,6 @@ struct ChannelView: View {
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    // Stated as a consequence, because that is the decision being made here.
                     Text("Without a channel, a breach on your Apple Watch calls one contact. With one, every contact is alerted as well.")
                 }
 

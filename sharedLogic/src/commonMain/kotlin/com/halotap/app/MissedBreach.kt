@@ -2,12 +2,12 @@ package com.halotap.app
 
 /** What to do when the app comes back and finds a challenge it never resolved. */
 enum class MissedBreachAction {
-    /** Recent enough that the alert still means something. Send it. */
+    /** Recent enough that the alert still means something. */
     ESCALATE,
 
     /**
-     * The deadline passed, but too long ago, or the clock reset so how long ago is unknowable.
-     * Tell the user it was missed rather than alerting contacts about a walk that is over.
+     * Too long ago, or the clock reset so the age is unknowable: tell the user it was missed
+     * rather than alerting contacts.
      */
     NOTIFY_ONLY,
 
@@ -15,28 +15,12 @@ enum class MissedBreachAction {
 }
 
 /**
- * Deciding what a relaunch owes a challenge that was left open.
- *
- * watchOS has no AlarmManager. The closest thing is a scheduled extended runtime session,
- * which relaunches the app — but only if the user has made this app the default responder
- * for its session type. So the app must also cope with simply being opened again later, by
- * the user or by a notification tap, and work out what it missed.
- *
- * Time must come from the clock described by [StandbySession.CLOCK_CONTRACT]. Both halves of
- * that matter here. If it were the wall clock, changing the watch's time could move a
- * deadline; if it did not count time the device spent asleep, this function would be handed a
- * reading from before the watch slept and would report a long-passed deadline as still live —
- * which is exactly how a breach went unescalated on Apple Watch.
+ * What a relaunch owes a challenge that was left open, since watchOS cannot guarantee a relaunch
+ * at the deadline. Time must come from the [StandbySession.CLOCK_CONTRACT] clock.
  */
 object MissedBreach {
 
-    /**
-     * How late an escalation may be and still be worth sending.
-     *
-     * Two minutes covers a relaunch, a notification tap, a user opening the app after a
-     * buzz. Beyond that the walk is over, and texting somebody's emergency contacts about
-     * it teaches them to ignore the next one — the same reason a reboot does not escalate.
-     */
+    /** How late an escalation may still be sent; later alerts teach contacts to ignore them. */
     const val MAX_LATE_ESCALATION_MILLIS: Long = 2 * 60 * 1000
 
     fun actionFor(
@@ -45,13 +29,10 @@ object MissedBreach {
         nowMillis: Long,
         maxLateMillis: Long = MAX_LATE_ESCALATION_MILLIS,
     ): MissedBreachAction = when {
-        // Nothing was open, or it was already dealt with.
         openDeadlineMillis == 0L || openDeadlineMillis == handledDeadlineMillis ->
             MissedBreachAction.NOTHING
 
-        // A deadline in the future means the challenge is still live and whatever is running
-        // will handle it. It also covers a clock that reset, where the stored value is
-        // suddenly ahead of now and nothing can be inferred about elapsed time.
+        // Still live, or the clock reset and the elapsed time is unknowable.
         openDeadlineMillis > nowMillis -> MissedBreachAction.NOTHING
 
         nowMillis - openDeadlineMillis <= maxLateMillis -> MissedBreachAction.ESCALATE

@@ -15,16 +15,11 @@ import kotlin.coroutines.suspendCoroutine
 /**
  * [PeerLink] over the Wearable Data Layer, for a Wear OS watch and its Android phone.
  *
- * Each path is one `DataItem`. The Data Layer keeps it and redelivers it whenever the devices
- * reconnect, so there is no queue to manage and no retry to write.
+ * Each path is one `DataItem`, which the Data Layer redelivers whenever the devices reconnect.
+ * To receive while the app is closed, subclass [PeerListenerService]. Both apps must share an
+ * applicationId and signing certificate, or the Data Layer will not connect them.
  *
- * To receive while the app is closed, subclass [PeerListenerService] and declare it in the
- * manifest. Both apps must share an applicationId and signing certificate, or the Data Layer
- * will not connect them at all.
- *
- * @param urgent sends with `setUrgent()`. Without it the system may batch a change for
- *   minutes, which is wrong for anything a user just edited and expects to see on the other
- *   device.
+ * @param urgent sends with `setUrgent()`; without it the system may delay a change by minutes.
  */
 class DataLayerLink(
     context: Context,
@@ -62,7 +57,6 @@ class DataLayerLink(
     }
 }
 
-/** A Play Services [Task] as a suspending call, without kotlinx-coroutines-play-services. */
 internal suspend fun <T> Task<T>.await(what: String): T = suspendCoroutine { continuation ->
     addOnSuccessListener { continuation.resume(it) }
     addOnFailureListener { continuation.resumeWithException(PeerLinkException("$what failed", it)) }

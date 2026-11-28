@@ -19,18 +19,16 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 
 /**
- * [PeerLink] over WatchConnectivity, for an iPhone app and its Apple Watch app. The same
- * object on both sides.
+ * [PeerLink] over WatchConnectivity's `applicationContext`, for an iPhone app and its Apple
+ * Watch app; the same object on both sides. An object because WCSession is a process-wide
+ * singleton with one delegate.
  *
- * Built on `applicationContext`, which is WatchConnectivity's "latest state" channel: the
- * system delivers it after the sending app has exited, and the receiving app gets it at its
- * next launch if it was not running. Apple keeps only **one** context dictionary per app, so
- * each path is a key inside it, and publishing one path carries the others along unchanged.
+ * Apple keeps one context per app, so each path is a key inside it and publishing one path
+ * carries the others along.
  *
- * Call [activate] once, early -- at app launch -- before anything else. WCSession is a
- * process-wide singleton with a single delegate, so this is an object rather than a class.
- * All bookkeeping happens on the main queue, so it is safe to call from any thread, and
- * [PeerReceiver]s are called on the main queue too.
+ * Call [activate] once at launch. [publish] and [received] wait for activation to finish; they
+ * throw [IllegalStateException] if [activate] was never called and [PeerLinkException] if
+ * activation failed. Safe to call from any thread; [PeerReceiver]s are called on the main queue.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 object SessionLink : PeerLink {
@@ -71,7 +69,7 @@ object SessionLink : PeerLink {
         override fun contextReceived(context: Map<Any?, *>) = onMain { deliver(context) }
     }
 
-    // WCSession holds its delegate weakly. This reference is the only thing keeping it alive.
+    // WCSession holds its delegate weakly; this reference keeps it alive.
     private val delegate = makeSessionDelegate(events)
 
     /** Whether this device can use WatchConnectivity at all. False on an iPad. */
@@ -85,9 +83,8 @@ object SessionLink : PeerLink {
         get() = state == State.Active && counterpartInstalled(WCSession.defaultSession)
 
     /**
-     * Starts the session and routes arriving payloads to [receiver]. Call once, at launch:
-     * a context that arrived while the app was not running is delivered just after
-     * activation, so activating late means hearing about it late.
+     * Starts the session and routes arriving payloads to [receiver]. Call at launch: a context
+     * that arrived while the app was not running is delivered just after activation.
      */
     fun activate(receiver: PeerReceiver) = onMain {
         this.receiver = receiver
@@ -108,7 +105,7 @@ object SessionLink : PeerLink {
         CancellationException::class,
     )
     override suspend fun publish(path: String, payload: Map<String, Any?>) {
-        // Converted first, on the caller's thread, so an unportable value throws right here.
+        // Converted before dispatching, so an unportable value throws to the caller.
         val values = Portable.toPropertyList(payload)
         val session = active()
         suspendCoroutine { continuation ->

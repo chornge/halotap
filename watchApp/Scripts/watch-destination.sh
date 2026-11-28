@@ -1,28 +1,13 @@
 #!/bin/bash
 #
-# Prints the UDID of the newest watchOS simulator to build and test against, or nothing.
+# Prints the UDID of the newest watchOS simulator to build and test against.
 #
-# Two independent sources, because each has failed on its own.
+# xcodebuild -showdestinations is the authority on what xcodebuild accepts, but it
+# intermittently reports nothing (often right after xcodegen regenerates the project), so it is
+# retried and then falls back to simctl's JSON. Not simctl's text output: it groups devices by
+# runtime, and a misread id makes xcodebuild silently fall back to an iPhone destination.
 #
-# xcodebuild -showdestinations is asked first, because it is the authority on what xcodebuild
-# will actually accept. Parsing `xcrun simctl list devices` text instead was the original
-# approach and it got the answer wrong: that output is grouped by runtime, so telling a watch
-# from a phone means tracking which section a line falls under, and a mistake there handed
-# xcodebuild an id it did not recognise. It did not fail; it warned, fell back to an iPhone
-# destination, and built for two architectures, which broke the link.
-#
-# But -showdestinations intermittently reports nothing at all. It does so most often right
-# after xcodegen rewrites the project, which `make watch-project` does before every watch
-# target, so a second make invocation in the same job can get an empty answer for a machine
-# that plainly has simulators. Retrying helps and is not sufficient; CI has exhausted it.
-#
-# So when it stays empty, fall back to simctl's JSON. That is a different mechanism with no
-# dependency on xcodebuild's state, and the JSON carries runtime identifiers directly, so none
-# of the section-tracking guesswork that made the text output unsafe applies.
-#
-# Newest runtime in both paths: a machine can carry runtimes older than the watchOS deployment
-# target in project.yml, and installing onto one of those fails with "Requires a Newer Version
-# of watchOS".
+# Newest runtime in both paths: older installed runtimes can be below the deployment target.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."

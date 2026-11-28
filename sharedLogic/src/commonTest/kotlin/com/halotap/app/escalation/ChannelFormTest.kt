@@ -23,7 +23,6 @@ class ChannelFormTest {
 
     @Test
     fun aPlainHttpWebhookIsRefusedWithAReasonRatherThanAnException() {
-        // The whole point: from Swift, a thrown Kotlin exception is a crash, not an error.
         val invalid = assertIs<ChannelFormResult.Invalid>(
             ChannelForm.parse(ChannelKind.WEBHOOK, url = "http://example.test/hook"),
         )

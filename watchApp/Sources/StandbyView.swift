@@ -3,28 +3,14 @@ import Combine
 import SwiftUI
 import SharedLogic
 
-/// The channels a breach runs through.
-///
-/// The platform channel is always present; a user-configured one is appended, never
-/// substituted, so a mistyped webhook costs a redundant alert rather than the alarm.
-///
-/// On Apple Watch the built-in channel can only place a call, and only to one contact --
-/// watchOS cannot send a text at all. Configuring the bring-your-own channel therefore
-/// matters considerably more here than it does on Wear OS.
-///
-/// `httpConfig` is read from the settings store at escalation time rather than captured once.
-/// It used to be a hardcoded `nil`, which meant the channel reported `NotConfigured` no
-/// matter what the Keychain held -- so a configured webhook would have been silently ignored
-/// on the one platform that most needs it. The iPhone app is what writes it, over
-/// WatchConnectivity; see `AppleSettingsLink`.
+/// The call channel is always present; the user's HTTP channel is appended, never substituted,
+/// so a misconfigured webhook cannot cost the call.
 private func makeEscalator(
     callObserver: CXCallObserver,
     httpConfig: HttpEscalationConfig?
 ) -> Escalator {
     Escalator(
         channels: [
-            // Both arguments spelled out because Kotlin default values do not cross into
-            // Swift -- the same reason the attempt count silently drifted apart once.
             CallEscalationChannel(
                 callObserver: callObserver,
                 id: CallEscalationChannel.companion.ID
@@ -46,27 +32,20 @@ struct StandbyView: View {
     let store: SettingsStore
     let onSettingsChanged: () -> Void
 
-    // Both built in init() so an interrupted hold can be restored before the first frame.
-    // The attempt and grace values come from the shared defaults rather than being written
-    // out: Kotlin default arguments do not cross into Swift, which is how the two watches
-    // silently drifted apart once already.
     @State private var session: StandbySession
     @State private var state: any StandbyState
     @State private var entry = ""
     @State private var isHolding = false
     @Environment(\.scenePhase) private var scenePhase
-    // Held across escalations rather than built per breach: CXCallObserver reports the
-    // calls it has been observing, so a freshly made one may not know about a live call
-    // yet -- and "is a call already in progress" is what stops the dial cutting off the
-    // user talking to somebody who can help.
+    // Held across escalations: a fresh CXCallObserver may not yet know about a live call, and
+    // that check is what stops the dial cutting off a call in progress.
     @State private var callObserver = CXCallObserver()
     @State private var markers: ArmedMarkerStore
     @State private var showingSettings = false
     @State private var scheduler = BreachScheduler()
     @State private var tokens = UserDefaultsBreachTokens(defaults: .standard)
     @State private var attemptSummary: String?
-    // Whether the alert screen has swapped its banner for the keypad. Local to the view:
-    // standing down is an affordance over the session's own check, not a state of its own.
+    // Whether the alert screen shows the stand-down keypad instead of its banner.
     @State private var clearingAlert = false
     /// Seconds before another stand-down code will be looked at. Zero when one will.
     @State private var standDownWait = 0
@@ -74,11 +53,8 @@ struct StandbyView: View {
     // Drives the challenge deadline, so that waiting in silence still escalates.
     private let heartbeat = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
-    /// Restores an interrupted hold before the first frame.
-    ///
-    /// An incoming call tears the app down, which would otherwise drop the user out of
-    /// standby silently — no false alarm, but no protection either. Done here rather than in
-    /// `.task` so the screen never flashes HOLD on its way to ON WATCH.
+    /// Restores a hold interrupted by the app being torn down (e.g. by an incoming call). Done
+    /// here, not in `.task`, so the screen never flashes HOLD on its way to ON WATCH.
     init(
         secret: DisarmSecret,
         duressSecret: DisarmSecret?,
@@ -92,19 +68,14 @@ struct StandbyView: View {
         self.store = store
         self.onSettingsChanged = onSettingsChanged
 
-        // Named markerStore, not store: a local called `store` here shadowed the settings
-        // store parameter for the rest of the initialiser, which is a trap waiting for the
-        // next person who needs to read a setting in here.
         let markerStore = UserDefaultsArmedMarkerStore(defaults: .standard)
-        // Every argument spelled out: Kotlin default values do not cross into Swift, which
-        // is how the two watches silently drifted to different attempt counts once already.
+        // Kotlin default arguments do not cross into Swift: pass shared constants, not literals.
         let newSession = StandbySession(
             secret: secret,
             maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
             graceMillis: UITestHooks.graceMillis,
             duressSecret: duressSecret,
-            // Persisted, not held in the session: force-quitting the app used to hand back a
-            // fresh set of stand-down attempts, which made the doubling delay worthless.
+            // Persisted so force-quitting the app does not reset the stand-down delay.
             penalties: UserDefaultsStandDownPenaltyStore(defaults: .standard)
         )
 
@@ -117,8 +88,7 @@ struct StandbyView: View {
             ) {
                 initial = newSession.restoreArmed(heldSinceMillis: saved)
             } else {
-                // Rebooted, or older than the window. Drop it rather than reconsidering it
-                // on every launch.
+                // Rebooted or too old: drop it so it is not reconsidered on every launch.
                 markerStore.save(sinceMillis: nil)
             }
         }
@@ -132,27 +102,15 @@ struct StandbyView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            // Switched on appearance, not state. A duress breach must be drawn exactly as a
-            // real disarm: anything that lets an onlooker tell them apart defeats it.
+            // Switched on appearance, not state: a duress breach must look exactly like a disarm.
             if let challenge = state as? StandbyStateChallenge {
                 pinPad(challenge: challenge)
             } else if StandbyAppearanceKt.appearance(state) == .disarmed {
                 banner(headline: "Disarmed", detail: "Stay safe", tint: .green)
-                    // The Wear app closes itself here. watchOS cannot: WKApplication exposes
-                    // no terminate, and exit() is forbidden by the HIG. Returning to Idle is
-                    // the honest equivalent — the confirmation still shows, then the watch is
-                    // ready for the next walk rather than stranded on a dead-end screen, and
-                    // the system backgrounds the app on wrist-down.
-                    //
-                    // Disarmed is a Kotlin data object, so the id below is the same value on
-                    // every disarm. That is fine, and only because this branch is torn down
-                    // when the session resets and built again on the next one: appearing is
-                    // the real trigger. It must stay that way -- if this branch ever becomes
-                    // persistent, the id stops changing and the reset fires once per launch.
-                    //
-                    // A duress breach clears exactly as a real disarm does, after the same
-                    // delay. Its escalation is started by the task on the container and is
-                    // deliberately not cancelled here.
+                    // watchOS cannot close an app, so the confirmation returns to Idle instead.
+                    // Disarmed is a Kotlin data object, so this id never changes: the task runs
+                    // per disarm only because this branch is rebuilt each time.
+                    // A duress breach clears the same way; its escalation must not be cancelled.
                     .task(id: ObjectIdentifier(state as AnyObject)) {
                         try? await Task.sleep(
                             for: .seconds(UITestHooks.disarmConfirmationSeconds)
@@ -167,10 +125,8 @@ struct StandbyView: View {
                         state = session.reset()
                     }
             } else if StandbyAppearanceKt.appearance(state) == .alert {
-                // The alert has already gone out, so the keypad here is not a second chance
-                // at the challenge -- it is the way back to a usable watch. Without it the
-                // app is stranded: the crown only suspends, so reopening resumes this very
-                // screen and there is nothing the user can "close".
+                // The alert has already gone out: this keypad only stands down, and is the only
+                // way back to a usable watch.
                 Group {
                     if clearingAlert {
                         PinKeypad(
@@ -180,8 +136,6 @@ struct StandbyView: View {
                             onDigit: clearAlert,
                             onBackspace: { entry = String(entry.dropLast()) }
                         )
-                        // Only ticks while the keypad is up, which is only during an alert
-                        // somebody is clearing.
                         .task(id: clearingAlert) {
                             while clearingAlert && !Task.isCancelled {
                                 let left = session.standDownDelayMillis(nowMillis: AppClock.nowMillis())
@@ -202,8 +156,7 @@ struct StandbyView: View {
             } else {
                 holdPad(armed: state is StandbyStateArmed)
 
-                // Only while idle. Armed, the whole screen is a hold target and a stray tap
-                // must never open a menu -- and nobody should edit contacts mid-walk.
+                // Only while idle: armed, the whole screen is a hold target.
                 if state is StandbyStateIdle {
                     VStack {
                         HStack {
@@ -214,8 +167,6 @@ struct StandbyView: View {
                                     .foregroundColor(.gray)
                             }
                             .buttonStyle(.plain)
-                            // The gear is an SF Symbol with no text, so without this it
-                            // announces nothing to VoiceOver and cannot be addressed by name.
                             .accessibilityLabel("Settings")
                         }
                         Spacer()
@@ -224,24 +175,15 @@ struct StandbyView: View {
                 }
             }
         }
-        // The one place a breach is escalated from, and deliberately not inside a branch of
-        // the view above. A duress breach is drawn as an ordinary "Disarmed" screen -- that is
-        // the whole point of it -- so hanging the escalation off the red alert branch meant a
-        // duress code showed a convincing disarm and sent nothing at all.
-        //
-        // Keyed on the breach's identity so it runs once per breach and not once per redraw.
+        // The only place a breach is escalated from. Not inside a branch above, because a duress
+        // breach is drawn as "Disarmed" and must still escalate.
         .task(id: breachIdentity) {
             guard let breached = state as? StandbyStateBreached else { return }
-            // Unstructured on purpose. The duress screen clears itself after 0.6s, and a
-            // child task would be cancelled along with it -- abandoning the dial partway
-            // through the one case the duress code exists for. `escalate` dedupes on the
-            // breach token, so an extra trigger cannot turn into an extra call.
+            // Unstructured: the duress screen clears itself quickly, and a child task would be
+            // cancelled with it mid-dial. `escalate` dedupes on the breach token.
             Task { await escalate(breached) }
         }
         .task {
-            // The app may have been relaunched by the scheduled session, by a notification
-            // tap, or by the user. Whichever it was, a challenge may have passed its
-            // deadline while nothing was running.
             scheduler.onSessionStarted = { escalateMissedBreach() }
             escalateMissedBreach()
         }
@@ -255,15 +197,10 @@ struct StandbyView: View {
         }
     }
 
-    /// Identifies the breach being reported, so escalation runs once per breach.
-    ///
-    /// Nil whenever the session has not breached, which is what keeps the trigger task idle
-    /// for the entire ordinary lifetime of the screen.
+    /// Nil unless breached, so the escalation task runs once per breach and otherwise idles.
     private var breachIdentity: ObjectIdentifier? {
         (state as? StandbyStateBreached).map { ObjectIdentifier($0) }
     }
-
-    // MARK: - Screens
 
     private func holdPad(armed: Bool) -> some View {
         VStack(spacing: 6) {
@@ -277,8 +214,7 @@ struct StandbyView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        // A zero-distance drag is the only reliable way to observe press and release
-        // separately; LongPressGesture reports neither edge on its own.
+        // A zero-distance drag reports press and release separately; LongPressGesture does not.
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
@@ -291,16 +227,12 @@ struct StandbyView: View {
                 }
                 .onEnded { _ in
                     isHolding = false
-                    // Only a genuine lift releases. SwiftUI has no gesture-cancelled
-                    // callback, so the scene phase stands in for one: if the app is not
-                    // active, the system took the screen -- an incoming call -- and the
-                    // user has not let go. Releasing then would start a silent challenge
-                    // behind the call UI and breach ten seconds later.
+                    // SwiftUI has no gesture-cancelled callback. An inactive scene means the system
+                    // took the screen (e.g. an incoming call) and the user has not let go.
                     guard scenePhase == .active else { return }
                     state = session.release(nowMillis: AppClock.nowMillis())
 
-                    // Hand the deadline to the system before anything else, so the breach
-                    // can still happen if this app does not survive the next ten seconds.
+                    // Hand the deadline to the system first, so the breach fires if the app dies.
                     if let challenge = state as? StandbyStateChallenge {
                         tokens.open(token: challenge.deadlineMillis)
                         scheduler.challengeOpened(
@@ -309,8 +241,7 @@ struct StandbyView: View {
                             )
                         )
                     }
-                    // The hold is over however this ended. Left behind, the marker would
-                    // re-arm the app on its next launch.
+                    // A leftover marker would re-arm the app on its next launch.
                     if !(state is StandbyStateArmed) { markers.save(sinceMillis: nil) }
                 }
         )
@@ -323,8 +254,7 @@ struct StandbyView: View {
                 ? "\(challenge.attemptsRemaining) tries left"
                 : "Last try",
             captionTint: challenge.attemptsRemaining > 1 ? .gray : .red,
-            // Read from the session, not from the deadline directly: it owns the clamping,
-            // and a wrong entry buys a fresh window that this has to refill for.
+            // From the session, not the deadline: it owns the clamping and the refreshed window.
             remainingFraction: { session.remainingFraction(nowMillis: AppClock.nowMillis()) },
             onDigit: append,
             onBackspace: { entry = String(entry.dropLast()) }
@@ -354,14 +284,8 @@ struct StandbyView: View {
         }
     }
 
-
-    // MARK: - Missed breaches
-
-    /// Escalates a challenge whose deadline passed while the app was not running.
-    ///
-    /// Only when it passed recently. Alerting somebody's emergency contacts about a walk
-    /// that ended hours ago is how an app teaches people to ignore it — the same reasoning
-    /// as the Wear boot receiver, which notifies rather than escalates.
+    /// Escalates a challenge whose deadline passed while the app was not running, but only if it
+    /// passed recently; a stale one only notifies.
     private func escalateMissedBreach() {
         let action = MissedBreach.shared.actionFor(
             openDeadlineMillis: tokens.openToken(),
@@ -375,38 +299,25 @@ struct StandbyView: View {
             return
         }
 
-        // Setting the state is the whole job: the task on the container escalates whatever
-        // breach is current. Starting one here as well -- which this did -- ran two
-        // escalations for one breach, and the second found a call already in progress,
-        // recorded "Could not reach contacts" and overwrote the alert record of the call
-        // that had actually gone through.
+        // Only sets the state: the container's task escalates it. Escalating here too would
+        // run two escalations for one breach.
         state = StandbyStateBreached(reason: .deadlinePassed)
     }
 
-    // MARK: - Escalation
-
-    /// Raises the alarm for one breach, at most once.
-    ///
-    /// The guard is the same rule the Wear OS worker uses, and it is shared code so the two
-    /// cannot drift: a breach carries its challenge deadline as a token, and the token is
-    /// recorded before anything is dialled. watchOS needs it as much as Wear does, because a
-    /// breach can be reported by the screen appearing, by a scheduled session relaunching the
-    /// app, and by a relaunch that arrives while the screen is already up.
+    /// Raises the alarm for one breach at most once, keyed on its challenge-deadline token,
+    /// since one breach can be reported by several triggers.
     private func escalate(_ breached: StandbyStateBreached) async {
         let token = tokens.openToken()
         guard !EscalationVerdicts.shared.isAlreadyHandled(
             token: token,
             handledToken: tokens.handledToken()
         ) else { return }
-        // Recorded before the first suspension point, so a second trigger arriving while this
-        // one is still dialling is turned away rather than placing its own call.
+        // Recorded before the first suspension point, so a second trigger mid-dial is turned away.
         tokens.markHandled(token: token)
 
-        // One wall-clock reading for both the outgoing alert and the stored record, so a user
-        // comparing the two is not told two different times for one breach.
+        // One reading for both the outgoing alert and the stored record.
         let occurredAt = AppClock.epochMillis()
-        // Read once, here, rather than captured when this screen appeared: a message or a
-        // channel the user edited a moment ago is the one that should go out.
+        // Read now, not when the screen appeared, so a just-edited message or channel is used.
         let configured = store.load()
         let context = BreachContext(
             reason: breached.reason,
@@ -420,8 +331,6 @@ struct StandbyView: View {
         markers.save(sinceMillis: nil)
         scheduler.standDown()
 
-        // Built here rather than held in state, so a channel the user configured after this
-        // screen appeared is still used.
         let escalator = makeEscalator(
             callObserver: callObserver,
             httpConfig: configured.http
@@ -432,9 +341,7 @@ struct StandbyView: View {
         } catch {
             attemptSummary = "Could not reach contacts"
         }
-        // Written whatever the outcome, including "nothing configured": afterwards the user
-        // needs to know an alert was raised and how it went, and standing down must not be
-        // able to erase that.
+        // Written whatever the outcome, and standing down must not erase it.
         store.saveLastAlert(record: AlertRecord(
             occurredAtMillis: occurredAt,
             reason: breached.reason,
@@ -447,9 +354,7 @@ struct StandbyView: View {
         if !delivered.isEmpty {
             return "Contacts alerted via " + delivered.map(\.channelId).joined(separator: ", ")
         }
-        // Ranked below Delivered on purpose: openSystemURL reports nothing back, so saying
-        // the contact was reached would be a guess presented as a fact. This is the usual
-        // outcome on Apple Watch, where the built-in channel can only dial.
+        // Below Delivered: openSystemURL reports nothing back, so a call is never claimed reached.
         if attempts.contains(where: { $0.outcome is EscalationOutcomeUnconfirmed }) {
             return "Alert sent, delivery unconfirmed"
         }
@@ -459,8 +364,6 @@ struct StandbyView: View {
         return "Could not reach contacts"
     }
 
-    // MARK: - Entry
-
     private func append(_ digit: Character) {
         entry.append(digit)
         guard entry.count >= pinLength else { return }
@@ -468,11 +371,9 @@ struct StandbyView: View {
         entry = ""
     }
 
-    /// The alert screen's keypad. A wrong code leaves the alert standing; unlike the
-    /// challenge there is nothing worse left to trigger, so it can be retried freely.
+    /// The alert screen's keypad. A wrong code leaves the alert standing.
     private func clearAlert(_ digit: Character) {
-        // Swallowed rather than queued during the wait. Letting the digits land would spend
-        // the attempt the moment the wait ended, on a code typed before it.
+        // Swallowed, not queued, so a code typed during the wait cannot spend the next attempt.
         guard standDownWait == 0 else { return }
 
         entry.append(digit)

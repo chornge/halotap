@@ -10,17 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * The token lifecycle a session drives, end to end through the real preference store.
- *
- * `PowerLossTest` in commonTest proves the rule that turns two tokens into "the watch died
- * mid-walk". This proves the coordinator actually leaves the tokens in the states that rule is
- * written against -- which is what decides whether a user is told their watch stopped watching
- * or told nothing at all.
- *
- * The alarm side is deliberately not asserted on: `AlarmManager` has no readable schedule, so
- * anything claimed about it here would be a restatement of the call, not a test of it.
- */
+/** The alarm side is not asserted on: `AlarmManager` has no readable schedule. */
 class BreachCoordinatorTest {
 
     private val context: Context
@@ -47,8 +37,6 @@ class BreachCoordinatorTest {
 
     @Test
     fun openingAChallengeRecordsItsDeadlineAsTheBreachIdentity() {
-        // The deadline doubles as the token, so the app path and the alarm path agree on which
-        // breach they are reporting without anything having to be generated.
         coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
 
         assertEquals(40_000L, tokens().openToken())
@@ -67,8 +55,6 @@ class BreachCoordinatorTest {
 
     @Test
     fun anOrdinaryDisarmLeavesNothingToAnnounceOnTheNextBoot() {
-        // Without the clear in standDown, the next boot would read an open token with nothing
-        // handled and tell the user it had stopped watching after a perfectly normal walk.
         coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
         coordinator().standDown()
 
@@ -89,7 +75,6 @@ class BreachCoordinatorTest {
 
     @Test
     fun anAlertAlreadyHandledIsNotRereportedAsAPowerLoss() {
-        // The alert went out, so the next boot owes the user nothing: they were covered.
         coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
         tokens().markHandled(token = 40_000)
 
@@ -98,9 +83,6 @@ class BreachCoordinatorTest {
 
     @Test
     fun armingAgainReplacesTheOpenTokenAndKeepsTheHandledOne() {
-        // The case that made challengeOpened stop cancelling the escalation work: a send that
-        // failed on no signal is still retrying here, and must not be thrown away just
-        // because the user started another walk.
         coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
         tokens().markHandled(token = 40_000)
 

@@ -14,11 +14,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Runs on a device because there is no Android Keystore on the JVM, and the encryption is the
- * part worth proving. Until these existed, the code holding the user's PIN and their emergency
- * contacts had no test at all.
- */
 class KeystoreSettingsStoreTest {
 
     private val context: Context
@@ -54,8 +49,6 @@ class KeystoreSettingsStoreTest {
 
     @Test
     fun theSecretIsNotStoredInPlaintext() {
-        // The whole reason this class exists. A regression that dropped the encryption would
-        // otherwise pass every other test here.
         store().saveSecret(DisarmSecret.ofPin("4821"))
 
         val raw = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
@@ -66,8 +59,7 @@ class KeystoreSettingsStoreTest {
 
     @Test
     fun theSameValueEncryptsDifferentlyEachTime() {
-        // AES-GCM with a random IV. Identical ciphertext for identical input would mean the
-        // IV was reused, which breaks GCM badly.
+        // Identical ciphertext for identical input would mean a reused GCM IV.
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
         store().saveSecret(DisarmSecret.ofPin("4821"))
@@ -106,8 +98,6 @@ class KeystoreSettingsStoreTest {
 
     @Test
     fun aShorterContactListDoesNotLeaveTheTailBehind() {
-        // Indexed keys would otherwise keep contact.1.* from the longer list, silently
-        // alerting someone the user had removed.
         val store = store()
         store.saveContacts(listOf(EmergencyContact("Ada", "+1"), EmergencyContact("Grace", "+2")))
         store.saveContacts(listOf(EmergencyContact("Ada", "+1")))
@@ -164,22 +154,15 @@ class KeystoreSettingsStoreTest {
 
     @Test
     fun unreadableCiphertextIsTreatedAsAbsentRatherThanCrashing() {
-        // What a restored backup or a cleared Keystore looks like. Returning to unconfigured
-        // is the right failure; throwing here would mean the app cannot open at all.
+        // What a restored backup or a cleared Keystore looks like.
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
             .edit().putString("secret", "not-base64-at-all!!").commit()
 
         assertNull(store().load().secret)
     }
-    // MARK: - Binding each value to its own slot
 
     @Test
     fun aCiphertextMovedToAnotherKeyIsRefused() {
-        // Every value is sealed under one Keystore key, so without binding them to their own
-        // preference key the blobs are interchangeable. Dropping the duress ciphertext over
-        // the secret would swap the two codes without reading either -- the duress code would
-        // disarm for real, and the real PIN would silently raise the alarm. That defeats the
-        // one feature built for a user being coerced, and needs only filesystem access.
         store().saveSecret(DisarmSecret.ofPin("1111"))
         store().saveDuressSecret(DisarmSecret.ofPin("2222"))
 
@@ -187,7 +170,6 @@ class KeystoreSettingsStoreTest {
         val duressCiphertext = assertNotNull(preferences.getString("duress", null))
         preferences.edit().putString("secret", duressCiphertext).commit()
 
-        // Refused rather than accepted as the secret: the tag no longer authenticates.
         assertNull(
             store().load().secret,
             "a ciphertext moved from another key must not be readable here",
@@ -196,8 +178,6 @@ class KeystoreSettingsStoreTest {
 
     @Test
     fun contactsCannotBeReorderedByMovingCiphertext() {
-        // The contact keys carry their index, so the binding covers reordering too -- which
-        // would otherwise let someone swap who gets called first.
         store().saveContacts(
             listOf(
                 EmergencyContact(name = "Ada", phoneNumber = "+15550001"),
@@ -209,8 +189,7 @@ class KeystoreSettingsStoreTest {
         val second = assertNotNull(preferences.getString("contact.1.phone", null))
         preferences.edit().putString("contact.0.phone", second).commit()
 
-        // The tampered row cannot be decoded, so that contact is dropped rather than silently
-        // pointing at a different number.
+        // The tampered row cannot be decoded, so that contact is dropped.
         assertEquals(1, store().load().contacts.size)
     }
 
@@ -221,7 +200,6 @@ class KeystoreSettingsStoreTest {
         val preferences = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         preferences.edit().putString("secret", "k1:not-base64-at-all").commit()
 
-        // An unreadable value must return the app to unconfigured, not crash it open.
         assertNull(store().load().secret)
     }
 

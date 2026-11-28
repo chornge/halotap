@@ -12,12 +12,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The marker that lets an interrupted hold survive the app being torn down by a call.
- *
- * On a device rather than the JVM because it is SharedPreferences, and because the thing worth
- * proving is that the write has actually landed by the time the process could die.
- */
 class AndroidArmedMarkerStoreTest {
 
     private val context: Context
@@ -47,8 +41,7 @@ class AndroidArmedMarkerStoreTest {
 
     @Test
     fun zeroIsAMarkerNotAnAbsence() {
-        // getLong's default is 0, so a naive implementation cannot tell "armed at zero" from
-        // "never armed". Only a boot-instant hold would hit it, but the ambiguity is real.
+        // getLong defaults to 0, so a stored zero must not read as absent.
         store().save(sinceMillis = 0)
         assertEquals(0, store().load())
     }
@@ -62,9 +55,6 @@ class AndroidArmedMarkerStoreTest {
 
     @Test
     fun theWriteIsVisibleImmediatelyToAnotherInstance() {
-        // The reason this uses commit() rather than apply(). An incoming call can tear the
-        // process down in the window apply() leaves open, which is exactly the write that
-        // must not be lost.
         store().save(sinceMillis = 4_242)
         assertEquals(4_242, AndroidArmedMarkerStore(context, preferencesName).load())
     }

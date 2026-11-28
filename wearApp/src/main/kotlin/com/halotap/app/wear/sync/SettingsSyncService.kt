@@ -6,12 +6,8 @@ import com.halotap.app.settings.SettingsSync
 import io.github.chornge.kmpeer.PeerListenerService
 
 /**
- * Receives settings the phone pushed and writes them into the watch's own store.
- *
- * A service rather than anything tied to the UI: the watch app is usually closed when the
- * user is editing contacts on their phone, and the Data Layer starts this process to deliver.
- * Arriving settings are written straight to the same encrypted store the alarm reads, so a
- * breach ten seconds later already has somewhere to go.
+ * Writes settings the phone pushed into the watch's store. A service, not UI, so delivery
+ * works while the watch app is closed.
  */
 class SettingsSyncService : PeerListenerService() {
 
@@ -20,7 +16,7 @@ class SettingsSyncService : PeerListenerService() {
 
         val applied = SettingsSync.apply(payload, KeystoreSettingsStore(applicationContext))
 
-        // Counts only: who the contacts are never goes near a log.
+        // Counts only: never log who the contacts are.
         Log.i(
             TAG,
             if (applied) {

@@ -46,10 +46,8 @@ import com.halotap.app.wear.alarm.Breaches
 import kotlinx.coroutines.delay
 
 /**
- * The whole app, as one screen.
- *
- * Time comes from [SystemClock.elapsedRealtime], not the wall clock, so that changing the
- * watch's time cannot push the challenge deadline out and stall an escalation.
+ * Time comes from [SystemClock.elapsedRealtime], not the wall clock, so changing the watch's
+ * time cannot push the challenge deadline out.
  */
 @Composable
 fun StandbyScreen(
@@ -65,17 +63,13 @@ fun StandbyScreen(
         StandbySession(
             secret = secret,
             duressSecret = duressSecret,
-            // Persisted rather than held in the session: force-quitting the app used to
-            // hand back a fresh set of stand-down attempts, which made the doubling
-            // delay guarding the alert record worth nothing.
+            // Persisted, so force-quitting cannot reset the stand-down attempts.
             penalties = standDownPenalties,
         )
     }
 
-    // An incoming call recreates this activity, which takes the session with it. Without
-    // this the user comes back silently unarmed: no false alarm, but no protection either,
-    // and nothing tells them. Runs once per session, before the first frame, so the screen
-    // never flashes HOLD on its way to ON WATCH.
+    // Restores an armed hold after the activity is recreated (e.g. by an incoming call),
+    // before the first frame so HOLD never flashes.
     var state by remember {
         val marker = armedMarkers.load()
         val now = SystemClock.elapsedRealtime()
@@ -83,29 +77,21 @@ fun StandbyScreen(
             ?.takeIf { StandbySession.isArmedMarkerUsable(it, now) }
             ?.let { session.restoreArmed(it) }
         if (marker != null && restored == null) {
-            // Rebooted, or older than the window. Drop it rather than leaving it to be
-            // reconsidered on every launch.
             armedMarkers.save(sinceMillis = null)
         }
         mutableStateOf(restored ?: session.state)
     }
     var entry by remember { mutableStateOf("") }
-    // Reported by the worker, not by this screen. The screen may well be gone by the time
-    // the alert is actually sent.
     val summary by breaches.summaries().collectAsState(initial = null)
 
-    // Read once per session rather than polled: the number only has to be roughly right,
-    // and a battery poll on every recomposition would itself cost charge.
     val context = LocalContext.current
     val lowBattery = remember { batteryPercent(context)?.takeIf { it <= LOW_BATTERY_PERCENT } }
 
-    // While a challenge is open, nothing else will advance it: an attacker who simply waits
-    // has to be escalated on, so the deadline needs its own heartbeat.
+    // Nothing else advances an open challenge, so the deadline needs its own tick.
     val challenge = state as? StandbyState.Challenge
     LaunchedEffect(challenge) {
         if (challenge != null) {
-            // Hand the deadline to the system before anything else. From here the breach
-            // happens whether or not this process survives the next ten seconds.
+            // First, so the breach happens even if this process dies.
             breaches.challengeOpened(challenge.deadlineMillis)
             while (session.state is StandbyState.Challenge) {
                 delay(timeMillis = 250)
@@ -115,13 +101,9 @@ fun StandbyScreen(
         }
     }
 
-    // Matches watchOS, which cannot close itself at all: show the confirmation, then return
-    // to Idle so the watch is ready for the next walk rather than stranded on a dead-end
-    // screen. Keeping the two platforms identical is worth more than Android's ability to
-    // finish its own task.
-    // Keyed on appearance so a duress breach clears exactly as a real disarm does, after
-    // the same delay. standDown() is gated on the state, not the appearance: calling it for
-    // duress would cancel the escalation that was just started.
+    // Keyed on appearance so a duress breach clears exactly as a real disarm does. standDown()
+    // is gated on the state, not the appearance: calling it for duress would cancel the
+    // escalation that was just started.
     LaunchedEffect(state) {
         if (state.appearance() == StandbyAppearance.DISARMED) {
             if (state.shouldStandDown()) breaches.standDown()
@@ -132,15 +114,13 @@ fun StandbyScreen(
         }
     }
 
-    // Keyed on the state object, so this fires once per breach rather than on every
-    // recomposition. Raising the same alarm twice would be worse than noise: it would
+    // Keyed on the state object so this fires once per breach; firing twice would
     // double-text the contacts.
     val breached = state as? StandbyState.Breached
     LaunchedEffect(breached) {
         if (breached != null) {
-            // A deadline breach was already scheduled, and the worker's unique name makes
-            // this a no-op in that case. A wrong code or the duress code arrives before the
-            // deadline, so this is what sends those.
+            // Sends wrong-code and duress breaches; for a deadline breach the alarm's work
+            // already holds the unique name, so this is a no-op.
             breaches.breachNow(breached.reason)
         }
     }
@@ -152,14 +132,13 @@ fun StandbyScreen(
                 .background(Ink),
             contentAlignment = Alignment.Center,
         ) {
-            // Switched on appearance, not state. A duress breach must be drawn exactly as
-            // a real disarm: anything that lets an onlooker tell them apart defeats it.
+            // Switched on appearance, not state: a duress breach must be drawn exactly as a
+            // real disarm, so an onlooker cannot tell them apart.
             when (state.appearance()) {
                 StandbyAppearance.HOLD, StandbyAppearance.ARMED -> HoldPad(
                     armed = state.appearance() == StandbyAppearance.ARMED,
                     onOpenSettings = onOpenSettings.takeIf {
-                        // Only while idle. Armed, the whole screen is a hold target and a
-                        // stray tap must never open a menu.
+                        // Only while idle: armed, a stray tap must never open a menu.
                         state.appearance() == StandbyAppearance.HOLD
                     },
                     lowBatteryPercent = lowBattery,
@@ -170,8 +149,7 @@ fun StandbyScreen(
                     },
                     onRelease = {
                         state = session.release(SystemClock.elapsedRealtime())
-                        // The hold is over however this ended. Left behind, the marker would
-                        // re-arm the app on the next launch.
+                        // A leftover marker would re-arm the app on the next launch.
                         if (state !is StandbyState.Armed) armedMarkers.save(sinceMillis = null)
                     },
                 )
@@ -205,10 +183,6 @@ fun StandbyScreen(
                     tint = Calm,
                 )
 
-                // The alert has already gone out, so standing down is not a second chance
-                // at the challenge -- it is the way back to a usable watch. Without it the
-                // app is stranded here: leaving and returning resumes the same screen, and
-                // on watchOS the crown only suspends, so there is nothing to "close".
                 StandbyAppearance.ALERT -> AlertPane(
                     detail = summary.describe(),
                     waitMillis = { session.standDownDelayMillis(SystemClock.elapsedRealtime()) },
@@ -216,9 +190,6 @@ fun StandbyScreen(
                         state = session.clearBreach(pin, SystemClock.elapsedRealtime())
                         val cleared = state !is StandbyState.Breached
                         if (cleared) {
-                            // The escalation itself is left alone: it may still be waiting
-                            // on the radio, and this says the user is safe now, not that
-                            // the contacts should be left guessing.
                             breaches.alertCleared()
                             armedMarkers.save(sinceMillis = null)
                         }
@@ -230,14 +201,7 @@ fun StandbyScreen(
     }
 }
 
-/**
- * The disarm keypad, with the countdown that says how long is left.
- *
- * The drain is animated rather than polled: the session's own tick runs at 250ms, which is
- * fine for deciding a breach but visibly steppy as a bar. Both start from the same reading of
- * the same clock and the session stays the authority on when the deadline actually passes --
- * the bar reports it, it does not decide it.
- */
+/** The countdown bar is animated for display only; the session alone decides the deadline. */
 @Composable
 private fun ChallengePane(
     attemptsRemaining: Int,
@@ -248,8 +212,7 @@ private fun ChallengePane(
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
 ) {
-    // Keyed on the deadline, so the first wrong entry -- which buys a fresh ten seconds --
-    // refills the bar instead of carrying on from wherever the last one had drained to.
+    // Keyed on the deadline, so a fresh deadline after a wrong entry refills the bar.
     val drain = remember(deadlineMillis) { Animatable(initialValue = remainingFraction()) }
     LaunchedEffect(deadlineMillis) {
         drain.animateTo(
@@ -271,7 +234,6 @@ private fun ChallengePane(
     )
 }
 
-// Owns its own keypad state, so the screen above does not have to.
 @Composable
 private fun AlertPane(
     detail: String,
@@ -282,7 +244,6 @@ private fun AlertPane(
     var entry by remember { mutableStateOf("") }
     var waitSeconds by remember { mutableIntStateOf(0) }
 
-    // Only polls while the keypad is up, which is only during an alert someone is clearing.
     LaunchedEffect(clearing) {
         while (clearing) {
             waitSeconds = ((waitMillis() + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND).toInt()
@@ -296,14 +257,13 @@ private fun AlertPane(
             caption = if (waitSeconds > 0) "Wait ${waitSeconds}s" else "PIN to stand down",
             captionTint = if (waitSeconds > 0) Alert else Dim,
             onDigit = { digit ->
-                // Swallowed rather than queued during the wait. Letting the digits land would
-                // spend the attempt the moment the wait ended, on a code typed before it.
+                // Swallowed, not queued, during the wait, so a code typed early cannot spend
+                // the attempt the moment the wait ends.
                 if (waitSeconds == 0) {
                     entry += digit
                     if (entry.length >= PIN_LENGTH) {
-                        // A wrong code leaves the alert standing and buys a longer wait. There
-                        // is no attempt limit: nothing worse remains to trigger, and locking a
-                        // safe user out of their own watch would be the worse failure.
+                        // No attempt limit by design: a wrong code only lengthens the wait, and
+                        // locking a safe user out of their own watch would be worse.
                         if (onEnterPin(entry)) clearing = false
                         entry = ""
                     }
@@ -339,19 +299,9 @@ private fun HoldPad(
                 detectTapGestures(
                     onPress = {
                         onHold()
-                        // true means the finger was genuinely lifted. false means the gesture
-                        // was cancelled, and on a watch that is the system taking the screen:
-                        // an incoming call, a system dialog. That is not the user letting go.
-                        //
-                        // Treating a cancel as a release is how a phone call turns into a
-                        // false alarm: the challenge starts silently behind the call UI and
-                        // breaches ten seconds later, texting the user's emergency contacts
-                        // while they are simply answering their phone. An app that cries wolf
-                        // gets uninstalled, which is the worst failure this one has.
-                        //
-                        // So stay armed. The user is still on watch when they come back, and
-                        // a tap releases normally -- hold() is a no-op once armed, and the
-                        // lift that ends that tap calls release().
+                        // A cancelled gesture (an incoming call, a system dialog) is not a
+                        // release: treating it as one would start a false alarm behind the
+                        // system UI. The hold stays armed, and a later tap releases normally.
                         if (tryAwaitRelease()) {
                             onRelease()
                         }
@@ -364,8 +314,6 @@ private fun HoldPad(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    // Well clear of the bezel: on a round screen the top of the display is
-                    // curved away, and a control flush to it is clipped and hard to hit.
                     .padding(top = 22.dp)
                     .background(color = Key, shape = CircleShape)
                     .clickable(onClick = open)
@@ -390,8 +338,6 @@ private fun HoldPad(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp),
             )
-            // Stated plainly, including the consequence. "Low battery" on its own would not
-            // tell anyone that the alert simply does not happen if the watch dies holding.
             lowBatteryPercent?.let { percent ->
                 Text(
                     text = "Battery $percent%. If the watch dies, no alert is sent.",

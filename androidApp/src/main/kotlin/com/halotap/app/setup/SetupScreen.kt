@@ -39,14 +39,6 @@ import com.halotap.app.escalation.HttpEscalationConfig
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.SettingsStore
 
-/**
- * Onboarding, on the phone because neither watch can do it.
- *
- * Wear OS has no contact picker and watchOS ships no ContactsUI, so choosing who to alert has
- * to happen here. Every change is written through immediately rather than behind a Save
- * button: there is no half-configured state worth modelling, and a user who sets a PIN and
- * closes the app should not find it unset.
- */
 @Composable
 fun SetupScreen(
     store: SettingsStore,
@@ -58,8 +50,7 @@ fun SetupScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            // enableEdgeToEdge draws under the status and navigation bars, so without this
-            // the heading sits behind the clock.
+            // Required: enableEdgeToEdge draws under the system bars.
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(all = 16.dp),
@@ -90,16 +81,8 @@ fun SetupScreen(
 }
 
 /**
- * What the contacts are actually told.
- *
- * Here rather than on Wear OS for the same reason the contacts are: this is prose, and a watch
- * has no sensible way to enter a sentence. The phone stays the only writer, so the field has no
- * second owner to disagree with, and it reaches the watch over the usual settings push. Apple
- * Watch edits its own copy, in its own settings screen; its iPhone app leaves the message alone.
- *
- * The preview is not decoration. The default wording is deliberately clinical and a user
- * replacing it is the point of the feature, but a duress breach appends its warning whatever
- * they wrote, and that must be visible before it is sent rather than discovered afterwards.
+ * The preview is required, not decoration: a duress breach appends its warning to whatever
+ * the user wrote, and that must be visible before it is sent.
  */
 @Composable
 private fun AlertMessageCard(
@@ -107,8 +90,7 @@ private fun AlertMessageCard(
     store: SettingsStore,
     onChanged: () -> Unit,
 ) {
-    // Keyed on the stored value so a change arriving from elsewhere is picked up rather than
-    // leaving a stale draft on screen.
+    // Keyed on the stored value so a stored change replaces a stale draft.
     var draft by remember(settings.alertMessage) {
         mutableStateOf(settings.alertMessage.orEmpty())
     }
@@ -125,8 +107,7 @@ private fun AlertMessageCard(
             )
             OutlinedTextField(
                 value = draft,
-                // Capped here as well as on save, so the counter can never show an over-length
-                // number the user is then silently trimmed down from.
+                // Capped on input too, so the counter never shows a length that save would trim.
                 onValueChange = { draft = it.take(BreachMessages.MAX_CUSTOM_LENGTH) },
                 label = { Text("Your message") },
                 minLines = 3,
@@ -200,8 +181,7 @@ private fun PinCard(settings: HalotapSettings, store: SettingsStore, onChanged: 
             )
             Button(
                 onClick = {
-                    // DisarmSecret validates length and content, so the UI does not restate
-                    // the rules and cannot drift from them.
+                    // DisarmSecret owns the PIN rules; the UI does not restate them.
                     runCatching { DisarmSecret.ofPin(entry) }
                         .onSuccess {
                             store.saveSecret(it)
@@ -329,7 +309,6 @@ private fun EndpointCard(settings: HalotapSettings, store: SettingsStore, onChan
             }
             Button(
                 onClick = {
-                    // The same rules the iPhone applies, from one place in sharedLogic.
                     when (val result = ChannelForm.parse(kind.channel, url, sid, token, from)) {
                         is ChannelFormResult.Valid -> {
                             store.saveHttpConfig(result.config); error = null; onChanged()

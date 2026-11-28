@@ -23,12 +23,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Halotap's real payloads through what WatchConnectivity actually carries: kmpeer's property
- * list, serialised in binary and read back, then applied on the watch.
- *
- * `SettingsSyncTest` proves the rules; this proves they survive the wire. It is the test that
- * would have caught both an `as? Int` version read and a Kotlin-bridged dictionary that
- * serialises to bytes nothing can read back.
+ * Real payloads through kmpeer's property list, serialised in binary and read back, then
+ * applied on the watch.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 class SettingsOverTheWireTest {
@@ -77,8 +73,6 @@ class SettingsOverTheWireTest {
 
     @Test
     fun aFullPayloadSurvivesTheWireToo() {
-        // What a Wear-style sender would put on the same wire: contacts as string arrays, an
-        // empty message, a webhook.
         val phone = HalotapSettings(
             contacts = listOf(EmergencyContact("Ada", "+15550001"), EmergencyContact("Grace", "+15550002")),
             http = HttpEscalationConfig.Webhook("https://example.test/hook"),

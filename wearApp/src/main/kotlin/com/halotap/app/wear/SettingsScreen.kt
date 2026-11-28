@@ -33,20 +33,7 @@ import com.halotap.app.settings.HalotapSettings
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * Changing the codes, and seeing who would be alerted.
- *
- * Reachable only while idle. Armed, the whole screen is a hold target and a stray tap must
- * never open a menu. Until this existed the PIN could never be changed on Wear OS without
- * clearing app data, which for a code people share or have watched over their shoulder is
- * not a rough edge.
- *
- * Contacts are shown but not editable: Wear OS has no contact picker, so they arrive from
- * the phone. Showing them anyway matters — a user with none needs to know a breach currently
- * reaches nobody. The alert message is shown on the same terms and for the same reason: it is
- * prose, there is no sensible way to type it here, and a user should still be able to see what
- * their contacts would actually be told.
- */
+/** Contacts and the alert message are read-only here; the phone sets them. */
 @Composable
 fun SettingsScreen(
     settings: HalotapSettings,
@@ -71,8 +58,6 @@ fun SettingsScreen(
                 )
 
                 is Editing.Pin -> CodeEditor(
-                    // askForDuress is false: the duress code is edited separately here, and
-                    // dragging the user through it on every PIN change would be a trap.
                     flow = remember { PinSetupFlow(askForDuress = false) },
                     firstCaption = "New PIN",
                     onComplete = { done ->
@@ -121,8 +106,6 @@ private fun Overview(
         Text("Settings", color = Amber, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
         if (settings.contacts.isEmpty()) {
-            // A consequence, not a status. "None" alone would not tell anyone that a breach
-            // currently reaches nobody at all.
             Text(
                 text = "No one will be alerted. Add contacts on your phone.",
                 color = Alert,
@@ -138,8 +121,6 @@ private fun Overview(
             )
         }
 
-        // What those contacts would actually be told. Set on the phone, like the contacts
-        // themselves, and shown here so a user can check it without going to find their phone.
         settings.alertMessage?.let { message ->
             Text(
                 text = "\u201c$message\u201d",
@@ -151,9 +132,6 @@ private fun Overview(
         }
 
         if (lastAlert != null) {
-            // Survives standing down, on purpose. The alert screen can be cleared -- with the
-            // PIN, or by force-quitting -- and without this the user would have no way to tell
-            // afterwards whether their contacts were ever told.
             Text(
                 text = "Last alert ${formatWhen(lastAlert.occurredAtMillis)}",
                 color = Alert,
@@ -238,6 +216,5 @@ private fun SettingsButton(label: String, onClick: () -> Unit) {
     }
 }
 
-/** The user's own date and time format: this is read by a person, not parsed. */
 private fun formatWhen(millis: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(millis))

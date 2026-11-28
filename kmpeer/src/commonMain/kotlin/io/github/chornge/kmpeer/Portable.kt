@@ -12,21 +12,16 @@ package io.github.chornge.kmpeer
  * | `List<String>`, `Array<String>`  | `List<String>`  |
  * | `null`                           | key absent      |
  *
- * Integers always arrive as `Long` because Apple's property-list wire format cannot tell an
- * `Int` from a `Long`; normalising both platforms to one answer means a receiver written for
- * one cannot break on the other. Read integers as `(value as? Number)?.toInt()`, or as `Long`.
- *
- * A `null` is dropped rather than sent, because a property list cannot hold one. Absent is the
- * only way to say "nothing" that survives both platforms.
+ * Integers arrive as `Long` on both platforms because a property list cannot tell `Int` from
+ * `Long`; read them as `(value as? Number)?.toInt()` or as `Long`. A `null` is dropped rather
+ * than sent, because a property list cannot hold one.
  */
 object Portable {
 
     /**
      * Validates and normalises a payload for sending.
      *
-     * Throws [IllegalArgumentException] naming the key if a value is not one of the types
-     * above, so the mistake surfaces on the sender's side instead of as a silent loss on the
-     * wire.
+     * Throws [IllegalArgumentException] naming the key if a value is not one of the types above.
      */
     fun outgoing(payload: Map<String, Any?>): Map<String, Any> = buildMap {
         payload.forEach { (key, value) ->
@@ -36,10 +31,8 @@ object Portable {
     }
 
     /**
-     * Normalises what a transport delivered into the shape in the table above.
-     *
-     * Keys that are not strings, and values that are not portable, are dropped: they cannot
-     * have come from [outgoing], so they belong to someone else sharing the transport.
+     * Normalises what a transport delivered into the shape in the table above, dropping
+     * non-string keys and unportable values.
      */
     fun incoming(raw: Map<*, *>): Map<String, Any?> = buildMap {
         raw.forEach { (key, value) ->

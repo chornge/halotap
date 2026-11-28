@@ -5,12 +5,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 
 /**
- * Runs a suspending test body without pulling kotlinx-coroutines into a module that
- * otherwise has no dependencies at all.
- *
- * Every channel under test completes without really suspending, so driving the coroutine
- * to completion needs nothing more than the stdlib. The [check] makes that assumption
- * loud: if a test ever does suspend for real, this fails rather than passing vacuously.
+ * Runs a suspending test body without kotlinx-coroutines. Only for bodies that never really
+ * suspend; the [check] fails rather than passing vacuously if one does.
  */
 internal fun runTest(block: suspend () -> Unit) {
     var completed = false

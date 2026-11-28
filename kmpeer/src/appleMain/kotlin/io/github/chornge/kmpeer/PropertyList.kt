@@ -19,24 +19,14 @@ import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dictionaryWithDictionary
 
 /**
- * A payload as a property list, which is all WatchConnectivity will carry.
+ * A payload as the property list WatchConnectivity carries, after [Portable.outgoing].
  *
- * **The dictionary is built by Foundation, not by Kotlin.** Two Kotlin/Native bridging
- * behaviours each corrupt a payload silently, and only in the *binary* property-list format
- * the wire uses -- XML serialisation of the same values looks perfect:
+ * Throws [IllegalArgumentException] if a value is not portable.
  *
- * 1. A Kotlin `Map` or `List` handed to Objective-C arrives as a bridging wrapper, and a binary
- *    property list written from one cannot be read back at all.
- * 2. Every `NSNumber` that passes through Kotlin, even `kCFBooleanTrue` itself, comes back out
- *    as Kotlin/Native's own `NSNumber` subclass. The property-list writer recognises a Boolean
- *    only by its CoreFoundation type, so a Kotlin-held `true` is written as the integer 1.
- *
- * So the payload is encoded as JSON -- whose value types are exactly [Portable]'s -- and
- * `NSJSONSerialization` makes the dictionary, with genuine CoreFoundation Booleans and numbers
- * that never cross into Kotlin. `PropertyListTest` pins both behaviours.
- *
- * Public so an app can test its payloads against real property-list serialisation without a
- * paired watch.
+ * The dictionary is built by `NSJSONSerialization`, not by Kotlin. Two Kotlin/Native bridging
+ * behaviours silently corrupt the *binary* property-list format (XML looks fine): a bridged
+ * Kotlin `Map` or `List` cannot be read back, and any `NSNumber` that passes through Kotlin
+ * loses its CoreFoundation Boolean type, so `true` is written as the integer 1.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 fun Portable.toPropertyList(payload: Map<String, Any?>): Map<Any?, *> = memScoped {
@@ -50,11 +40,8 @@ fun Portable.toPropertyList(payload: Map<String, Any?>): Map<Any?, *> = memScope
 }
 
 /**
- * The whole application context with [path] set to [payload], as a real `NSDictionary`.
- *
- * Apple keeps one context per app, so every other path already in [existing] is carried along
- * unchanged. Public for the same reason as [toPropertyList]: it is exactly what goes on the
- * wire. [payload] must come from [toPropertyList].
+ * The whole application context with [path] set to [payload], as an `NSDictionary`; every
+ * other path in [existing] is kept. [payload] must come from [toPropertyList].
  */
 fun Portable.contextWith(existing: Map<Any?, *>, path: String, payload: Map<Any?, *>): Map<Any?, *> =
     NSDictionary.dictionaryWithDictionary(HashMap<Any?, Any?>(existing).apply { put(path, payload) })
@@ -62,8 +49,7 @@ fun Portable.contextWith(existing: Map<Any?, *>, path: String, payload: Map<Any?
 /**
  * Property-list values that arrived over WatchConnectivity, as a payload in [Portable]'s shape.
  *
- * A property list stores a Boolean as a number, so the number's encoding is what tells the two
- * apart: a Boolean reports `c` (or `B`), floating point `f` or `d`, anything else is an integer.
+ * A property list stores a Boolean as an `NSNumber`; only its `objCType` tells the two apart.
  */
 @OptIn(ExperimentalForeignApi::class)
 fun Portable.fromPropertyList(raw: Map<Any?, *>): Map<String, Any?> =
@@ -78,12 +64,11 @@ fun Portable.fromPropertyList(raw: Map<Any?, *>): Map<String, Any?> =
         },
     )
 
-/** A [Portable.outgoing] payload as a JSON object. Only its value types need handling. */
 private fun Map<String, Any>.toJson(): String = entries.joinToString(",", "{", "}") { (key, value) ->
     key.jsonString() + ":" + when (value) {
         is String -> value.jsonString()
         is Boolean, is Long -> value.toString()
-        // Kotlin always writes a decimal point or an exponent, so Foundation reads a double back.
+        // Always has a decimal point or an exponent, so Foundation reads a double back.
         is Double -> value.toString()
         is List<*> -> value.joinToString(",", "[", "]") { (it as String).jsonString() }
         else -> error("unhandled portable value for \"$key\": ${value::class.simpleName}")

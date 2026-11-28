@@ -1,12 +1,8 @@
 import SwiftUI
 import SharedLogic
 
-/// Changing the PIN, or setting a duress code, after first run.
-///
-/// Drives the same `PinSetupFlow` as setup, so a PIN change is confirmed twice and a duress
-/// code is still refused when it matches the PIN. Until this existed neither could ever be
-/// changed without deleting the app — which for a code people share, forget, or have
-/// watched over their shoulder is not a rough edge.
+/// Changing the PIN, or setting a duress code, after first run. Drives the same `PinSetupFlow`
+/// as setup, so a PIN change is confirmed twice and a duress code matching the PIN is refused.
 struct CodeEditorView: View {
 
     enum Mode: Identifiable {

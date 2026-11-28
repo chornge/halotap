@@ -5,20 +5,10 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
 }
 
-// kmpeer — pronounced "compeer": an equal or close companion.
-//
-// Latest-state sync between a phone app and its watch app: the Wearable Data Layer on Android
-// and WatchConnectivity on Apple, behind one Kotlin API. It lives in Halotap's repo until it
-// has proven itself on both platforms, so it must never import com.halotap.* -- extracting it
-// is meant to be a move, not a rewrite.
-//
-// Deliberately free of third-party dependencies, kotlinx-coroutines included: `suspend` is
-// stdlib, and every platform callback here maps onto a continuation directly. The one
-// dependency is the platform's own transport, play-services-wearable, on Android.
+// A standalone library: it must never import com.halotap.*, and takes no third-party
+// dependencies (kotlinx-coroutines included) beyond the platform transport.
 kotlin {
-    // iOS for the phone side and watchOS for the watch side, each with the same simulator
-    // pair: arm64 for Apple Silicon hosts, x64 for Intel ones (deprecated, but it is what
-    // this project is developed on).
+    // The deprecated x64 simulator targets serve Intel hosts.
     iosArm64()
     iosSimulatorArm64()
     iosX64()

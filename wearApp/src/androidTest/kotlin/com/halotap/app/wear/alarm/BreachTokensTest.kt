@@ -7,14 +7,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Which breach is open, and which has been dealt with.
- *
- * Three unrelated things read these two numbers -- the coordinator, the escalation worker and
- * the boot receiver -- and they are what stops one breach being escalated twice and what tells
- * the user the watch died mid-walk. The Apple Watch side has had `BreachTokensTests.swift`
- * since this existed; the Wear side had nothing.
- */
 class BreachTokensTest {
 
     private val context: Context
@@ -39,15 +31,12 @@ class BreachTokensTest {
     @Test
     fun anOpenedBreachIsReadableByEveryoneElse() {
         tokens().open(token = 12_345)
-        // A separate instance on purpose: the worker and the boot receiver each build their
-        // own, in different processes, and must see what the coordinator wrote.
+        // A separate instance on purpose: every reader builds its own.
         assertEquals(12_345L, tokens().openToken())
     }
 
     @Test
     fun handlingABreachDoesNotCloseIt() {
-        // The alert screen still needs an open token to match the worker's summary against,
-        // and the boot receiver distinguishes the two to tell a power loss from a disarm.
         tokens().open(token = 500)
         tokens().markHandled(token = 500)
 
@@ -57,8 +46,6 @@ class BreachTokensTest {
 
     @Test
     fun disarmingClosesTheBreachWithoutMarkingItHandled() {
-        // Without the clear, the next boot would read an open token with nothing handled and
-        // announce a power loss after an ordinary disarm.
         tokens().open(token = 700)
         tokens().clearOpen()
 
@@ -82,8 +69,6 @@ class BreachTokensTest {
 
     @Test
     fun theStoreIsIsolatedFromTheAppsRealOne() {
-        // Guards the test itself: a default-named store would have these cases trampling the
-        // state a real session left behind on the device.
         tokens().open(token = 999)
         assertEquals(0L, BreachTokens(context, "halotap.breaches.someoneelse").openToken())
     }

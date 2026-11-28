@@ -17,15 +17,8 @@ import com.halotap.app.wear.R
 /**
  * Tells the user when the watch died with a session still open.
  *
- * A watch running out of battery mid-walk is the most ordinary failure this app has, and it
- * used to be completely silent: no alert went out, and on charging the app came back to Idle
- * with nothing to say it had stopped watching. Someone could believe they were covered for an
- * entire walk and never learn otherwise.
- *
- * It deliberately does **not** escalate. A boot can happen hours later, and texting somebody's
- * emergency contacts about a walk that ended last night is how an app teaches people to ignore
- * it. Scheduled alarms do not survive a reboot either, so there is nothing left to resume —
- * only something to admit.
+ * Deliberately does not escalate: a boot can come hours after the walk ended, and scheduled
+ * alarms do not survive a reboot, so there is nothing to resume.
  */
 class BootReceiver : BroadcastReceiver() {
 
@@ -47,8 +40,7 @@ class BootReceiver : BroadcastReceiver() {
             notify(context.applicationContext)
         }
 
-        // Cleared either way, so the notice is shown once rather than at every boot. The
-        // marker would be rejected as pre-reboot anyway; this just stops it lingering.
+        // Cleared either way, so the notice is shown once rather than at every boot.
         markers.save(sinceMillis = null)
         tokens.clearOpen()
     }
@@ -91,6 +83,6 @@ class BootReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "HalotapBoot"
         const val CHANNEL = "halotap.interrupted"
-        const val NOTIFICATION_ID = 0x4854 // "HT"
+        const val NOTIFICATION_ID = 0x4854
     }
 }

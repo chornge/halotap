@@ -1,9 +1,7 @@
 package com.halotap.app.escalation
 
-/** Statuses that mean the request was accepted. Shared so the platform posters agree. */
 internal val HTTP_SUCCESS: IntRange = 200..299
 
-/** A minimal HTTP POST, implemented per platform. */
 interface HttpPoster {
     suspend fun post(
         url: String,
@@ -17,15 +15,8 @@ sealed interface HttpPostResult {
     data class TransportFailure(val reason: String) : HttpPostResult
 }
 
-/**
- * Where a user's own escalation should go.
- *
- * Two shapes rather than one free-form request, because they are the two things people
- * actually have: a endpoint they control, or a Twilio account.
- */
 sealed interface HttpEscalationConfig {
 
-    /** POST a JSON description of the breach to an endpoint the user controls. */
     data class Webhook(
         val url: String,
         val headers: Map<String, String> = emptyMap(),
@@ -35,7 +26,6 @@ sealed interface HttpEscalationConfig {
         }
     }
 
-    /** Send one SMS per contact through the user's own Twilio account. */
     data class Twilio(
         val accountSid: String,
         val authToken: String,
@@ -52,14 +42,7 @@ sealed interface HttpEscalationConfig {
     }
 }
 
-/**
- * The bring-your-own channel.
- *
- * This is additive: it runs alongside the platform's own channel rather than replacing it,
- * so a typo in a webhook URL costs a redundant alert, never the alarm itself. With no
- * [config] it reports [EscalationOutcome.NotConfigured], which the [Escalator] treats as a
- * non-event.
- */
+/** The bring-your-own channel; it runs alongside the platform's own, never in place of it. */
 class HttpEscalationChannel(
     private val poster: HttpPoster,
     private val config: HttpEscalationConfig? = null,
@@ -86,9 +69,8 @@ class HttpEscalationChannel(
     }
 
     /**
-     * One request per contact, because Twilio's Messages endpoint sends to a single
-     * recipient. Every contact is attempted even after one fails: a breach should not stop
-     * alerting the second person because the first number was mistyped.
+     * One request per contact, since Twilio's Messages endpoint takes a single recipient. Every
+     * contact is attempted even after one fails.
      */
     private suspend fun postTwilio(
         config: HttpEscalationConfig.Twilio,
@@ -113,8 +95,7 @@ class HttpEscalationChannel(
             when (val outcome = poster.post(config.messagesUrl, headers, body).toOutcome()) {
                 is EscalationOutcome.Delivered -> delivered++
                 is EscalationOutcome.Failed -> failures += "${contact.name}: ${outcome.reason}"
-                // Neither can arise from an HTTP response, which is always one of the three
-                // above; present because the `when` is exhaustive over the sealed type.
+                // Unreachable from an HTTP response; listed for exhaustiveness.
                 is EscalationOutcome.NotConfigured, is EscalationOutcome.Unconfirmed -> Unit
             }
         }
@@ -186,7 +167,7 @@ internal fun formEncode(value: String): String = buildString {
     }
 }
 
-/** Base64, written out rather than pulled in, to keep this module dependency-free. */
+/** Hand-written to keep this module dependency-free. */
 @Suppress("MagicNumber") // Bit offsets and masks; naming them would obscure the algorithm.
 internal fun base64(value: String): String {
     val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

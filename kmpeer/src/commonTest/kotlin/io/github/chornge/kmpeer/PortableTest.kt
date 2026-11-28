@@ -32,7 +32,6 @@ class PortableTest {
 
     @Test
     fun anEmptyListSurvivesBecauseEmptyIsNotAbsent() {
-        // A receiver that treats "absent" as "not mine" and "empty" as "cleared" depends on this.
         assertEquals(emptyList<String>(), Portable.outgoing(mapOf("names" to emptyArray<String>()))["names"])
     }
 

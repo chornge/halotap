@@ -1,20 +1,13 @@
 import SwiftUI
 
-/// Four digits are the PIN length everywhere, shared so setup and disarm cannot disagree.
 let pinLength = 4
 
-/// The digit pad, shared by disarming and by first-run setup.
-///
-/// `caption` carries whatever the caller needs to say above the keys — attempts remaining
-/// when disarming, the step when setting up — because the keys themselves are identical
-/// either way and a second near-copy of this would drift. The Wear app has the same split
-/// for the same reason.
+/// The digit pad, shared by disarming and by setup.
 struct PinKeypad: View {
     let entry: String
     let caption: String
     let captionTint: Color
-    /// How much of the disarm window is left, 1.0 down to 0.0. Nil everywhere there is no
-    /// deadline, which is every use of this pad except the challenge itself.
+    /// The disarm window left, 1.0 down to 0.0; nil where there is no deadline.
     var remainingFraction: (() -> Double)?
     let onDigit: (Character) -> Void
     let onBackspace: () -> Void
@@ -27,10 +20,8 @@ struct PinKeypad: View {
                 .foregroundColor(.orange)
 
             if let remainingFraction {
-                // Redrawn from the clock rather than animated towards a target, so the bar
-                // cannot drift away from the deadline the session will actually breach on.
-                // Capped well below the display's rate: a 10-second drain reads as smooth at
-                // 20fps, and this runs while the watch is awake and the user is typing.
+                // Redrawn from the clock, not animated, so the bar cannot drift from the real
+                // deadline. 20fps is smooth enough for the drain.
                 TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { _ in
                     CountdownBar(fraction: remainingFraction())
                 }
@@ -68,16 +59,10 @@ struct PinKeypad: View {
     }
 }
 
-/// How much of the disarm window is left, as a bar that drains left to right.
-///
-/// Deliberately not a number. A ticking "7, 6, 5" reads as a threat and is harder to take in
-/// at a glance in the dark than a length, and the exact second is not what the user needs —
-/// whether there is time to finish typing is. It turns red near the end so the state is
-/// legible from colour alone. The Wear app draws the same bar for the same reasons.
+/// Deliberately a bar, not a seconds count: a length is easier to take in at a glance.
 private struct CountdownBar: View {
     let fraction: Double
 
-    /// Below this much of the window left, the countdown turns red.
     private static let lowTime = 0.3
 
     var body: some View {

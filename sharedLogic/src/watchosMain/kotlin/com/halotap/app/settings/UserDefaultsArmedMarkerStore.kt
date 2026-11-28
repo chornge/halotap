@@ -3,15 +3,10 @@ package com.halotap.app.settings
 import platform.Foundation.NSUserDefaults
 
 /**
- * The armed marker in NSUserDefaults.
+ * The armed marker in NSUserDefaults, not the Keychain: it is a clock reading, not a secret.
  *
- * Stored as a Double rather than an integer on purpose. `NSInteger` is 32-bit on arm64_32,
- * which every Apple Watch since Series 4 is, and a monotonic millisecond clock overflows that
- * in about 24 days of uptime. A Double is 64-bit everywhere and represents integers exactly
- * well past any plausible uptime.
- *
- * Not the Keychain, for the same reason the Android side is not the Keystore: this is written
- * the instant a user presses and holds, and it is a clock reading rather than a secret.
+ * Stored as a Double: `NSInteger` is 32-bit on arm64_32, and a millisecond clock overflows that in
+ * about 24 days of uptime.
  */
 class UserDefaultsArmedMarkerStore(
     private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults,

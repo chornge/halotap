@@ -22,7 +22,6 @@ class HalotapSettingsTest {
 
     @Test
     fun aSecretAloneIsEnoughToArm() {
-        // Arming with nobody to call is a legitimate choice, so contacts must not gate setup.
         val settings = HalotapSettings(secret = DisarmSecret.ofPin("4821"))
         assertTrue(settings.isConfigured)
         assertFalse(settings.canEscalate)

@@ -3,9 +3,9 @@ package io.github.chornge.kmpeer
 import com.google.android.gms.wearable.DataMap
 
 /**
- * A payload as a [DataMap], after [Portable.outgoing] has validated and normalised it.
+ * A payload as a [DataMap], validated and normalised by [Portable.outgoing].
  *
- * Public so an app can test what it sends against a real `DataMap` without a paired device.
+ * Throws [IllegalArgumentException] if a value is not portable.
  */
 fun Map<String, Any?>.toDataMap(): DataMap = DataMap().also { map ->
     Portable.outgoing(this).forEach { (key, value) ->
@@ -15,7 +15,6 @@ fun Map<String, Any?>.toDataMap(): DataMap = DataMap().also { map ->
             is Long -> map.putLong(key, value)
             is Double -> map.putDouble(key, value)
             is List<*> -> map.putStringArray(key, value.map { it as String }.toTypedArray())
-            // Portable.outgoing returns nothing else; reaching this is a bug in kmpeer.
             else -> error("unhandled portable value for \"$key\": ${value::class.simpleName}")
         }
     }

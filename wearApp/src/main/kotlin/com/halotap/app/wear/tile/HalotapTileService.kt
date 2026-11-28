@@ -22,20 +22,8 @@ import com.halotap.app.wear.MainActivity
 /**
  * One swipe from the watch face to the hold screen.
  *
- * The app was only reachable through the launcher, which means scrolling a grid of icons in the
- * dark at the moment somebody has decided to walk home a different way. A tile sits one swipe
- * from the face. It is the difference between the app being used and the app being the thing
- * you wish you had opened.
- *
- * **It deliberately shows no state.** A tile that said ON WATCH would be the most useful thing
- * on this screen and the most dangerous: the system decides when a tile is re-rendered, not
- * this app, so the only guarantee is that whatever it says was true at some point. A watch
- * face claiming a session is live when it ended twenty minutes ago is a lie in the exact place
- * a user would rely on it, and they would have no way to tell. The app itself is the only
- * honest answer to "am I covered", so the tile's whole job is to get there quickly.
- *
- * That is also why there is no freshness interval: nothing here goes stale, because nothing
- * here is a fact about the session.
+ * Deliberately shows no session state: the system, not this app, decides when a tile is
+ * re-rendered, so any status shown could be stale exactly where the user would rely on it.
  */
 class HalotapTileService : TileService() {
 
@@ -43,21 +31,13 @@ class HalotapTileService : TileService() {
         requestParams: RequestBuilders.TileRequest,
     ): ListenableFuture<TileBuilders.Tile> = immediate(tile(packageName))
 
-    /** No images, so this is an empty set at a fixed version rather than absent. */
     override fun onTileResourcesRequest(
         requestParams: RequestBuilders.ResourcesRequest,
     ): ListenableFuture<ResourceBuilders.Resources> = immediate(
         ResourceBuilders.Resources.Builder().setVersion(RESOURCES_VERSION).build(),
     )
 
-    /**
-     * A future that is already finished, because nothing here is computed asynchronously.
-     *
-     * `CallbackToFutureAdapter` rather than `ResolvableFuture`, which is the shorter spelling
-     * and is annotated `@RestrictTo(LIBRARY_GROUP_PREFIX)`: AndroidX-internal, and Android lint
-     * refuses it from app code. The tag is what shows up if one of these is ever left pending,
-     * which these cannot be.
-     */
+    /** `CallbackToFutureAdapter`, not `ResolvableFuture`: that one is `@RestrictTo`. */
     private fun <T : Any> immediate(value: T): ListenableFuture<T> =
         CallbackToFutureAdapter.getFuture { completer ->
             completer.set(value)
@@ -66,22 +46,12 @@ class HalotapTileService : TileService() {
 
     internal companion object {
 
-        /** Bumped only when the images change, and there are none. */
+        /** Bump whenever the tile's resources change. */
         const val RESOURCES_VERSION = "1"
 
-        /** Identifies the tap in the tile's own protocol; this tile has only the one. */
         const val CLICK_ID = "open"
 
-        /**
-         * Everything the system is handed, built from the package name and nothing else.
-         *
-         * A function rather than inline in [onTileRequest] so that a test can have it. The
-         * obvious route, `TestTileClient`, turns out to be unusable here: both its constructors
-         * take a live `TileService`, and it drives one through a Robolectric service controller,
-         * which cannot run in an instrumented test. `onTileRequest` is `protected abstract`, so
-         * it cannot be called from a test either without opening this class up for no other
-         * reason. What is left untested is the single expression that delegates to this.
-         */
+        /** Separate from the protected [onTileRequest] so an instrumented test can call it. */
         internal fun tile(packageName: String): TileBuilders.Tile =
             TileBuilders.Tile.Builder()
                 .setResourcesVersion(RESOURCES_VERSION)
@@ -100,16 +70,7 @@ class HalotapTileService : TileService() {
                 )
                 .build()
 
-        /**
-         * The whole tile is the target.
-         *
-         * A small button would be the conventional shape and the wrong one here. The point is
-         * to be hit without being aimed at, by someone walking, in the dark, possibly already
-         * worried, so the tappable area is every pixel of it.
-         *
-         * Colours come from [Ink], [Amber] and [Dim] rather than being written out again, so
-         * the tile cannot drift away from the screen it leads to. Same module, same values.
-         */
+        /** The whole tile is the tap target, so it can be hit without aiming. */
         internal fun wayIn(packageName: String): LayoutElementBuilders.LayoutElement =
             LayoutElementBuilders.Box.Builder()
                 .setWidth(expand())

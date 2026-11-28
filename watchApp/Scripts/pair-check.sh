@@ -1,18 +1,13 @@
 #!/bin/bash
 #
-# The iPhone -> Apple Watch path end to end, on a paired pair of simulators: the iPhone app
-# saves a channel, it crosses WatchConnectivity, and the watch app applies it into its Keychain
-# and still has it after a relaunch.
-#
-# Two phases -- clear, then set -- so a channel left over from an earlier run cannot pass it.
-# Each phase waits for the watch to log that it applied the payload, then relaunches the watch
-# app and waits for it to report what its Keychain holds. Debug builds only: both apps' log
-# lines and the iPhone's -halotapSaveChannel hook are compiled out of Release.
+# On paired simulators: the iPhone app saves a channel, it crosses WatchConnectivity, and the
+# watch holds it in its Keychain across a relaunch. Clears first so a channel left from an
+# earlier run cannot pass. Debug builds only: the log lines and -halotapSaveChannel hook are
+# compiled out of Release.
 #
 #   pair-check.sh <HalotapPhone.app> [phone-udid] [watch-udid]
 #
-# Without udids it uses the first connected pair. Create one with
-#   xcrun simctl pair <watch-udid> <phone-udid>
+# Without udids it uses the first connected pair.
 set -euo pipefail
 
 PHONE_APP=$1
@@ -44,7 +39,6 @@ xcrun simctl install "$WATCH" "$PHONE_APP/Watch/Halotap.app"
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
-# Waits until the watch logs $2 after time $1.
 await_watch() {
   local since=$1 wanted=$2 waited=0
   while [ "$waited" -lt "$TIMEOUT" ]; do

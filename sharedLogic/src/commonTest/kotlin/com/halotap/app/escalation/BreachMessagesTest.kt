@@ -6,13 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The text that leaves the watch.
- *
- * Worth its own tests because it is the only part of this app a stranger ever reads, and it is
- * read once, by someone who has just been told that a person they care about may be in
- * trouble. There is no second attempt at being understood.
- */
 class BreachMessagesTest {
 
     private val custom = "This is Dana. I walk home past the station. Call me before anyone else."
@@ -26,8 +19,6 @@ class BreachMessagesTest {
 
     @Test
     fun aBlankMessageIsNotAMessage() {
-        // A user who empties the box means "go back to the default", not "send nothing". Sending
-        // whitespace to someone's emergency contacts would be the worst reading of that.
         listOf("", "   ", "\n\t ").forEach { blank ->
             assertNull(BreachMessages.sanitize(blank))
             assertEquals(
@@ -46,10 +37,6 @@ class BreachMessagesTest {
 
     @Test
     fun aDuressBreachAlwaysCarriesTheDuressWarning() {
-        // The one place the user's wording is added to rather than used as written. That
-        // sentence is an instruction to the reader -- do not call them back expecting a normal
-        // conversation -- which they cannot infer and the user cannot be relied on to have
-        // thought of while writing calmly, months earlier.
         val sent = BreachMessages.forBreach(BreachReason.DURESS, custom)
         assertTrue(sent.startsWith(custom), sent)
         assertTrue(sent.endsWith(BreachMessages.DURESS_WARNING), sent)
@@ -57,7 +44,6 @@ class BreachMessagesTest {
 
     @Test
     fun theDefaultDuressWordingCarriesTheSameWarning() {
-        // Or the guarantee above would hold only for users who wrote their own message.
         assertTrue(
             BreachMessages.default(BreachReason.DURESS).endsWith(BreachMessages.DURESS_WARNING),
         )
@@ -80,8 +66,6 @@ class BreachMessagesTest {
 
     @Test
     fun surroundingWhitespaceIsTakenOffBeforeItIsStored() {
-        // So the stored value is already the value that will be sent, and the preview the
-        // editors show cannot disagree with what the contacts get.
         assertEquals(custom, BreachMessages.sanitize("  $custom\n"))
     }
 
@@ -91,16 +75,11 @@ class BreachMessagesTest {
         val stored = BreachMessages.sanitize(tooLong)
 
         assertEquals(BreachMessages.MAX_CUSTOM_LENGTH, stored?.length)
-        // Cut rather than rejected on purpose: this runs on a watch where the text arrived by
-        // dictation, and refusing the whole thing at the moment of saving would be worse than
-        // keeping what fits. Both editors show the count and preview what survives.
         assertTrue(tooLong.startsWith(stored!!))
     }
 
     @Test
     fun theDuressWarningStillFitsBesideTheLongestMessage() {
-        // The limit is chosen so a custom message plus the appended warning stays inside two
-        // concatenated SMS segments. If either grows past the other, this is what notices.
         val longest = "a".repeat(BreachMessages.MAX_CUSTOM_LENGTH)
         val sent = BreachMessages.forBreach(BreachReason.DURESS, longest)
 

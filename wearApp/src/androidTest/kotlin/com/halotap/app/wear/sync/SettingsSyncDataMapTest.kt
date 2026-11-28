@@ -18,12 +18,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The sync payload through a real Wearable `DataMap`, not a hand-made map.
- *
- * `SettingsSyncTest` in commonTest proves the encoding; this proves it survives the container
- * it actually travels in. A `putStringArray` that comes back as something the receiver does
- * not read -- or a version that comes back as a Long where an Int was expected -- would pass
- * every unit test and still leave the watch with no contacts.
+ * The sync payload through a real Wearable `DataMap`, not a hand-made map: the container can
+ * change value types in ways a plain map would not.
  */
 class SettingsSyncDataMapTest {
 
@@ -40,10 +36,6 @@ class SettingsSyncDataMapTest {
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    /**
-     * Exactly what crosses the Data Layer: kmpeer's own conversion into a real `DataMap` on the
-     * phone, and back out of it on the watch.
-     */
     private fun publish(settings: HalotapSettings, stamp: Long = 1L): Map<String, Any?> =
         SettingsSync.encode(settings, stamp).toDataMap().toPayload()
 
@@ -65,8 +57,6 @@ class SettingsSyncDataMapTest {
 
     @Test
     fun aWatchThatReceivesContactsCanEscalate() {
-        // The claim the whole feature exists to make true. Before sync, this was false on
-        // every watch: nothing could put contacts there, so a breach reached nobody.
         assertFalse(store().load().canEscalate)
 
         SettingsSync.apply(
@@ -93,10 +83,6 @@ class SettingsSyncDataMapTest {
 
     @Test
     fun aDuressCodeOnTheWatchSurvivesARealDataMapRoundTrip() {
-        // The commonTest suite proves the encoding leaves the duress code alone. This proves
-        // it through the container it actually travels in -- including that a `DataMap` with no
-        // duress key cannot arrive as one that clears the field, which is how the watch used
-        // to lose a code the user had set on it.
         store().saveDuressSecret(DisarmSecret.ofPin("5150"))
 
         SettingsSync.apply(

@@ -7,10 +7,9 @@ import com.google.android.gms.wearable.WearableListenerService
 
 /**
  * Receives payloads published by [DataLayerLink] on the other device, even while the app is
- * closed: the Data Layer starts this service's process to deliver.
+ * closed.
  *
- * Subclass it and declare the subclass in the manifest with the Data Layer's intent filter,
- * narrowed to the paths it handles:
+ * Subclass it and declare the subclass in the manifest, narrowed to the paths it handles:
  *
  * ```xml
  * <service android:name=".SettingsReceiver" android:exported="true">
@@ -21,14 +20,13 @@ import com.google.android.gms.wearable.WearableListenerService
  * </service>
  * ```
  *
- * Deletions are not delivered: a path that should become empty is published as an empty or
- * different payload, never removed.
+ * Deleted data items are not delivered.
  */
 abstract class PeerListenerService : WearableListenerService() {
 
     /**
-     * Called for each payload that arrived, on the service's background thread rather than
-     * the main thread, so blocking work such as a disk write is fine here. Must be idempotent.
+     * Called for each arriving payload on the service's background thread, so blocking work is
+     * fine. Must be idempotent.
      */
     abstract fun onReceive(path: String, payload: Map<String, Any?>)
 

@@ -2,12 +2,8 @@ import XCTest
 import SharedLogic
 @testable import Halotap
 
-/// Clearing an alert, driven across the Kotlin-to-Swift bridge the way the view drives it.
-///
-/// The shared tests already pin the rule. This pins the *call*: Kotlin default arguments do
-/// not cross into Swift, so a signature that looks right in `commonMain` can arrive here
-/// missing a parameter or defaulted to something else. That has already caused three bugs in
-/// this app, and this particular call decides whether an attacker can clear the evidence.
+/// Clearing an alert, called across the Kotlin-to-Swift bridge the way the view calls it:
+/// Kotlin default arguments do not cross into Swift, so the call itself needs pinning.
 final class StandDownBridgeTests: XCTestCase {
 
     private func breachedSession(
@@ -42,7 +38,7 @@ final class StandDownBridgeTests: XCTestCase {
     }
 
     func testTheDuressCodeDoesNotClearTheAlert() {
-        // Whoever forced the duress code out of the user must not be able to tidy up with it.
+        // Whoever forced the duress code out of the user must not be able to clear the alert.
         let session = breachedSession()
         XCTAssertTrue(session.clearBreach(entry: "9876", nowMillis: 100) is StandbyStateBreached)
     }
@@ -54,8 +50,7 @@ final class StandDownBridgeTests: XCTestCase {
     }
 
     func testAWrongCodeBuysAGrowingWait() {
-        // Four digits is ten thousand guesses. The wait is what stops someone with the watch
-        // and an evening from clearing the alert and the sign that it happened.
+        // The wait is what stops the four-digit stand-down being brute-forced.
         let session = breachedSession()
         _ = session.clearBreach(entry: "0000", nowMillis: 100)
         XCTAssertEqual(session.standDownDelayMillis(nowMillis: 100), 2_000)
@@ -65,13 +60,7 @@ final class StandDownBridgeTests: XCTestCase {
         XCTAssertTrue(session.clearBreach(entry: "1234", nowMillis: 2_200) is StandbyStateIdle)
     }
 
-    // MARK: - The penalty outliving the session
-
     func testTheWaitSurvivesTheSessionThatEarnedIt() {
-        // The reason the penalty moved out of StandbySession's fields. A force-quit rebuilt
-        // the session with the counter at zero, so the wait guarding the alert record could
-        // be reset as fast as the app could be relaunched -- and on watchOS the crown
-        // suspends rather than quits, so relaunching is the ordinary way to leave the app.
         let penalties = InMemoryStandDownPenaltyStore(failures: 0, readyAtMillis: 0)
 
         _ = breachedSession(penalties: penalties).clearBreach(entry: "0000", nowMillis: 100)
@@ -82,9 +71,6 @@ final class StandDownBridgeTests: XCTestCase {
     }
 
     func testTheUserDefaultsStoreRoundTripsAcrossTheBridge() {
-        // watchOS-specific, so no Kotlin test reaches it. Both values are stored as Doubles
-        // rather than through setInteger, because NSInteger is 32-bit on arm64_32 and 64-bit
-        // on the simulator -- so this is also the only place the choice is exercised.
         let suite = "halotap.tests.standdown"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
@@ -96,15 +82,13 @@ final class StandDownBridgeTests: XCTestCase {
 
         store.save(failures: 3, readyAtMillis: 8_000)
 
-        // A second instance over the same defaults, which is what a relaunch produces.
         let reopened = UserDefaultsStandDownPenaltyStore(defaults: defaults)
         XCTAssertEqual(reopened.loadFailures(), 3)
         XCTAssertEqual(reopened.loadReadyAtMillis(), 8_000)
     }
 
     func testADeadlineFromBeforeARebootIsNotHonoured() {
-        // The stored deadline is a monotonic reading, which restarts near zero on reboot.
-        // Read literally, last boot's value would lock the user out of their own alert screen.
+        // Monotonic readings restart on reboot, so a stored value far above now is from last boot.
         XCTAssertEqual(
             StandbySession.companion.standDownReadyAt(
                 storedReadyAtMillis: 9_000_000,

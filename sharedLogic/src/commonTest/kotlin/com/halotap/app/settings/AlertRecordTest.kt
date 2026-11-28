@@ -20,8 +20,6 @@ class AlertRecordTest {
 
     @Test
     fun aDetailContainingTheSeparatorSurvives() {
-        // The worker's own summary is "sms=delivered, http=not-configured" today, but it is
-        // free text from the escalation layer and must not be able to corrupt the record.
         val awkward = record.copy(detail = "sms=delivered|http=failed|retrying")
 
         assertEquals(awkward, AlertRecords.decode(AlertRecords.encode(awkward)))
@@ -56,8 +54,6 @@ class AlertRecordTest {
         store.saveLastAlert(record)
         assertEquals(record, store.loadLastAlert())
 
-        // Changing any other setting must not disturb it: standing down rewrites nothing here,
-        // and that is the whole point of the record.
         store.saveSecret(null)
         assertEquals(record, store.loadLastAlert())
     }
