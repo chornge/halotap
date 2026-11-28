@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.halotap.app.CodeGate
+import com.halotap.app.escalation.BreachReach
 import com.halotap.app.settings.AndroidArmedMarkerStore
 import com.halotap.app.settings.AndroidStandDownPenaltyStore
 import com.halotap.app.settings.ArmedMarkerStore
@@ -20,6 +21,8 @@ import com.halotap.app.settings.KeystoreSettingsStore
 import com.halotap.app.settings.SettingsStore
 import com.halotap.app.settings.StandDownPenaltyStore
 import com.halotap.app.wear.alarm.BreachCoordinator
+import com.halotap.app.wear.alarm.WatchRadio
+import com.halotap.app.wear.sync.PhoneCapability
 import com.halotap.app.wear.sync.SettingsCatchUp
 
 /**
@@ -78,9 +81,19 @@ class MainActivity : ComponentActivity() {
             } else {
                 var showingSettings by remember { mutableStateOf(false) }
                 if (showingSettings) {
+                    // The phone's last word on whether it may text for this watch; null until read.
+                    var phoneTexts by remember { mutableStateOf<Boolean?>(null) }
+                    LaunchedEffect(Unit) { phoneTexts = PhoneCapability.read(applicationContext) }
+
                     SettingsScreen(
                         settings = settings,
                         lastAlert = store.loadLastAlert(),
+                        reach = BreachReach.wearOs(
+                            contactCount = settings.contacts.size,
+                            watchTexts = WatchRadio.canText(applicationContext),
+                            phoneTexts = phoneTexts,
+                            channel = settings.http,
+                        ),
                         codeGate = remember(secret) { CodeGate(secret, standDownPenalties) },
                         onSecretChanged = { chosen ->
                             store.saveSecret(chosen)

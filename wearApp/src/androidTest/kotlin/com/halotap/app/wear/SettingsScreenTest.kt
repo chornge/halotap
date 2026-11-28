@@ -115,6 +115,7 @@ class SettingsScreenTest {
             SettingsScreen(
                 settings = HalotapSettings(secret = pin, duressSecret = duress),
                 lastAlert = null,
+                reach = emptyList(),
                 codeGate = CodeGate(pin, penalties),
                 onSecretChanged = { changedSecrets += it },
                 onDuressChanged = { changedDuress += it },
