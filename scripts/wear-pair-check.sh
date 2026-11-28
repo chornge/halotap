@@ -145,6 +145,8 @@ await_applied 0
 
 echo "--- watch breach, texted by the phone"
 "$ADB" -s "$PHONE" shell pm grant "$APP_ID" android.permission.SEND_SMS
+# The emulator watch has a SIM; without SMS permission it cannot text, so its breach goes to the phone.
+"$ADB" -s "$WATCH" shell pm revoke "$APP_ID" android.permission.SEND_SMS 2>/dev/null || true
 watch_app_down
 send --ei contacts 1
 await_applied 1
