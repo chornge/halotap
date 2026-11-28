@@ -26,6 +26,11 @@ refuses a tag that disagrees with the catalog.
   Without that, someone could set codes of their own from Settings and defeat the duress code
   on the next walk. A wrong entry adds to the same persisted, doubling wait as standing down an
   alert, so guessing there is no cheaper, and the duress code does not open it
+- **The phone app offered a PIN that did nothing.** Its setup screen had a "Disarm PIN" card
+  that saved a PIN on the phone, which nothing reads, since the PIN deliberately stays on the
+  watch, and said "No PIN set. The watch cannot arm." when the watch's own PIN was set. The
+  card is gone, and a PIN an earlier version saved on the phone is cleared at launch, as the
+  duress code already was
 - **A Wear OS settings editor had no way out.** Once "Change PIN" or a duress option was
   tapped, the only exit was finishing it. A swipe back now returns to Settings
 
