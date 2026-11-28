@@ -32,6 +32,7 @@ fastlane/.env
 fastlane/README.md
 fastlane/report.xml
 *.p8
+*.mobileprovision
 fastlane/Preview.html
 fastlane/screenshots
 fastlane/test_output
