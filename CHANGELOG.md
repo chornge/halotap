@@ -13,6 +13,39 @@ refuses a tag that disagrees with the catalog.
 
 ### Added
 
+- **An iPhone app, for the one thing an Apple Watch cannot do itself.** An Apple Watch breach
+  used to dial one contact and nothing else, because the bring-your-own channel (a webhook or
+  the user's own Twilio account) had no way in: nobody can type a URL or an auth token on a
+  watch. `iosApp/` is a single screen for exactly that. It saves the channel, sends it over
+  WatchConnectivity, and the watch writes it into the Keychain the breach path already reads.
+  Its settings now show which channel it holds, or in orange that it has none.
+
+  **It owns nothing else.** Contacts, the alert message, the PIN and the duress code stay the
+  watch's own, because the watch can set all four itself, and a field with two writers is how
+  the duress code once got silently deleted. `SettingsSync.encodeChannel` sends the endpoint
+  alone, and `apply` now reads an absent contact list as "not the sender's to say" rather than
+  "cleared". The watch still installs and runs with no iPhone app
+  (`WKRunsIndependentlyOfCompanionApp`); the App Store record is now the iPhone app, carrying
+  the watch app inside it, which is free to change because nothing has been uploaded yet.
+
+- **kmpeer, phone-to-watch sync as its own module.** One Kotlin API (`publish` and `received`,
+  last write wins) over the Wearable Data Layer and WatchConnectivity, with the Apple side
+  written in Kotlin/Native so a KMP app gets both from `commonMain`. Wear OS now syncs through it
+  too, with no change in behaviour. All 55 Wear instrumented tests pass, including the 7 real
+  `DataMap` round trips. It imports nothing from Halotap, so it can leave as its own library
+  once it has run between real paired devices. It caught four silent failures on the way:
+  - Apple's wire format cannot tell an `Int` from a `Long`, and `apply` read the version
+    `as? Int`, so every payload would have been refused.
+  - Kotlin/Native's bridged maps and lists serialise to a binary property list that cannot be
+    read back.
+  - Any `NSNumber` held in Kotlin turns a Boolean into the integer 1 on the wire.
+  - Kotlin/Native's variadic `NSLog` segfaults on a Kotlin string, which crashed the watch the
+    moment it had applied its first channel. This was found by `make pair-check`.
+
+- **`make pair-check`**, the iPhone-to-watch path end to end on paired simulators. The iPhone
+  clears the channel, then sets one, and after each step the relaunched watch must report what
+  its Keychain holds.
+
 - **A way in from the watch face on both platforms.** The app could only be opened by finding
   its icon, which on a watch means scrolling a grid in the dark at the moment somebody has
   decided to walk home a different way. Wear OS now has a tile, one swipe from the face;
@@ -133,6 +166,11 @@ refuses a tag that disagrees with the catalog.
   and so adding a prompt has to be a decision rather than a drift.
 
 ### Changed
+
+- **Both phones validate a channel through the shared `ChannelForm`.** The rules were the
+  `require`s in `HttpEscalationConfig`'s constructors, which Swift cannot catch: a Kotlin
+  exception reaching Swift is a crash. Android uses the same form, so the two phones cannot
+  disagree about what a valid channel is.
 
 - **The standby screen reaches escalation through a `Breaches` interface.** It depended on
   `BreachCoordinator` directly, which schedules a real exact alarm and enqueues real work, so a

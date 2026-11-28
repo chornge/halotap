@@ -17,7 +17,7 @@ are worth building before the hardware arrives, so the first evening is spent me
 
 - **It pairs only with an iPhone**, and needs watchOS 11 or later (the deployment target).
 - **Developer Mode** has to be turned on on the watch before Xcode will install to it.
-- **Signing.** The project names no team. Choose one for both `Halotap` and
+- **Signing.** The project names no team. Choose one for `HalotapPhone`, `Halotap` and
   `HalotapComplication` under Signing & Capabilities. `make watch-project` regenerates the
   project from `project.yml` and drops that choice, so either choose again after each
   regeneration or pass `DEVELOPMENT_TEAM=<id>` to `xcodebuild`.
@@ -181,6 +181,23 @@ down:** anything that differs between the two, in buzz, timing or the return to 
 ### A12. Battery over a long hold
 
 Hold for 30 minutes. **Write down:** battery before and after.
+
+### A13. The iPhone's channel reaching a real watch
+
+`make pair-check` proves it between paired simulators. This is the same check across a real
+Bluetooth link, and the only way to learn how long delivery takes when nobody is waiting on it.
+
+**Changes:** README ("Neither sync transport has been exercised on paired hardware"),
+SECURITY.md, kmpeer/README.md "Status".
+
+1. Install `HalotapPhone` on the iPhone; the watch app comes with it. Set a webhook pointing at
+   a request bin you can watch. **Expect:** the watch's Settings shows "Webhook to <host>".
+   **Write down:** how long after saving it appeared, with the watch app open and with it closed.
+2. Breach on purpose. **Expect:** the request bin receives the POST alongside the call.
+3. With the watch app closed and the watch on the charger, change the channel to Twilio on the
+   iPhone. Open the watch app an hour later. **Write down:** whether Settings already shows
+   Twilio, or only after a few seconds.
+4. Uninstall the iPhone app only. **Expect:** the watch app still opens, arms and breaches.
 
 ## Wear OS
 
