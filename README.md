@@ -142,8 +142,8 @@ and the rest still run.
 | Wear OS | SMS to every contact, no tap: from the watch's own radio, or through the phone | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
 | Apple Watch | Calls the first contact | watchOS ships no `MessageUI`, so it **cannot** text at all |
 
-Most Wear OS watches have no radio, and an LTE one without an active line cannot text either.
-Such a watch hands the breach to its phone over the Data Layer, and the phone texts the
+Most Wear OS watches have no radio, and an LTE one without an active line, or without the SMS
+permission, cannot text either. Such a watch hands the breach to its phone over the Data Layer, and the phone texts the
 contacts from its own radio. That works whenever the phone is in Bluetooth range, or both are
 online, because the Data Layer also relays through Google's servers. A handover that arrives
 late is still texted, with the time the alert was raised added. The watch's settings say which

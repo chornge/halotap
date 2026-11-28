@@ -14,7 +14,8 @@ refuses a tag that disagrees with the catalog.
 ### Added
 
 - **A Wear OS watch with no radio texts through the phone.** Most Wear OS watches cannot send a
-  text, so on them a breach used to text no one. Such a watch now hands the breach to its phone
+  text, and neither can an LTE one without a line or the SMS permission, so on them a breach
+  used to text no one. Such a watch now hands the breach to its phone
   over the Data Layer, and the phone texts the contacts, once per breach however often it is
   handed over. It works in Bluetooth range or with both devices online. A handover that arrives
   late is still sent, with the time the alert was raised added. The phone asks for permission
