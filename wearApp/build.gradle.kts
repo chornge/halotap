@@ -16,6 +16,8 @@ dependencies {
     // built for round-rectangle screens; Wear OS needs androidx.wear.compose instead, so the
     // watch draws its own UI over the shared state machine.
     implementation(project(":sharedLogic"))
+    // Phone<->watch sync over the Data Layer. Halotap's own module for now, extracted later.
+    implementation(project(":kmpeer"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.wearable)

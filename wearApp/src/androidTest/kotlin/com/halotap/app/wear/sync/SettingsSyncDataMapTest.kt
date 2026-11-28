@@ -2,13 +2,14 @@ package com.halotap.app.wear.sync
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
-import com.google.android.gms.wearable.PutDataMapRequest
 import com.halotap.app.DisarmSecret
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
 import com.halotap.app.settings.KeystoreSettingsStore
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.SettingsSync
+import io.github.chornge.kmpeer.toDataMap
+import io.github.chornge.kmpeer.toPayload
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -20,8 +21,9 @@ import kotlin.test.assertTrue
  * The sync payload through a real Wearable `DataMap`, not a hand-made map.
  *
  * `SettingsSyncTest` in commonTest proves the encoding; this proves it survives the container
- * it actually travels in. A `putStringArray` that comes back as something other than an
- * `Array<String>` would pass every unit test and still leave the watch with no contacts.
+ * it actually travels in. A `putStringArray` that comes back as something the receiver does
+ * not read -- or a version that comes back as a Long where an Int was expected -- would pass
+ * every unit test and still leave the watch with no contacts.
  */
 class SettingsSyncDataMapTest {
 
@@ -38,22 +40,12 @@ class SettingsSyncDataMapTest {
         context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    /** Mirrors exactly what SettingsPublisher does on the phone. */
-    private fun publish(settings: HalotapSettings, stamp: Long = 1L): Map<String, Any?> {
-        val request = PutDataMapRequest.create(SettingsSync.PATH)
-        val map = request.dataMap
-        SettingsSync.encode(settings, stamp).forEach { (key, value) ->
-            when (value) {
-                null -> map.remove(key)
-                is Int -> map.putInt(key, value)
-                is Long -> map.putLong(key, value)
-                is String -> map.putString(key, value)
-                is Array<*> -> map.putStringArray(key, value.map { it.toString() }.toTypedArray())
-                else -> error("unsupported: $key")
-            }
-        }
-        return map.toValues()
-    }
+    /**
+     * Exactly what crosses the Data Layer: kmpeer's own conversion into a real `DataMap` on the
+     * phone, and back out of it on the watch.
+     */
+    private fun publish(settings: HalotapSettings, stamp: Long = 1L): Map<String, Any?> =
+        SettingsSync.encode(settings, stamp).toDataMap().toPayload()
 
     @Test
     fun contactsSurviveTheDataMap() {

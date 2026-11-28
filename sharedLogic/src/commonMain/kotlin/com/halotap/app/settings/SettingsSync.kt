@@ -13,8 +13,11 @@ import com.halotap.app.escalation.HttpEscalationConfig
  * reason -- it is a sentence or two of prose, and Wear OS has no sensible way to enter one.
  * Without this the watch has nobody to alert, which made the whole alarm path moot.
  *
- * Each of those has exactly one writer, the phone, which is what keeps them simple. Apple
- * Watch has no companion at all and so writes its own; nothing here is involved in that.
+ * Each of those has exactly one writer, which is what keeps them simple. On Wear OS the phone
+ * writes all three. Apple Watch can read contacts and take dictation itself, so it keeps
+ * owning its contacts and message, and the iPhone sends only the endpoint, via
+ * [encodeChannel]. A payload says nothing about a section it does not own: [apply] leaves an
+ * absent contact list or message alone rather than reading absence as "cleared".
  *
  * **Neither code travels.** The watch asks for its own PIN on first run and sets its own duress
  * code from its settings screen, and those are the secrets that should not move between
@@ -30,8 +33,9 @@ import com.halotap.app.escalation.HttpEscalationConfig
  * user added a contact on the phone. A safety feature that disappears without saying so is
  * worse than one that was never offered.
  *
- * Kept as a flat map of primitives so it can go straight into a Wearable `DataMap` without a
- * serialization library, and so this is testable with no Google Play services present.
+ * Kept as a flat map of the values kmpeer carries, so the same payload travels over the
+ * Wearable Data Layer and WatchConnectivity without a serialization library, and so this is
+ * testable with neither present.
  */
 object SettingsSync {
 
@@ -49,8 +53,9 @@ object SettingsSync {
      * The user's own alert wording, as an empty string when they have not set one.
      *
      * Empty rather than absent, and absent rather than null, because those are three different
-     * things here and only two of them are the same. [SettingsPublisher] drops a null value
-     * from the `DataMap` entirely, so "the user cleared their message" and "this phone is too
+     * things here and only two of them are the same. A null never reaches the wire -- kmpeer
+     * drops it, because a property list cannot hold one -- so "the user cleared their message"
+     * and "this phone is too
      * old to know about messages" would arrive looking identical -- and treating the second as
      * the first is exactly how the duress code used to get deleted. A new phone always sends
      * the key; an old one never does; [apply] writes the field only when it is present.
@@ -81,19 +86,32 @@ object SettingsSync {
      */
     const val KEY_STAMP: String = "stamp"
 
-    fun encode(settings: HalotapSettings, stampMillis: Long): Map<String, Any?> = mapOf(
+    /** Everything a Wear OS phone owns: contacts, endpoint and message. */
+    fun encode(settings: HalotapSettings, stampMillis: Long): Map<String, Any?> =
+        encodeChannel(settings.http, stampMillis) + mapOf(
+            KEY_CONTACT_NAMES to settings.contacts.map { it.name }.toTypedArray(),
+            KEY_CONTACT_PHONES to settings.contacts.map { it.phoneNumber }.toTypedArray(),
+            KEY_ALERT_MESSAGE to settings.alertMessage.orEmpty(),
+        )
+
+    /**
+     * Only the endpoint: what an iPhone owns for an Apple Watch, which picks its own contacts
+     * and dictates its own message. Carries no contact keys and no message key, so [apply]
+     * leaves both exactly as the watch has them.
+     *
+     * A null [http] still clears the watch's endpoint. The sender owns that field, so "none"
+     * is a real answer rather than "not mine to say".
+     */
+    fun encodeChannel(http: HttpEscalationConfig?, stampMillis: Long): Map<String, Any?> = mapOf(
         KEY_VERSION to VERSION,
         KEY_STAMP to stampMillis,
-        KEY_CONTACT_NAMES to settings.contacts.map { it.name }.toTypedArray(),
-        KEY_CONTACT_PHONES to settings.contacts.map { it.phoneNumber }.toTypedArray(),
         // No secret of either kind. Neither the PIN nor the duress code belongs on the wire:
         // the watch is the only device that checks them.
-        KEY_HTTP_KIND to settings.http.kind(),
-        KEY_HTTP_URL to (settings.http as? HttpEscalationConfig.Webhook)?.url,
-        KEY_HTTP_SID to (settings.http as? HttpEscalationConfig.Twilio)?.accountSid,
-        KEY_HTTP_TOKEN to (settings.http as? HttpEscalationConfig.Twilio)?.authToken,
-        KEY_HTTP_FROM to (settings.http as? HttpEscalationConfig.Twilio)?.fromNumber,
-        KEY_ALERT_MESSAGE to settings.alertMessage.orEmpty(),
+        KEY_HTTP_KIND to http.kind(),
+        KEY_HTTP_URL to (http as? HttpEscalationConfig.Webhook)?.url,
+        KEY_HTTP_SID to (http as? HttpEscalationConfig.Twilio)?.accountSid,
+        KEY_HTTP_TOKEN to (http as? HttpEscalationConfig.Twilio)?.authToken,
+        KEY_HTTP_FROM to (http as? HttpEscalationConfig.Twilio)?.fromNumber,
     )
 
     /**
@@ -104,12 +122,17 @@ object SettingsSync {
      * than an unchanged one: it would mean texting the wrong number in an emergency.
      */
     fun apply(values: Map<String, Any?>, store: SettingsStore): Boolean {
-        val version = values[KEY_VERSION] as? Int ?: return false
+        // Any integer: kmpeer delivers every integer as a Long, because Apple's wire format
+        // cannot tell an Int from a Long, and an `as? Int` here refused every payload.
+        val version = (values[KEY_VERSION] as? Number)?.toInt() ?: return false
         if (version > VERSION) return false
 
-        val contacts = values.decodeContacts() ?: return false
+        val ownsContacts = KEY_CONTACT_NAMES in values || KEY_CONTACT_PHONES in values
+        val contacts = if (ownsContacts) values.decodeContacts() ?: return false else null
 
-        store.saveContacts(contacts)
+        // Absent means "not the sender's to say" -- an iPhone does not own an Apple Watch's
+        // contacts -- so the watch's own list is left exactly as it is.
+        contacts?.let(store::saveContacts)
         store.saveHttpConfig(values.decodeHttp())
         // Only when the phone actually said something about it. A payload from a phone that
         // predates the custom message carries no key at all, and reading that as "cleared"
@@ -124,8 +147,9 @@ object SettingsSync {
     }
 
     /**
-     * Null when the two arrays disagree, which must reject the whole payload rather than
-     * applying half of it: a mismatched list would mean texting the wrong number.
+     * Null when the two arrays disagree -- including when only one of them is present -- which
+     * must reject the whole payload rather than applying half of it: a mismatched list would
+     * mean texting the wrong number.
      */
     private fun Map<String, Any?>.decodeContacts(): List<EmergencyContact>? {
         val names = this[KEY_CONTACT_NAMES].asStrings() ?: return null

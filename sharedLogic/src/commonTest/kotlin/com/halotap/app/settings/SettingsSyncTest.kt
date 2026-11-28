@@ -239,4 +239,86 @@ class SettingsSyncTest {
 
         assertEquals("padded", watch.alertMessage)
     }
+
+    // --- An iPhone owns only the endpoint of an Apple Watch --------------------------------
+
+    @Test
+    fun aChannelOnlyPayloadSetsTheEndpointAndLeavesEverythingTheWatchOwnsAlone() {
+        // Apple Watch picks its own contacts and dictates its own message. If an absent
+        // contact list read as "cleared", the iPhone would wipe them on every save -- the same
+        // two-writer bug that once deleted duress codes.
+        val watch = InMemorySettingsStore()
+        watch.saveContacts(listOf(EmergencyContact("Ada", "+15550001")))
+        watch.saveAlertMessage("my own words")
+
+        val fromIphone = SettingsSync.encodeChannel(
+            HttpEscalationConfig.Webhook("https://example.test/hook"),
+            stampMillis = 1,
+        )
+
+        assertTrue(SettingsSync.apply(fromIphone, watch))
+        val loaded = watch.load()
+        assertEquals("https://example.test/hook", (loaded.http as HttpEscalationConfig.Webhook).url)
+        assertEquals(listOf("Ada"), loaded.contacts.map { it.name })
+        assertEquals("my own words", loaded.alertMessage)
+    }
+
+    @Test
+    fun clearingTheChannelOnTheIphoneClearsItOnTheWatch() {
+        // The iPhone owns this field, so "none" is a real answer, not "not mine to say".
+        val watch = InMemorySettingsStore()
+        SettingsSync.apply(SettingsSync.encodeChannel(phoneSettings.http, stampMillis = 1), watch)
+        assertNotNull(watch.load().http)
+
+        SettingsSync.apply(SettingsSync.encodeChannel(null, stampMillis = 2), watch)
+
+        assertNull(watch.load().http)
+    }
+
+    @Test
+    fun aChannelOnlyPayloadCarriesNoContactsNoMessageAndNoSecret() {
+        val keys = SettingsSync.encodeChannel(phoneSettings.http, stampMillis = 1).keys
+
+        assertFalse(SettingsSync.KEY_CONTACT_NAMES in keys)
+        assertFalse(SettingsSync.KEY_CONTACT_PHONES in keys)
+        assertFalse(SettingsSync.KEY_ALERT_MESSAGE in keys)
+        val secretish = listOf("secret", "duress", "pin")
+        assertTrue(keys.none { key -> secretish.any { it in key.lowercase() } })
+    }
+
+    @Test
+    fun oneContactArrayWithoutTheOtherIsStillRejectedWholesale() {
+        // Owning contacts is all-or-nothing: names with no numbers is corruption, not absence.
+        val watch = InMemorySettingsStore()
+        watch.saveContacts(listOf(EmergencyContact("Ada", "+15550001")))
+
+        val namesOnly = SettingsSync.encode(phoneSettings, stampMillis = 1)
+            .toMutableMap()
+            .apply { remove(SettingsSync.KEY_CONTACT_PHONES) }
+
+        assertFalse(SettingsSync.apply(namesOnly, watch))
+        assertEquals(listOf("Ada"), watch.load().contacts.map { it.name })
+    }
+
+    @Test
+    fun aVersionThatArrivesAsLongIsAccepted() {
+        // kmpeer delivers every integer as a Long, because Apple's wire format cannot tell an
+        // Int from a Long. An `as? Int` read refused every payload that crossed it.
+        val overTheWire = SettingsSync.encode(phoneSettings, stampMillis = 1)
+            .toMutableMap()
+            .apply { put(SettingsSync.KEY_VERSION, SettingsSync.VERSION.toLong()) }
+
+        assertTrue(SettingsSync.apply(overTheWire, InMemorySettingsStore()))
+    }
+
+    @Test
+    fun contactsThatArriveAsListsRatherThanArraysAreAccepted() {
+        // The other half of what crossing kmpeer does to a payload: string arrays arrive as lists.
+        val overTheWire = SettingsSync.encode(phoneSettings, stampMillis = 1)
+            .mapValues { (_, value) -> if (value is Array<*>) value.toList() else value }
+        val watch = InMemorySettingsStore()
+
+        assertTrue(SettingsSync.apply(overTheWire, watch))
+        assertEquals(listOf("Ada", "Grace"), watch.load().contacts.map { it.name })
+    }
 }

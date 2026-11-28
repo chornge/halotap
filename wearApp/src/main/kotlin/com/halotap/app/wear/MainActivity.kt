@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
             // Covers everything the listener service cannot: the app installed after the
             // contacts were chosen, or a watch that was off when they changed.
             LaunchedEffect(Unit) {
-                SettingsCatchUp(applicationContext).refresh(store) { settings = store.load() }
+                if (SettingsCatchUp(applicationContext).refresh(store)) settings = store.load()
             }
 
             val secret = settings.secret

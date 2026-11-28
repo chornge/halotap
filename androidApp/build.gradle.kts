@@ -15,6 +15,8 @@ dependencies {
     // watch reads. :sharedUI went with the template's sample screen -- it was still being
     // compiled into the APK with nothing calling into it.
     implementation(project(":sharedLogic"))
+    // Phone<->watch sync over the Data Layer. Halotap's own module for now, extracted later.
+    implementation(project(":kmpeer"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.wearable)
