@@ -166,17 +166,8 @@ class StandbySession(
         }
 
         val failures = penalties.loadFailures() + 1
-        penalties.save(failures = failures, readyAtMillis = nowMillis + penaltyFor(failures))
+        penalties.save(failures = failures, readyAtMillis = nowMillis + penaltyMillis(failures))
         return state
-    }
-
-    private fun penaltyFor(failures: Int): Long {
-        var penalty = FIRST_STAND_DOWN_PENALTY_MILLIS
-        repeat(times = failures - 1) {
-            penalty *= 2
-            if (penalty >= MAX_STAND_DOWN_PENALTY_MILLIS) return MAX_STAND_DOWN_PENALTY_MILLIS
-        }
-        return penalty
     }
 
     fun reset(): StandbyState {
@@ -207,6 +198,16 @@ class StandbySession(
 
         /** At this ceiling, ten thousand four-digit guesses take about a week. */
         const val MAX_STAND_DOWN_PENALTY_MILLIS: Long = 60_000
+
+        /** The wait after the [failures]th wrong code in a row. */
+        fun penaltyMillis(failures: Int): Long {
+            var penalty = FIRST_STAND_DOWN_PENALTY_MILLIS
+            repeat(times = failures - 1) {
+                penalty *= 2
+                if (penalty >= MAX_STAND_DOWN_PENALTY_MILLIS) return MAX_STAND_DOWN_PENALTY_MILLIS
+            }
+            return penalty
+        }
 
         /**
          * The stored stand-down deadline, or zero if it was written before a reboot.
