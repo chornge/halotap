@@ -102,7 +102,7 @@ binary contains none of it.
 5. Read the **Verdict** line.
 
 For the case that actually matters, repeat steps 2–4 but **arm and release the app first**, so
-a challenge is live when the wrist drops. That measures the suspension behaviour during the
+a challenge is live when the wrist drops. That measures the suspension behavior during the
 exact ten seconds in question, which may differ from an idle watch — `WKExtendedRuntimeSession`
 and the `alarm` background mode may hold the app awake.
 
@@ -131,10 +131,10 @@ watchOS. Record the full per-clock table from the screen, because it says which 
 count sleep there, and that is the one to move to.
 
 A loss that is **non-zero but small and variable** (a few seconds) is the worst case to reason
-about, because it means the deadline is approximately honoured most of the time and occasionally
+about, because it means the deadline is approximately honored most of the time and occasionally
 is not. Treat it as `FAIL`.
 
-## The behaviour change this brings
+## The behavior change this brings
 
 Worth knowing before reading a live-challenge result as a regression. The old bug made Halotap
 **lenient**: time the watch spent asleep did not count against the user. Corrected, the
@@ -142,7 +142,7 @@ challenge is a true ten seconds of real time, so the app fires more readily than
 
 That is the documented intent — "silence counts as a breach on purpose" — but ten real seconds
 is short if the wrist drops before the user starts typing, so the false-alarm rate should be
-expected to rise relative to the buggy behaviour. `DEFAULT_GRACE_MILLIS` is deliberately left at
+expected to rise relative to the buggy behavior. `DEFAULT_GRACE_MILLIS` is deliberately left at
 10 s for now: changing the clock and the window at the same time would make neither measurable.
 
 One consequence in the other direction: with correct elapsed time, a breach only discovered much

@@ -299,7 +299,7 @@ private fun HoldPad(
                 detectTapGestures(
                     onPress = {
                         onHold()
-                        // A cancelled gesture (an incoming call, a system dialog) is not a
+                        // A canceled gesture (an incoming call, a system dialog) is not a
                         // release: treating it as one would start a false alarm behind the
                         // system UI. The hold stays armed, and a later tap releases normally.
                         if (tryAwaitRelease()) {

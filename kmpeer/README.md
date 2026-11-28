@@ -91,8 +91,8 @@ Each of these is a silent failure, and most only show up between two real device
   everything. kmpeer delivers every integer as `Long`, on both platforms.
 - **A property list cannot hold `null`.** kmpeer drops nulls on send, on both platforms, so
   "absent" means the same thing everywhere.
-- **Kotlin/Native's bridged `Map`/`List` serialise to a binary property list nothing can read
-  back**, while XML serialisation of the same object looks perfect.
+- **Kotlin/Native's bridged `Map`/`List` serialize to a binary property list nothing can read
+  back**, while XML serialization of the same object looks perfect.
 - **Every `NSNumber` that passes through Kotlin becomes Kotlin's own subclass**, even
   `kCFBooleanTrue`, and the property-list writer then stores `true` as the integer `1`.
   kmpeer builds payloads with Foundation, so Booleans stay Booleans.

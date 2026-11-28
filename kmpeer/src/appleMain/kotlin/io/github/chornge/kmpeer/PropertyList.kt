@@ -24,7 +24,7 @@ import platform.Foundation.dictionaryWithDictionary
  * Throws [IllegalArgumentException] if a value is not portable.
  *
  * The dictionary is built by `NSJSONSerialization`, not by Kotlin. Two Kotlin/Native bridging
- * behaviours silently corrupt the *binary* property-list format (XML looks fine): a bridged
+ * behaviors silently corrupt the *binary* property-list format (XML looks fine): a bridged
  * Kotlin `Map` or `List` cannot be read back, and any `NSNumber` that passes through Kotlin
  * loses its CoreFoundation Boolean type, so `true` is written as the integer 1.
  */

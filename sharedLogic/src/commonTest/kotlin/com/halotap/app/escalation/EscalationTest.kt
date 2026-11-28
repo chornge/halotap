@@ -204,7 +204,7 @@ class UnconfirmedOutcomeTest {
 
     @Test
     fun unconfirmedIsNotSuccess() {
-        val escalator = Escalator(listOf(FakeChannel("call", EscalationOutcome.Unconfirmed("dialling Ada"))))
+        val escalator = Escalator(listOf(FakeChannel("call", EscalationOutcome.Unconfirmed("dialing Ada"))))
         val attempts = escalator.escalate2(breach)
 
         assertFalse(escalator.succeeded(attempts))
@@ -215,7 +215,7 @@ class UnconfirmedOutcomeTest {
     fun aConfirmedChannelOutranksAnUnconfirmedOne() {
         val escalator = Escalator(
             listOf(
-                FakeChannel("call", EscalationOutcome.Unconfirmed("dialling Ada")),
+                FakeChannel("call", EscalationOutcome.Unconfirmed("dialing Ada")),
                 FakeChannel("http"),
             ),
         )

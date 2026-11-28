@@ -19,29 +19,29 @@ package io.github.chornge.kmpeer
 object Portable {
 
     /**
-     * Validates and normalises a payload for sending.
+     * Validates and normalizes a payload for sending.
      *
      * Throws [IllegalArgumentException] naming the key if a value is not one of the types above.
      */
     fun outgoing(payload: Map<String, Any?>): Map<String, Any> = buildMap {
         payload.forEach { (key, value) ->
-            val normalised = value?.let { normalise(it) ?: refuse(key, it) } ?: return@forEach
-            put(key, normalised)
+            val normalized = value?.let { normalize(it) ?: refuse(key, it) } ?: return@forEach
+            put(key, normalized)
         }
     }
 
     /**
-     * Normalises what a transport delivered into the shape in the table above, dropping
+     * Normalizes what a transport delivered into the shape in the table above, dropping
      * non-string keys and unportable values.
      */
     fun incoming(raw: Map<*, *>): Map<String, Any?> = buildMap {
         raw.forEach { (key, value) ->
             if (key !is String) return@forEach
-            value?.let { normalise(it) }?.let { put(key, it) }
+            value?.let { normalize(it) }?.let { put(key, it) }
         }
     }
 
-    private fun normalise(value: Any): Any? = when (value) {
+    private fun normalize(value: Any): Any? = when (value) {
         is String, is Boolean -> value
         is Byte, is Short, is Int, is Long -> (value as Number).toLong()
         // NaN and infinity have no JSON or property-list spelling that every platform reads.

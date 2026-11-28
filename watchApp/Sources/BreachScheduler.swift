@@ -111,7 +111,7 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
 }
 
 /// Whether the deadline notification can reach the wrist. Built from raw values because
-/// `UNNotificationSettings` has no public initialiser, so every case is testable without a prompt.
+/// `UNNotificationSettings` has no public initializer, so every case is testable without a prompt.
 enum NotificationReach: Equatable {
     case tapsWrist
     /// Allowed, but delivered only to Notification Center.

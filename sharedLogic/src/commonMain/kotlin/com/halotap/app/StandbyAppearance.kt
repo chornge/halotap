@@ -17,7 +17,7 @@ enum class StandbyAppearance {
 
 /**
  * [BreachReason.DURESS] maps to [StandbyAppearance.DISARMED] on purpose: nothing may let an
- * onlooker tell the two apart, not a screen, a colour, or a delay.
+ * onlooker tell the two apart, not a screen, a color, or a delay.
  */
 fun StandbyState.appearance(): StandbyAppearance = when (this) {
     is StandbyState.Idle -> StandbyAppearance.HOLD

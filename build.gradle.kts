@@ -16,7 +16,7 @@ subprojects {
         buildUponDefaultConfig = true
         config.setFrom(rootProject.files("config/detekt.yml"))
         baseline = rootProject.file("config/detekt-baseline.xml")
-        // All of src/, so the non-JVM source sets are analysed too.
+        // All of src/, so the non-JVM source sets are analyzed too.
         source.setFrom(files("src"))
     }
 }

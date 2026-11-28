@@ -3,7 +3,7 @@ package io.github.chornge.kmpeer
 import com.google.android.gms.wearable.DataMap
 
 /**
- * A payload as a [DataMap], validated and normalised by [Portable.outgoing].
+ * A payload as a [DataMap], validated and normalized by [Portable.outgoing].
  *
  * Throws [IllegalArgumentException] if a value is not portable.
  */

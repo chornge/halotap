@@ -3,7 +3,7 @@
 # Record docs/demo.gif: both watches running the same walk, side by side.
 #
 # The watches are recorded one at a time and aligned afterwards: driving both
-# live needs the Simulator frontmost, and one dropped tap desynchronises them.
+# live needs the Simulator frontmost, and one dropped tap desynchronizes them.
 #
 # Requires: a booted Wear OS emulator with Halotap installed, a booted watchOS
 # simulator with Halotap installed, both set up with PIN 1234, plus ffmpeg and

@@ -23,7 +23,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * Real payloads through kmpeer's property list, serialised in binary and read back, then
+ * Real payloads through kmpeer's property list, serialized in binary and read back, then
  * applied on the watch.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)

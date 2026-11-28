@@ -71,7 +71,7 @@ class StandDownPersistenceTest {
     }
 
     @Test
-    fun aDeadlineFromBeforeARebootIsNotHonoured() {
+    fun aDeadlineFromBeforeARebootIsNotHonored() {
         val stale = 9_000_000L
         assertEquals(
             0L,
@@ -80,7 +80,7 @@ class StandDownPersistenceTest {
     }
 
     @Test
-    fun aDeadlineInsideThisBootIsHonoured() {
+    fun aDeadlineInsideThisBootIsHonored() {
         val readyAt = 100_000L + StandbySession.MAX_STAND_DOWN_PENALTY_MILLIS
         assertEquals(
             readyAt,

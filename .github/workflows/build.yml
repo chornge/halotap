@@ -45,7 +45,7 @@ jobs:
           echo "changed files:"
           printf '%s\n' "$changed" | sed 's/^/  /'
 
-          # Inverted on purpose: any path not recognised as documentation builds.
+          # Inverted on purpose: any path not recognized as documentation builds.
           if printf '%s\n' "$changed" | grep -qvE '(\.md$|^LICENSE$|^\.gitignore$|^$)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else

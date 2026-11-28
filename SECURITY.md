@@ -63,7 +63,7 @@ not surprises:
   needs the disarm PIN — the duress code is refused — and wrong codes buy a doubling delay, up
   to a minute. The delay is persisted, so killing the app no longer hands back a fresh set of
   attempts; a deadline written before a *reboot* is discarded, because it is a monotonic
-  reading and honouring it would lock the user out of their own watch, but the failure count
+  reading and honoring it would lock the user out of their own watch, but the failure count
   survives the reboot so the ladder keeps its place. Killing the app still returns it to
   standby with the red screen gone, which no in-app gate can prevent. This is why the alert
   itself is recorded in settings storage with no API to erase it: the screen is not the
@@ -90,7 +90,7 @@ not surprises:
   tells nobody, the user included; Settings says so in red rather than letting it lapse
   silently, which until recently it did. A Focus may also hold the notification back, which is
   unmeasured; see `docs/hardware-test-plan.md`.
-- **An Apple Watch breach reaches one contact, by dialling.** watchOS cannot send a text at
+- **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at
   all, so the built-in channel places a call to the first contact — and `openSystemURL`
   reports nothing back, so even that is recorded as unconfirmed rather than delivered. The
   bring-your-own channel that reaches everybody is set in the iPhone app and sent to the watch

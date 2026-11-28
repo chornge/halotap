@@ -63,7 +63,7 @@ class PortableTest {
     }
 
     @Test
-    fun incomingNormalisesToTheSameShapeAsOutgoing() {
+    fun incomingNormalizesToTheSameShapeAsOutgoing() {
         val received = Portable.incoming(mapOf("v" to 2, "names" to arrayOf("a"), "on" to true))
 
         assertEquals(mapOf("v" to 2L, "names" to listOf("a"), "on" to true), received)
