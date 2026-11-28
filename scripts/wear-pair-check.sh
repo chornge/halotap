@@ -1,9 +1,10 @@
 #!/bin/bash
 #
 # W5 on emulators: settings the phone app saves cross the real Data Layer to a watch app that
-# is not running, and changes made while the watch is unreachable arrive once it is back.
-# Needs a pair bridged by wear-pair.sh, and the debug build of both apps (the phone's test
-# receiver exists only there).
+# is not running, and changes made while the watch is unreachable arrive once it is back. Then
+# the other way: a breach on this radio-less watch is handed to the phone, which texts it.
+# Needs a pair bridged by wear-pair.sh, and the debug build of both apps (the test receivers
+# exist only there).
 #
 #   wear-pair-check.sh <phone.apk> <watch.apk> [phone-serial] [watch-serial]
 set -euo pipefail
@@ -142,4 +143,32 @@ watch_app_down
 send --ei contacts 0
 await_applied 0
 
-echo "wear-pair-check passed: the phone's settings reached a closed watch app, and survived a disconnect"
+# The emulator watch has no radio, so its breach must go through the phone. A real breach, run
+# by the escalation worker, not a hand-built payload.
+echo "--- watch breach, texted by the phone"
+"$ADB" -s "$PHONE" shell pm grant "$APP_ID" android.permission.SEND_SMS
+watch_app_down
+send --ei contacts 1
+await_applied 1
+"$ADB" -s "$PHONE" logcat -c
+"$ADB" -s "$WATCH" shell am broadcast -n "$APP_ID/$APP_ID.wear.alarm.BreachTestReceiver" >/dev/null
+
+start=$SECONDS
+relayed=""
+while [ -z "$relayed" ] && [ "$SECONDS" -lt "$((start + TIMEOUT))" ]; do
+  relayed=$("$ADB" -s "$PHONE" logcat -d -s HalotapRelay:I | grep -m1 "breach relayed" || true)
+  [ -n "$relayed" ] || sleep 2
+done
+case "$relayed" in
+  *"breach relayed: delivered"*|*"breach relayed: unconfirmed"*)
+    echo "ok:   phone ${relayed#*HalotapRelay: } after $((SECONDS - start))s" ;;
+  "")
+    echo "FAIL: the phone never texted the watch's breach within ${TIMEOUT}s" >&2
+    "$ADB" -s "$WATCH" logcat -d -s HalotapEscalation:I >&2 || true
+    exit 1 ;;
+  *)
+    echo "FAIL: the phone got the breach but could not text it: ${relayed#*HalotapRelay: }" >&2
+    exit 1 ;;
+esac
+
+echo "wear-pair-check passed: settings reached a closed watch app and survived a disconnect, and the watch's breach reached the phone"
