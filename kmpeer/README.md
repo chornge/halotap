@@ -3,8 +3,8 @@
 *Pronounced "compeer": an equal or close companion.*
 
 Latest-state sync between a phone app and its watch app, on **Wear OS and Apple Watch**, from
-one Kotlin API. The Wearable Data Layer on Android, WatchConnectivity on Apple, and on Apple it
-is written in Kotlin/Native rather than Swift, so a KMP app gets both from `commonMain`.
+one Kotlin API. The Wearable Data Layer for Android and the WatchConnectivity for Apple (written
+in Kotlin/Native rather than Swift), so a KMP app gets both from `commonMain`.
 
 <p align="center">
   <picture>
@@ -13,8 +13,7 @@ is written in Kotlin/Native rather than Swift, so a KMP app gets both from `comm
   </picture>
 </p>
 
-> Lives inside [Halotap](../README.md) until it has proven itself there on both platforms. It
-> imports nothing from Halotap, so extracting it is a move, not a rewrite.
+> Currently lives inside [Halotap](../README.md) until it has proven itself.
 
 ```kotlin
 interface PeerLink {
@@ -116,11 +115,10 @@ kotlinx-coroutines: `suspend` is stdlib, and every platform callback maps onto a
 
 ## Status
 
-Used by Halotap on both platforms. Tested on the JVM, the iOS and watchOS simulators, a Wear OS
-emulator, a phone and Wear OS emulator paired over the real Data Layer, and a paired iPhone and
-Apple Watch simulator. **Not yet tested between real paired
-devices**, which is the step before it leaves Halotap's repo and is published as
-`io.github.chornge:kmpeer`.
+Tested on the JVM, the iOS and watchOS simulators, a Wear OS emulator, a phone and Wear OS
+emulator paired over the real Data Layer, and a paired iPhone and Apple Watch simulator. **Not
+yet tested between real paired devices**, which is the step before it is extracted and
+published as `io.github.chornge:kmpeer`.
 
 The animation at the top is drawn by `docs/demo/demo.html` and rendered with
 `node docs/demo/render.mjs`, which needs Node 22, Chrome and ffmpeg.
