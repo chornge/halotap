@@ -122,6 +122,18 @@ refuses a tag that disagrees with the catalog.
 
 ### Fixed
 
+- **On Wear OS, disarming could recall an alert that was still being sent, and a second breach
+  could be dropped.** Every breach's escalation shared one WorkManager name. Disarming any later
+  challenge cancelled that name, so a duress or wrong-code alert still retrying after a failed
+  send was quietly withdrawn, which is the case `challengeOpened` already promised to protect.
+  And because that name was enqueued with `KEEP`, a breach that happened while an earlier send
+  was still retrying was never sent at all.
+
+  Each breach now has its own work name, keyed on its token. `KEEP` still stops the alarm and the
+  running app from sending the same breach twice, a disarm cancels only its own challenge's work,
+  and the on-screen result is found by tag and still matched on the token. Both failures were
+  reproduced in `BreachCoordinatorTest` before the fix.
+
 - **Apple Watch threw away its notification permission, so refusing it quietly withdrew the
   one guarantee that platform makes.** Setup asked with a completion handler of `{ _, _ in }`
   and nothing read the settings back afterwards. That notification is the only part of the
