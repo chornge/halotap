@@ -220,9 +220,11 @@ phone-build-device: watch-project
 	  -configuration $(CONFIG) -derivedDataPath $(WATCH_DERIVED) \
 	  -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
 
-# PAIR_PHONE and PAIR_WATCH pick a simulator pair; empty uses the first connected one.
+# PAIR_PHONE and PAIR_WATCH pick a simulator pair; empty uses the first connected one, and
+# PAIR_NEW=1 creates a throwaway pair.
 pair-check: phone-build
-	$(WATCH_DIR)/Scripts/pair-check.sh "$(PHONE_APP)" "$(PAIR_PHONE)" "$(PAIR_WATCH)"
+	PAIR_CHECK_NEW_PAIR="$(PAIR_NEW)" \
+	  $(WATCH_DIR)/Scripts/pair-check.sh "$(PHONE_APP)" "$(PAIR_PHONE)" "$(PAIR_WATCH)"
 
 # CI runs it with CONFIG=Release, the configuration TestFlight ships.
 phone-launch-check: phone-build

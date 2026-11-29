@@ -47,6 +47,10 @@ refuses a tag that disagrees with the catalog.
   watch, and said "No PIN set. The watch cannot arm." when the watch's own PIN was set. The
   card is gone, and a PIN an earlier version saved on the phone is cleared at launch, as the
   duress code already was
+- **A channel set on the iPhone right after installing waited for its next launch.**
+  WatchConnectivity refuses a context until it has seen the watch app installed, which takes a
+  few seconds, so the iPhone said "not yet sent" and only sent it the next time it was opened.
+  It is now held and sent the moment the watch app is there, as the Data Layer does on Wear OS
 - **A Wear OS settings editor had no way out.** Once "Change PIN" or a duress option was
   tapped, the only exit was finishing it. A swipe back now returns to Settings
 

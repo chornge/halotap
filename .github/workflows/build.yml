@@ -285,6 +285,9 @@ jobs:
             exit 1
           fi
 
+      - name: Settings cross between paired iPhone and watch simulators
+        run: make pair-check PAIR_NEW=1 PAIR_CHECK_TIMEOUT=600
+
       # After the symbol check, which expects Debug binaries. Release because that is what
       # TestFlight ships, and build 2041 crashed at launch on an iPhone with no paired watch.
       - name: Launch the Release iPhone app with no watch paired

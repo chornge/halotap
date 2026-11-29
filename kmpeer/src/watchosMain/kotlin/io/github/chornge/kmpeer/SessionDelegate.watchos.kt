@@ -17,6 +17,9 @@ internal class WatchSessionDelegate(private val events: SessionEvents) :
 
     override fun session(session: WCSession, didReceiveApplicationContext: Map<Any?, *>) =
         events.contextReceived(didReceiveApplicationContext)
+
+    override fun sessionCompanionAppInstalledDidChange(session: WCSession) =
+        events.counterpartChanged(session)
 }
 
 internal actual fun makeSessionDelegate(events: SessionEvents): WCSessionDelegateProtocol =

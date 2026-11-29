@@ -9,6 +9,9 @@ import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import platform.Foundation.NSError
 import platform.Foundation.valueForKey
+import platform.WatchConnectivity.WCErrorCodeCompanionAppNotInstalled
+import platform.WatchConnectivity.WCErrorCodeDeviceNotPaired
+import platform.WatchConnectivity.WCErrorCodeWatchAppNotInstalled
 import platform.WatchConnectivity.WCSession
 import platform.WatchConnectivity.WCSessionActivationState
 import platform.WatchConnectivity.WCSessionActivationStateActivated
@@ -34,6 +37,9 @@ internal object Session {
     private var receiver: PeerReceiver? = null
     private val waitingForActivation = mutableListOf<(Result<WCSession>) -> Unit>()
 
+    // Refused only because the other side is missing; sent once it is, as the Data Layer would.
+    private var held: Map<Any?, *>? = null
+
     private val events = object : SessionEvents {
         override fun activationCompleted(
             session: WCSession,
@@ -57,6 +63,8 @@ internal object Session {
         }
 
         override fun contextReceived(context: Map<Any?, *>) = onMain { deliver(context) }
+
+        override fun counterpartChanged(session: WCSession) = onMain { sendHeld(session) }
     }
 
     // WCSession holds its delegate weakly; this reference keeps it alive.
@@ -109,17 +117,39 @@ internal object Session {
         }
     }
 
-    private fun update(session: WCSession, path: String, values: Map<Any?, *>): Result<Unit> =
-        memScoped {
-            val context = contextWith(session.context("applicationContext"), path, values)
-            val error = alloc<ObjCObjectVar<NSError?>>()
-            if (session.updateApplicationContext(context, error.ptr)) {
-                Result.success(Unit)
-            } else {
-                val reason = error.value?.localizedDescription ?: "no reason given"
-                Result.failure(PeerLinkException("WatchConnectivity refused $path: $reason"))
-            }
+    private fun update(session: WCSession, path: String, values: Map<Any?, *>): Result<Unit> {
+        // From the held context when there is one: applicationContext has not seen it.
+        val context = contextWith(held ?: session.context("applicationContext"), path, values)
+        val refusal = send(session, context)
+        return when {
+            refusal == null -> Result.success(Unit).also { held = null }
+            refusal.code in counterpartMissing -> Result.success(Unit).also { held = context }
+            else -> Result.failure(
+                PeerLinkException("WatchConnectivity refused $path: ${refusal.localizedDescription}"),
+            )
         }
+    }
+
+    private fun sendHeld(session: WCSession) {
+        val context = held ?: return
+        if (send(session, context) == null) held = null
+    }
+
+    /** Null once WatchConnectivity has taken [context]. */
+    private fun send(session: WCSession, context: Map<Any?, *>): NSError? = memScoped {
+        val error = alloc<ObjCObjectVar<NSError?>>()
+        if (session.updateApplicationContext(context, error.ptr)) {
+            null
+        } else {
+            error.value ?: NSError.errorWithDomain("WCErrorDomain", 0, null)
+        }
+    }
+
+    private val counterpartMissing = setOf(
+        WCErrorCodeDeviceNotPaired,
+        WCErrorCodeWatchAppNotInstalled,
+        WCErrorCodeCompanionAppNotInstalled,
+    )
 
     private fun deliver(context: Map<Any?, *>) {
         val target = receiver ?: return
@@ -138,6 +168,9 @@ internal object Session {
  * app. Every instance shares the app's one session, which [Kmpeer.start] activates: until then,
  * [publish] and [received] throw [IllegalStateException]. Apple keeps one context per app, so
  * each path is a key inside it and publishing one path carries the others along.
+ *
+ * A payload published while no watch is paired, or before the other app is installed, is held
+ * while this app runs and sent once it is.
  */
 class SessionLink : PeerLink {
 

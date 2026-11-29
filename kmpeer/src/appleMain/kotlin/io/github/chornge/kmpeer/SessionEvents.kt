@@ -8,6 +8,7 @@ import platform.WatchConnectivity.WCSessionDelegateProtocol
 internal interface SessionEvents {
     fun activationCompleted(session: WCSession, state: WCSessionActivationState, error: NSError?)
     fun contextReceived(context: Map<Any?, *>)
+    fun counterpartChanged(session: WCSession)
 }
 
 /** One delegate per platform, because iOS requires methods that watchOS does not have. */
