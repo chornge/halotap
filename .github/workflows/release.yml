@@ -112,7 +112,7 @@ jobs:
         env:
           VERSION: ${{ needs.verify-version.outputs.version }}
         run: |
-          set -eu
+          set -euo pipefail
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           mkdir apks
           for pair in androidApp:phone wearApp:wear; do
@@ -120,10 +120,10 @@ jobs:
             apk="$module/build/outputs/apk/release/$module-release.apk"
             test -f "$apk" || { echo "::error::no signed $apk; the signing config was not applied"; exit 1; }
 
-            digest=$("$apksigner" verify --print-certs "$apk" \
-              | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-            if [ "$digest" != "$ANDROID_CERT_SHA256" ]; then
-              echo "::error::$apk is signed by '$digest', not Halotap's key $ANDROID_CERT_SHA256"
+            digests=$("$apksigner" verify --print-certs "$apk" \
+              | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+            if [ "$digests" != "$ANDROID_CERT_SHA256" ]; then
+              echo "::error::$apk is signed by '${digests//$'\n'/, }', not Halotap's key $ANDROID_CERT_SHA256"
               exit 1
             fi
             cp "$apk" "apks/halotap-${pair#*:}-${VERSION#v}.apk"
