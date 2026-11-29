@@ -115,7 +115,8 @@ test-kmpeer:
 	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest
 
 test-device:
-	./gradlew :sharedLogic:connectedAndroidDeviceTest :wearApp:connectedDebugAndroidTest
+	./gradlew :sharedLogic:connectedAndroidDeviceTest :kmpeer:connectedAndroidDeviceTest \
+	  :wearApp:connectedDebugAndroidTest
 
 # `echo no` declines avdmanager's custom hardware profile prompt.
 wear-avd:
