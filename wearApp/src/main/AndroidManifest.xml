@@ -32,6 +32,7 @@
         android:required="false" />
 
     <application
+        android:name=".HalotapWearApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -55,22 +56,6 @@
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
                 android:resource="@mipmap/ic_launcher" />
-        </service>
-
-        <!--
-          Exported because Play services delivers Data Layer events from outside the app; the
-          filter limits it to this app's settings path.
-        -->
-        <service
-            android:name=".sync.SettingsSyncService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
-                <data
-                    android:scheme="wear"
-                    android:host="*"
-                    android:pathPrefix="/halotap/settings" />
-            </intent-filter>
         </service>
 
         <receiver
