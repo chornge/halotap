@@ -69,6 +69,18 @@ logged() {
     | grep -q "$wanted"
 }
 
+explain() {
+  local device process
+  for device in "$PHONE:HalotapPhone" "$WATCH:Halotap"; do
+    process=${device#*:}
+    echo "--- $process's last sync lines" >&2
+    xcrun simctl spawn "${device%%:*}" log show --last 15m --style compact --predicate \
+      "process == \"$process\" AND (eventMessage CONTAINS \"HalotapSync\" OR eventMessage CONTAINS \"installed\" OR eventMessage CONTAINS \"appInstalled\" OR eventMessage CONTAINS \"activat\")" \
+      2>/dev/null | tail -25 | cut -c1-240 >&2
+  done
+  xcrun simctl list pairs | grep -B1 -A2 "$WATCH" >&2
+}
+
 await_log() {
   local device=$1 process=$2 who=$3 since=$4 wanted=$5 deadline=$((SECONDS + TIMEOUT))
   while [ "$SECONDS" -lt "$deadline" ]; do
@@ -79,6 +91,7 @@ await_log() {
     sleep 3
   done
   echo "FAIL: $who never logged \"$wanted\" within ${TIMEOUT}s" >&2
+  explain
   exit 1
 }
 
@@ -105,7 +118,11 @@ phase() {
       logged "$PHONE" HalotapPhone "$sent" "the watch has the latest channel" && break 2
       sleep 3
     done
-    [ "$SECONDS" -lt "$deadline" ] || { echo "FAIL: the watch never confirmed $channel within ${TIMEOUT}s" >&2; exit 1; }
+    [ "$SECONDS" -lt "$deadline" ] || {
+      echo "FAIL: the watch never confirmed $channel within ${TIMEOUT}s" >&2
+      explain
+      exit 1
+    }
   done
   echo "ok:   the watch confirmed $channel"
 
