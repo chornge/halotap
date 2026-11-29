@@ -287,11 +287,12 @@ and the claim each answer would change, in [docs/hardware-test-plan.md](docs/har
   condition above does not apply to this app at all, and that
   `BreachScheduler.scheduledSessionsAvailable` can never return true. It is dead code today,
   so nothing depends on the answer yet.
-- **The UI tests do not cover the settings screens.** Both watches now drive their real
-  screens -- setup, arming, the challenge, duress, the alert and the way back out -- but
-  editing contacts, the PIN, the alert message and the bring-your-own channel is still only
-  read by eye. The message's own rules are covered in `:sharedLogic`; what is untested is the
-  two editors that call them.
+- **The UI tests cover only part of the settings screens.** Both watches drive their real
+  screens -- setup, arming, the challenge, duress, the alert and the way back out -- and Wear
+  OS's settings screen is tested for what a breach will do, the current-PIN gate, its wait and
+  the way back. The Apple Watch's settings screen, and the editors for contacts, the alert
+  message and the channel on either watch, are still only read by eye. The message's own rules
+  are covered in `:sharedLogic`.
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
 - **Launching fast is done; a Wear OS watch-face complication is not.** Wear OS has a tile one
