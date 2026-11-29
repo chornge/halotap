@@ -73,6 +73,8 @@ echo "note: not paired yet. Follow the Pixel Watch app's prompts on the phone em
 
 waited=0
 while [ "$waited" -lt "$TIMEOUT" ]; do
+  # A pair the Pixel Watch app already knows can reconnect on its own, with no prompt to finish.
+  if connected; then echo "paired: phone and watch are connected"; exit 0; fi
   state=$("$ADB" -s "$PHONE" logcat -d | sed -nE 's/.*\[EMULATOR_PAIRING:([A-Z_]+)\].*/\1/p' | tail -1)
   case "$state" in
     SUCCESS) break ;;
