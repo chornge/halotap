@@ -25,7 +25,7 @@ internal class KmpeerListenerService : WearableListenerService() {
                 val path = event.dataItem.uri.path ?: return@forEach
                 val receiver = Receiving.receiver
                 if (receiver == null) {
-                    Log.w(TAG, "a payload arrived at $path, but Kmpeer.start was never called in Application.onCreate")
+                    Log.w(TAG, "a payload arrived before Kmpeer.start; call it in Application.onCreate")
                     return@forEach
                 }
                 receiver(path, DataMapItem.fromDataItem(event.dataItem).dataMap.toPayload())
