@@ -2,9 +2,7 @@ package com.halotap.app.settings
 
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
-import io.github.chornge.kmpeer.Portable
-import io.github.chornge.kmpeer.contextWith
-import io.github.chornge.kmpeer.fromPropertyList
+import io.github.chornge.kmpeer.toPayload
 import io.github.chornge.kmpeer.toPropertyList
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -30,11 +28,9 @@ import kotlin.test.assertTrue
 class SettingsOverTheWireTest {
 
     private fun overTheWire(payload: Map<String, Any?>): Map<String, Any?> = memScoped {
-        val none = emptyMap<Any?, Any?>()
-        val context = Portable.contextWith(none, SettingsSync.PATH, Portable.toPropertyList(payload))
         val error = alloc<ObjCObjectVar<NSError?>>()
         val data = NSPropertyListSerialization.dataWithPropertyList(
-            context,
+            payload.toPropertyList(),
             NSPropertyListBinaryFormat_v1_0,
             0u,
             error.ptr,
@@ -48,7 +44,7 @@ class SettingsOverTheWireTest {
         )
         assertNotNull(back, error.value?.localizedDescription)
         @Suppress("UNCHECKED_CAST")
-        Portable.fromPropertyList((back as Map<*, *>)[SettingsSync.PATH] as Map<Any?, *>)
+        (back as Map<Any?, *>).toPayload()
     }
 
     @Test

@@ -85,7 +85,7 @@ final class ChannelModel: ObservableObject {
             lastSent = try await AppleSettingsLink.shared.publishChannel(http: config).int64Value
             NSLog("HalotapSync: channel accepted for delivery to the watch")
             status = lastConfirmed >= lastSent ? "On your Apple Watch."
-                : SessionLink.shared.isCounterpartInstalled
+                : SessionLink().isCounterpartInstalled
                 ? "Saved. Your Apple Watch gets it the next time Halotap runs there."
                 : "Saved. Install Halotap on your Apple Watch and it will be sent there."
         } catch {
