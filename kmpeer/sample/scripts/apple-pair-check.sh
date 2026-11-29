@@ -36,7 +36,6 @@ echo "note: new pair, $PHONE_TYPE and $WATCH_TYPE"
 xcrun simctl bootstatus "$PHONE" -b >/dev/null
 xcrun simctl bootstatus "$WATCH" -b >/dev/null
 xcrun simctl install "$PHONE" "$PHONE_APP"
-xcrun simctl install "$WATCH" "$PHONE_APP/Watch/KmpeerSampleWatch.app"
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
@@ -56,7 +55,44 @@ explain() {
       "process == \"$process\" AND (eventMessage CONTAINS \"KmpeerSample\" OR eventMessage CONTAINS \"installed\" OR eventMessage CONTAINS \"appInstalled\")" \
       2>/dev/null | tail -25 | cut -c1-240 >&2
   done
+  echo "--- the iPhone's record of the watch app: $(recorded_status)" >&2
 }
+
+# WatchConnectivity's appInstalled reads the iPhone's record of the watch's apps, where 2 means
+# installed. On a new pair the iPhone can miss the watch's install and never update it, so the
+# watch app is installed again until it has.
+RECORDS=$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data/Library/DeviceRegistry/$WATCH/NanoPreferencesSync/NanoDomains/com.apple.appconduitd.gizmostate
+
+recorded_status() {
+  python3 -I - "$RECORDS" "$WATCH_ID" 2>/dev/null <<'PY' || echo unreadable
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    app = plistlib.load(f).get("ApplicationStates", {}).get(sys.argv[2])
+print(plistlib.loads(app)["$top"].get("installStatus") if app else "absent")
+PY
+}
+
+install_watch_app() {
+  local app=$1 deadline=$((SECONDS + TIMEOUT)) retry=$((SECONDS + 60))
+  xcrun simctl install "$WATCH" "$app"
+  while [ "$(recorded_status)" != 2 ]; do
+    [ "$SECONDS" -lt "$deadline" ] || {
+      echo "FAIL: the iPhone never recorded the watch app as installed within ${TIMEOUT}s" >&2
+      explain
+      exit 1
+    }
+    if [ "$SECONDS" -ge "$retry" ]; then
+      echo "note: the iPhone has not recorded the watch app; installing it again"
+      xcrun simctl uninstall "$WATCH" "$WATCH_ID"
+      xcrun simctl install "$WATCH" "$app"
+      retry=$((SECONDS + 60))
+    fi
+    sleep 3
+  done
+  echo "ok:   the iPhone records the watch app as installed"
+}
+
+install_watch_app "$PHONE_APP/Watch/KmpeerSampleWatch.app"
 
 # WatchConnectivity promises the latest context eventually, not at once, and on a new pair each
 # app's view of whether the other is installed flips as they restart. So each step repeats its

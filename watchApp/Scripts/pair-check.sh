@@ -58,7 +58,6 @@ echo "note: iPhone $PHONE, watch $WATCH"
 xcrun simctl bootstatus "$PHONE" -b >/dev/null
 xcrun simctl bootstatus "$WATCH" -b >/dev/null
 xcrun simctl install "$PHONE" "$PHONE_APP"
-xcrun simctl install "$WATCH" "$PHONE_APP/Watch/Halotap.app"
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
@@ -79,7 +78,44 @@ explain() {
       2>/dev/null | tail -25 | cut -c1-240 >&2
   done
   xcrun simctl list pairs | grep -B1 -A2 "$WATCH" >&2
+  echo "--- the iPhone's record of the watch app: $(recorded_status)" >&2
 }
+
+# WatchConnectivity's appInstalled reads the iPhone's record of the watch's apps, where 2 means
+# installed. On a new pair the iPhone can miss the watch's install and never update it, so the
+# watch app is installed again until it has.
+RECORDS=$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data/Library/DeviceRegistry/$WATCH/NanoPreferencesSync/NanoDomains/com.apple.appconduitd.gizmostate
+
+recorded_status() {
+  python3 -I - "$RECORDS" "$WATCH_ID" 2>/dev/null <<'PY' || echo unreadable
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    app = plistlib.load(f).get("ApplicationStates", {}).get(sys.argv[2])
+print(plistlib.loads(app)["$top"].get("installStatus") if app else "absent")
+PY
+}
+
+install_watch_app() {
+  local app=$1 deadline=$((SECONDS + TIMEOUT)) retry=$((SECONDS + 60))
+  xcrun simctl install "$WATCH" "$app"
+  while [ "$(recorded_status)" != 2 ]; do
+    [ "$SECONDS" -lt "$deadline" ] || {
+      echo "FAIL: the iPhone never recorded the watch app as installed within ${TIMEOUT}s" >&2
+      explain
+      exit 1
+    }
+    if [ "$SECONDS" -ge "$retry" ]; then
+      echo "note: the iPhone has not recorded the watch app; installing it again"
+      xcrun simctl uninstall "$WATCH" "$WATCH_ID"
+      xcrun simctl install "$WATCH" "$app"
+      retry=$((SECONDS + 60))
+    fi
+    sleep 3
+  done
+  echo "ok:   the iPhone records the watch app as installed"
+}
+
+install_watch_app "$PHONE_APP/Watch/Halotap.app"
 
 await_log() {
   local device=$1 process=$2 who=$3 since=$4 wanted=$5 deadline=$((SECONDS + TIMEOUT))
