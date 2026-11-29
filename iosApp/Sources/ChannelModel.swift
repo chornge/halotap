@@ -97,6 +97,7 @@ final class ChannelModel: ObservableObject {
     private func confirmed(_ stamp: Int64) {
         lastConfirmed = max(lastConfirmed, stamp)
         guard lastSent != 0, stamp >= lastSent else { return }
+        NSLog("HalotapSync: the watch has the latest channel")
         status = "On your Apple Watch."
     }
 }

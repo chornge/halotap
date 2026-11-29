@@ -7,7 +7,8 @@
 #
 #   pair-check.sh <HalotapPhone.app> [phone-udid] [watch-udid]
 #
-# Without udids it uses the first connected pair.
+# Without udids it uses the first connected pair. PAIR_CHECK_NEW_PAIR=1 creates a fresh pair from
+# the newest runtimes instead, and deletes it afterwards.
 set -euo pipefail
 
 PHONE_APP=$1
@@ -17,7 +18,29 @@ PHONE_ID=com.halotap.app
 WATCH_ID=com.halotap.app.watch
 TIMEOUT=${PAIR_CHECK_TIMEOUT:-120}
 
-if [ -z "$PHONE" ] || [ -z "$WATCH" ]; then
+if [ -n "${PAIR_CHECK_NEW_PAIR:-}" ]; then
+  read -r PHONE_TYPE PHONE_RUNTIME WATCH_TYPE WATCH_RUNTIME < <(xcrun simctl list runtimes -j | python3 -I -c '
+import json, sys
+runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"]]
+runtimes.sort(key=lambda r: [int(p) for p in r["version"].split(".")], reverse=True)
+def newest(platform, family):
+    for runtime in runtimes:
+        types = [d for d in runtime.get("supportedDeviceTypes", []) if d["productFamily"] == family]
+        if runtime["platform"] == platform and types:
+            return [types[-1]["identifier"], runtime["identifier"]]
+    return []
+print(*newest("iOS", "iPhone"), *newest("watchOS", "Apple Watch"))
+')
+  [ -n "${WATCH_RUNTIME:-}" ] || {
+    echo "error: needs an iOS and a watchOS simulator runtime. Install them with: xcodebuild -downloadPlatform iOS (and watchOS)" >&2
+    exit 1
+  }
+  PHONE=$(xcrun simctl create halotap-pair-phone "$PHONE_TYPE" "$PHONE_RUNTIME")
+  WATCH=$(xcrun simctl create halotap-pair-watch "$WATCH_TYPE" "$WATCH_RUNTIME")
+  trap 'for sim in "$WATCH" "$PHONE"; do xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true; xcrun simctl delete "$sim" >/dev/null 2>&1 || true; done' EXIT
+  xcrun simctl pair "$WATCH" "$PHONE" >/dev/null
+  echo "note: new pair, $PHONE_TYPE on $PHONE_RUNTIME and $WATCH_TYPE on $WATCH_RUNTIME"
+elif [ -z "$PHONE" ] || [ -z "$WATCH" ]; then
   read -r PHONE WATCH < <(xcrun simctl list pairs -j | python3 -I -c '
 import json, sys
 pairs = json.load(sys.stdin)["pairs"].values()
@@ -32,19 +55,24 @@ fi
 }
 echo "note: iPhone $PHONE, watch $WATCH"
 
-xcrun simctl boot "$PHONE" 2>/dev/null || true
-xcrun simctl boot "$WATCH" 2>/dev/null || true
+xcrun simctl bootstatus "$PHONE" -b >/dev/null
+xcrun simctl bootstatus "$WATCH" -b >/dev/null
 xcrun simctl install "$PHONE" "$PHONE_APP"
 xcrun simctl install "$WATCH" "$PHONE_APP/Watch/Halotap.app"
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
+logged() {
+  local device=$1 process=$2 since=$3 wanted=$4
+  xcrun simctl spawn "$device" log show --start "$since" --style compact \
+    --predicate "process == \"$process\" AND eventMessage CONTAINS \"$wanted\"" 2>/dev/null \
+    | grep -q "$wanted"
+}
+
 await_log() {
   local device=$1 process=$2 who=$3 since=$4 wanted=$5 deadline=$((SECONDS + TIMEOUT))
   while [ "$SECONDS" -lt "$deadline" ]; do
-    if xcrun simctl spawn "$device" log show --start "$since" --style compact \
-         --predicate "process == \"$process\" AND eventMessage CONTAINS \"$wanted\"" 2>/dev/null \
-         | grep -q "$wanted"; then
+    if logged "$device" "$process" "$since" "$wanted"; then
       echo "ok:   $who logged \"$wanted\""
       return 0
     fi
@@ -55,22 +83,31 @@ await_log() {
 }
 
 await_watch() { await_log "$WATCH" Halotap watch "$@"; }
-await_phone() { await_log "$PHONE" HalotapPhone iPhone "$@"; }
 
 relaunch_watch() {
   xcrun simctl terminate "$WATCH" "$WATCH_ID" 2>/dev/null || true
   xcrun simctl launch "$WATCH" "$WATCH_ID" >/dev/null
 }
 
+# WatchConnectivity promises the latest context eventually, not at once, and on a new pair each
+# app's view of whether the other is installed flips as they restart. So each phase relaunches
+# both until the watch has confirmed the very channel this iPhone process sent.
 phase() {
-  local channel=$1 holds=$2
+  local channel=$1 holds=$2 deadline=$((SECONDS + TIMEOUT)) sent
   echo "--- iPhone saves channel: $channel"
-  relaunch_watch
-  local sent; sent=$(now)
-  xcrun simctl terminate "$PHONE" "$PHONE_ID" 2>/dev/null || true
-  xcrun simctl launch "$PHONE" "$PHONE_ID" -halotapSaveChannel "$channel" >/dev/null
-  await_watch "$sent" "channel from the iPhone applied"
-  await_phone "$sent" "the watch confirmed the channel"
+  while :; do
+    sent=$(now)
+    xcrun simctl terminate "$PHONE" "$PHONE_ID" 2>/dev/null || true
+    xcrun simctl launch "$PHONE" "$PHONE_ID" -halotapSaveChannel "$channel" >/dev/null
+    sleep 3
+    relaunch_watch
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      logged "$PHONE" HalotapPhone "$sent" "the watch has the latest channel" && break 2
+      sleep 3
+    done
+    [ "$SECONDS" -lt "$deadline" ] || { echo "FAIL: the watch never confirmed $channel within ${TIMEOUT}s" >&2; exit 1; }
+  done
+  echo "ok:   the watch confirmed $channel"
 
   local relaunched; relaunched=$(now)
   relaunch_watch
