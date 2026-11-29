@@ -4,6 +4,7 @@ import com.halotap.app.escalation.BreachContext
 import com.halotap.app.escalation.EscalationChannel
 import com.halotap.app.escalation.EscalationOutcome
 import com.halotap.app.escalation.PhoneRelay
+import com.halotap.app.escalation.RelayOutcome
 import com.halotap.app.escalation.RelayedBreach
 import io.github.chornge.kmpeer.PeerLink
 
@@ -29,5 +30,16 @@ class PhoneRelayChannel(
 
     companion object {
         const val ID = "phone"
+
+        /** [summary] once the phone has reported what it did with the breach. */
+        fun settle(summary: String, outcome: RelayOutcome): String {
+            val label = when (outcome) {
+                RelayOutcome.TEXTED -> "delivered"
+                RelayOutcome.UNCONFIRMED -> "sent-unconfirmed"
+                RelayOutcome.FAILED -> "failed"
+                RelayOutcome.NO_CONTACTS -> "not-configured"
+            }
+            return summary.replace("$ID=unconfirmed", "$ID=$label")
+        }
     }
 }
