@@ -54,21 +54,24 @@ have it even if it was closed, asleep or out of range when it changed:
 **Android** (phone and Wear OS watch; both apps must share an applicationId and signing key):
 
 ```kotlin
-val link = DataLayerLink(context)
-link.publish("/myapp/settings", mapOf("server" to url, "units" to "metric", "version" to 3))
+// In Application.onCreate: a payload that wakes a closed app arrives just after it.
+Kmpeer.start { path, payload -> /* idempotent; may block */ }
 
-// Receiving while the app is closed: subclass and declare in the manifest.
-class SettingsReceiver : PeerListenerService() {
-    override fun onReceive(path: String, payload: Map<String, Any?>) { /* idempotent */ }
-}
+val link: PeerLink = DataLayerLink(context)
+link.publish("/myapp/settings", mapOf("server" to url, "units" to "metric", "version" to 3))
 ```
+
+No manifest entry is needed: kmpeer's own listener service merges into the app.
 
 **Apple** (iPhone and its Apple Watch app), from Kotlin or Swift:
 
 ```swift
-SessionLink.shared.activate(receiver: receiver)          // once, at launch
-try await SessionLink.shared.publish(path: "/myapp/settings", payload: ["server": url])
+Kmpeer.shared.start { path, payload in /* idempotent; on the main queue */ }   // at launch
+try await SessionLink().publish(path: "/myapp/settings", payload: ["server": url])
 ```
+
+Every `SessionLink` shares the app's one WatchConnectivity session, so make as many as is
+convenient, and depend on `PeerLink` so tests can swap in a fake.
 
 ## What it carries
 
