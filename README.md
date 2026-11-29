@@ -147,6 +147,8 @@ permission, cannot text either. Such a watch hands the breach to its phone over 
 and the phone texts the contacts from its own radio. That works whenever the phone is in
 Bluetooth range, or both are online, because the Data Layer also relays through Google's
 servers. A handover that arrives late is still texted, with the time the alert was raised added.
+The phone then reports back, so the watch's alert screen and its last-alert record say whether
+the contacts were texted, rather than only that the phone has the breach.
 The watch's settings say which way a breach will go, or warn when it can reach no one: no
 contacts, or a watch that cannot text with a phone not allowed to.
 

@@ -5,6 +5,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.halotap.app.BreachReason
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** The UI's only route to escalation; the sending happens in a worker that outlives the screen. */
@@ -13,6 +14,8 @@ class BreachCoordinator(private val context: Context) : Breaches {
     private val alarms = BreachAlarms(context)
 
     private val tokens = BreachTokens(context)
+
+    private val relayResults = RelayResults(context)
 
     /**
      * Deliberately does not cancel escalation work: a previous breach's failed send may still
@@ -55,6 +58,15 @@ class BreachCoordinator(private val context: Context) : Breaches {
      * finished runs linger, so a previous breach's result must never be shown as this one's.
      */
     override fun summaries(): Flow<String?> =
+        combine(workSummaries(), relayResults.changes()) { summary, relayed ->
+            if (summary == null || relayed == null || relayed.token != tokens.openToken()) {
+                summary
+            } else {
+                PhoneRelayChannel.settle(summary, relayed.outcome)
+            }
+        }
+
+    private fun workSummaries(): Flow<String?> =
         WorkManager.getInstance(context)
             .getWorkInfosByTagFlow(EscalationWorker.WORK_TAG)
             .map { infos ->

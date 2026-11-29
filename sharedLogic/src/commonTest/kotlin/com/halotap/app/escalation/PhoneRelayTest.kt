@@ -67,4 +67,38 @@ class PhoneRelayTest {
         assertEquals(false, PhoneRelay.decodeCapability(PhoneRelay.encodeCapability(texts = false)))
         assertNull(PhoneRelay.decodeCapability(mapOf("version" to 99, "texts" to true)))
     }
+
+    @Test
+    fun eachResultSurvivesTheRoundTrip() {
+        RelayOutcome.entries.forEach { outcome ->
+            val result = RelayResult(token = 42, occurredAtMillis = 1_000_000, outcome = outcome)
+            assertEquals(result, PhoneRelay.decodeResult(PhoneRelay.encodeResult(result)))
+        }
+    }
+
+    @Test
+    fun aResultIsReadWhicheverWidthTheTransportHandsBack() {
+        val result = RelayResult(token = 42, occurredAtMillis = 1_000_000, outcome = RelayOutcome.TEXTED)
+        val payload = PhoneRelay.encodeResult(result) + ("token" to 42) + ("occurredAt" to 1_000_000)
+
+        assertEquals(result, PhoneRelay.decodeResult(payload))
+    }
+
+    @Test
+    fun aResultFromANewerVersionOrWithAnUnknownOutcomeIsRefused() {
+        val payload = PhoneRelay.encodeResult(RelayResult(42, 1_000_000, RelayOutcome.TEXTED))
+
+        assertNull(PhoneRelay.decodeResult(payload + ("version" to PhoneRelay.VERSION + 1)))
+        assertNull(PhoneRelay.decodeResult(payload + ("outcome" to "queued")))
+        assertNull(PhoneRelay.decodeResult(payload - "token"))
+        assertNull(PhoneRelay.decodeResult(payload - "occurredAt"))
+    }
+
+    @Test
+    fun onlyAConfirmedSendCountsAsTexted() {
+        assertEquals(RelayOutcome.TEXTED, RelayOutcome.of(EscalationOutcome.Delivered))
+        assertEquals(RelayOutcome.UNCONFIRMED, RelayOutcome.of(EscalationOutcome.Unconfirmed("no report")))
+        assertEquals(RelayOutcome.FAILED, RelayOutcome.of(EscalationOutcome.Failed("no signal")))
+        assertEquals(RelayOutcome.NO_CONTACTS, RelayOutcome.of(EscalationOutcome.NotConfigured))
+    }
 }

@@ -19,7 +19,8 @@ refuses a tag that disagrees with the catalog.
   over the Data Layer, and the phone texts the contacts, once per breach however often it is
   handed over. It works in Bluetooth range or with both devices online. A handover that arrives
   late is still sent, with the time the alert was raised added. The phone asks for permission
-  to text, in its setup screen
+  to text, in its setup screen, and reports back once it has, so the watch's alert screen says
+  whether the contacts were texted or could not be reached
 - **The iPhone shows when the Apple Watch has the channel.** WatchConnectivity only reports a
   send accepted for delivery, so the iPhone could only say the watch would get it "the next
   time Halotap runs there". The watch now confirms each channel it applies, and the iPhone

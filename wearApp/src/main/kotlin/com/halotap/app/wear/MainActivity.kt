@@ -21,6 +21,7 @@ import com.halotap.app.settings.KeystoreSettingsStore
 import com.halotap.app.settings.SettingsStore
 import com.halotap.app.settings.StandDownPenaltyStore
 import com.halotap.app.wear.alarm.BreachCoordinator
+import com.halotap.app.wear.alarm.RelayResults
 import com.halotap.app.wear.alarm.WatchRadio
 import com.halotap.app.wear.sync.PhoneCapability
 import com.halotap.app.wear.sync.SettingsCatchUp
@@ -86,7 +87,7 @@ class MainActivity : ComponentActivity() {
 
                     SettingsScreen(
                         settings = settings,
-                        lastAlert = store.loadLastAlert(),
+                        lastAlert = store.loadLastAlert()?.let(RelayResults(applicationContext)::settle),
                         reach = BreachReach.wearOs(
                             contactCount = settings.contacts.size,
                             watchTexts = WatchRadio.canText(applicationContext),

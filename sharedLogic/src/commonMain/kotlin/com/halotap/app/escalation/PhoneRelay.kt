@@ -7,6 +7,8 @@ object PhoneRelay {
 
     const val CAPABILITY_PATH: String = "/halotap/phone"
 
+    const val RESULT_PATH: String = "/halotap/breach-result"
+
     const val VERSION: Int = 1
 
     const val LATE_AFTER_MILLIS: Long = 2 * 60 * 1000
@@ -16,6 +18,7 @@ object PhoneRelay {
     private const val KEY_OCCURRED_AT = "occurredAt"
     private const val KEY_MESSAGE = "message"
     private const val KEY_TEXTS = "texts"
+    private const val KEY_OUTCOME = "outcome"
 
     fun encodeBreach(breach: RelayedBreach): Map<String, Any?> = mapOf(
         KEY_VERSION to VERSION,
@@ -41,6 +44,21 @@ object PhoneRelay {
             "this text was delayed.)"
     }
 
+    fun encodeResult(result: RelayResult): Map<String, Any?> = mapOf(
+        KEY_VERSION to VERSION,
+        KEY_TOKEN to result.token,
+        KEY_OCCURRED_AT to result.occurredAtMillis,
+        KEY_OUTCOME to result.outcome.wire,
+    )
+
+    fun decodeResult(payload: Map<String, Any?>): RelayResult? {
+        if (!readable(payload)) return null
+        val token = (payload[KEY_TOKEN] as? Number)?.toLong() ?: return null
+        val occurredAt = (payload[KEY_OCCURRED_AT] as? Number)?.toLong() ?: return null
+        val outcome = RelayOutcome.entries.firstOrNull { it.wire == payload[KEY_OUTCOME] } ?: return null
+        return RelayResult(token = token, occurredAtMillis = occurredAt, outcome = outcome)
+    }
+
     fun encodeCapability(texts: Boolean): Map<String, Any?> =
         mapOf(KEY_VERSION to VERSION, KEY_TEXTS to texts)
 
@@ -61,3 +79,23 @@ data class RelayedBreach(
     /** Sent as is: rewording it on the phone could drop the duress warning. */
     val message: String,
 )
+
+/** What the phone did with a [RelayedBreach], which [token] and [occurredAtMillis] echo back. */
+data class RelayResult(val token: Long, val occurredAtMillis: Long, val outcome: RelayOutcome)
+
+enum class RelayOutcome(internal val wire: String) {
+    TEXTED("texted"),
+    UNCONFIRMED("unconfirmed"),
+    FAILED("failed"),
+    NO_CONTACTS("no-contacts"),
+    ;
+
+    companion object {
+        fun of(outcome: EscalationOutcome): RelayOutcome = when (outcome) {
+            is EscalationOutcome.Delivered -> TEXTED
+            is EscalationOutcome.Unconfirmed -> UNCONFIRMED
+            is EscalationOutcome.Failed -> FAILED
+            is EscalationOutcome.NotConfigured -> NO_CONTACTS
+        }
+    }
+}

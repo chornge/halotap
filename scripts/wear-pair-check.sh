@@ -151,6 +151,7 @@ watch_app_down
 send --ei contacts 1
 await_applied 1
 "$ADB" -s "$PHONE" logcat -c
+"$ADB" -s "$WATCH" logcat -c
 "$ADB" -s "$WATCH" shell am broadcast -n "$APP_ID/$APP_ID.wear.alarm.BreachTestReceiver" >/dev/null
 
 start=$SECONDS
@@ -171,4 +172,15 @@ case "$relayed" in
     exit 1 ;;
 esac
 
-echo "wear-pair-check passed: settings reached a closed watch app and survived a disconnect, and the watch's breach reached the phone"
+reported=""
+while [ -z "$reported" ] && [ "$SECONDS" -lt "$((start + TIMEOUT))" ]; do
+  reported=$("$ADB" -s "$WATCH" logcat -d -s HalotapRelay:I | grep -m1 "phone's breach result" || true)
+  [ -n "$reported" ] || sleep 2
+done
+case "$reported" in
+  *"result: texted"*|*"result: unconfirmed"*) echo "ok:   watch heard back: ${reported#*HalotapRelay: }" ;;
+  "") echo "FAIL: the watch never heard back from the phone within ${TIMEOUT}s" >&2; exit 1 ;;
+  *) echo "FAIL: the watch heard back an outcome the phone never logged: ${reported#*HalotapRelay: }" >&2; exit 1 ;;
+esac
+
+echo "wear-pair-check passed: settings reached a closed watch app and survived a disconnect, and the watch's breach reached the phone, which reported back"
