@@ -73,6 +73,9 @@ try await SessionLink().publish(path: "/myapp/settings", payload: ["server": url
 Every `SessionLink` shares the app's one WatchConnectivity session, so make as many as is
 convenient, and depend on `PeerLink` so tests can swap in a fake.
 
+[`sample/`](sample) is the animation above as four real apps, Android and Apple, phone and
+watch, with one sync contract between them and a check that runs them on paired simulators.
+
 ## What it carries
 
 | Sent as                          | Arrives as      |
@@ -85,6 +88,10 @@ convenient, and depend on `PeerLink` so tests can swap in a fake.
 | `null`                           | key absent      |
 
 Anything else is refused **on the sending side**, naming the key, rather than lost on the wire.
+
+Publishing exactly what the other side already holds delivers nothing on Android: the Data Layer
+drops an identical item. For latest state that is the point. If every publish must arrive, as
+with a "sync now" button, put something in the payload that changes, such as a timestamp.
 
 ## The traps it handles
 
@@ -122,7 +129,8 @@ kotlinx-coroutines: `suspend` is stdlib, and every platform callback maps onto a
 ## Status
 
 Tested on the JVM, the iOS and watchOS simulators, a Wear OS emulator, a phone and Wear OS
-emulator paired over the real Data Layer, and a paired iPhone and Apple Watch simulator. **Not
+emulator paired over the real Data Layer, and a paired iPhone and Apple Watch simulator, both
+by Halotap and by the [sample](sample) on its own. **Not
 yet tested between real paired devices**, which is the step before it is extracted and
 published as `io.github.chornge:kmpeer`.
 
