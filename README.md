@@ -7,12 +7,12 @@
 
 # Halotap
 
-A personal-safety app for the wrist. Hold the screen to arm it, walk to your car, and let go
-when you get there — then enter your PIN or pattern to disarm. A wrong code, or silence past
-the deadline, escalates.
+A personal-safety app for your wrist. Hold the screen while you walk to your car, and let go
+when you get there. The watch then asks for your PIN or pattern, and if it does not get the
+right one in time, it alerts your contacts.
 
-A halo you keep with a tap: hold it and you are inside the ring, let go and it asks who
-you are.
+A halo you keep with a tap: while you hold it, you are inside the ring. Let go, and it asks
+who you are.
 
 <p align="center">
   <img src="docs/demo.gif" width="754"
