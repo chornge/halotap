@@ -1,0 +1,73 @@
+name: KmpeerSample
+options:
+  bundleIdPrefix: io.github.chornge.kmpeer.sample
+  deploymentTarget:
+    watchOS: "11.0"
+    iOS: "17.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: NO
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Static framework: linked, never embedded. Staged per platform so the iPhone and watch
+    # builds in one run don't overwrite each other's framework.
+    FRAMEWORK_SEARCH_PATHS:
+      - $(SRCROOT)/build/kotlin-framework/$(PLATFORM_NAME)
+    OTHER_LDFLAGS:
+      - -framework
+      - KmpeerSample
+
+targets:
+  KmpeerSampleWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch
+    info:
+      path: build/Watch-Info.plist
+      properties:
+        CFBundleDisplayName: kmpeer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: io.github.chornge.kmpeer.sample
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.chornge.kmpeer.sample.watch
+        SUPPORTED_PLATFORMS: watchos watchsimulator
+    preBuildScripts:
+      - name: Build Kotlin framework
+        basedOnDependencyAnalysis: false
+        path: Scripts/build-kotlin-framework.sh
+
+  KmpeerSamplePhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Phone
+    info:
+      path: build/Phone-Info.plist
+      properties:
+        CFBundleDisplayName: kmpeer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.chornge.kmpeer.sample
+        SUPPORTED_PLATFORMS: iphoneos iphonesimulator
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: KmpeerSampleWatch
+    preBuildScripts:
+      - name: Build Kotlin framework
+        basedOnDependencyAnalysis: false
+        path: Scripts/build-kotlin-framework.sh
+
+schemes:
+  KmpeerSamplePhone:
+    build:
+      targets:
+        KmpeerSamplePhone: all

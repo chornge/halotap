@@ -26,6 +26,7 @@ iosApp/Info.plist
 watchApp/Configuration/Version.xcconfig
 
 watchApp/build/
+kmpeer/sample/apple/KmpeerSample.xcodeproj/
 **/*.hprof
 
 fastlane/.env
