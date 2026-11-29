@@ -1,28 +1,8 @@
 package io.github.chornge.kmpeer
 
-/**
- * The values a payload can carry, and the one shape they arrive in on either platform.
- *
- * | Sent as                          | Arrives as      |
- * |----------------------------------|-----------------|
- * | `String`                         | `String`        |
- * | `Boolean`                        | `Boolean`       |
- * | `Byte`, `Short`, `Int`, `Long`   | `Long`          |
- * | `Float`, `Double` (finite)       | `Double`        |
- * | `List<String>`, `Array<String>`  | `List<String>`  |
- * | `null`                           | key absent      |
- *
- * Integers arrive as `Long` on both platforms because a property list cannot tell `Int` from
- * `Long`; read them as `(value as? Number)?.toInt()` or as `Long`. A `null` is dropped rather
- * than sent, because a property list cannot hold one.
- */
-object Portable {
+internal object Portable {
 
-    /**
-     * Validates and normalizes a payload for sending.
-     *
-     * Throws [IllegalArgumentException] naming the key if a value is not one of the types above.
-     */
+    /** Throws [IllegalArgumentException] naming the key if a value is not in [PeerLink]'s table. */
     fun outgoing(payload: Map<String, Any?>): Map<String, Any> = buildMap {
         payload.forEach { (key, value) ->
             val normalized = value?.let { normalize(it) ?: refuse(key, it) } ?: return@forEach

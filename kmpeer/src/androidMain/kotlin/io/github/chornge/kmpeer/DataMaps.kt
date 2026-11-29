@@ -3,9 +3,8 @@ package io.github.chornge.kmpeer
 import com.google.android.gms.wearable.DataMap
 
 /**
- * A payload as a [DataMap], validated and normalized by [Portable.outgoing].
- *
- * Throws [IllegalArgumentException] if a value is not portable.
+ * A payload as the [DataMap] the Data Layer carries, for testing a payload against the format it
+ * travels in. Throws [IllegalArgumentException] if a value is not portable.
  */
 fun Map<String, Any?>.toDataMap(): DataMap = DataMap().also { map ->
     Portable.outgoing(this).forEach { (key, value) ->
@@ -20,6 +19,6 @@ fun Map<String, Any?>.toDataMap(): DataMap = DataMap().also { map ->
     }
 }
 
-/** A received [DataMap] as a payload, in [Portable]'s shape. */
+/** A received [DataMap] as a payload. */
 fun DataMap.toPayload(): Map<String, Any?> =
     Portable.incoming(keySet().associateWith { key -> get<Any?>(key) })

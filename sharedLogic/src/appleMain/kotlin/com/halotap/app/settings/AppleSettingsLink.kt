@@ -1,6 +1,7 @@
 package com.halotap.app.settings
 
 import com.halotap.app.escalation.HttpEscalationConfig
+import io.github.chornge.kmpeer.Kmpeer
 import io.github.chornge.kmpeer.PeerLinkException
 import io.github.chornge.kmpeer.SessionLink
 import platform.Foundation.NSDate
@@ -19,10 +20,12 @@ import kotlin.coroutines.startCoroutine
  */
 object AppleSettingsLink {
 
+    private val link = SessionLink()
+
     /** [onConfirmed] runs on the main queue. */
-    fun startOnPhone(onConfirmed: (Long) -> Unit) = SessionLink.activate { path, payload ->
-        if (path != SettingsSync.APPLIED_PATH) return@activate
-        val stamp = SettingsSync.appliedStamp(payload) ?: return@activate
+    fun startOnPhone(onConfirmed: (Long) -> Unit) = Kmpeer.start { path, payload ->
+        if (path != SettingsSync.APPLIED_PATH) return@start
+        val stamp = SettingsSync.appliedStamp(payload) ?: return@start
         NSLog("HalotapSync: the watch confirmed the channel")
         onConfirmed(stamp)
     }
@@ -32,8 +35,8 @@ object AppleSettingsLink {
      * [onApplied] on the main queue. A context that arrived while the app was closed is delivered
      * just after this is called.
      */
-    fun startOnWatch(store: SettingsStore, onApplied: () -> Unit) = SessionLink.activate { path, payload ->
-        if (path != SettingsSync.PATH) return@activate
+    fun startOnWatch(store: SettingsStore, onApplied: () -> Unit) = Kmpeer.start { path, payload ->
+        if (path != SettingsSync.PATH) return@start
         val applied = SettingsSync.apply(payload, store)
         // Never log the endpoint: a webhook URL or Twilio token does not belong in a log.
         // Literal-only NSLog: Kotlin/Native's variadic NSLog segfaults on a Kotlin String argument.
@@ -52,7 +55,7 @@ object AppleSettingsLink {
      */
     @Throws(PeerLinkException::class, IllegalStateException::class, CancellationException::class)
     suspend fun catchUp(store: SettingsStore): Boolean {
-        val applied = SessionLink.received(SettingsSync.PATH).filter { SettingsSync.apply(it, store) }
+        val applied = link.received(SettingsSync.PATH).filter { SettingsSync.apply(it, store) }
         if (applied.isEmpty()) return false
         NSLog("HalotapSync: caught up on the iPhone's channel")
         applied.forEach(::confirm)
@@ -63,13 +66,13 @@ object AppleSettingsLink {
     @Throws(PeerLinkException::class, IllegalStateException::class, CancellationException::class)
     suspend fun publishChannel(http: HttpEscalationConfig?): Long {
         val stamp = (NSDate().timeIntervalSince1970 * MILLIS_PER_SECOND).toLong()
-        SessionLink.publish(SettingsSync.PATH, SettingsSync.encodeChannel(http, stamp))
+        link.publish(SettingsSync.PATH, SettingsSync.encodeChannel(http, stamp))
         return stamp
     }
 
     private fun confirm(payload: Map<String, Any?>) {
         val stamp = SettingsSync.stampOf(payload) ?: return
-        suspend { SessionLink.publish(SettingsSync.APPLIED_PATH, SettingsSync.encodeApplied(stamp)) }
+        suspend { link.publish(SettingsSync.APPLIED_PATH, SettingsSync.encodeApplied(stamp)) }
             .startCoroutine(
                 Continuation(EmptyCoroutineContext) { result ->
                     if (result.isSuccess) {

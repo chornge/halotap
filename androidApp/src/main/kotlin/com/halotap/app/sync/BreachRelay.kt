@@ -6,7 +6,6 @@ import com.halotap.app.escalation.EscalationOutcome
 import com.halotap.app.escalation.PhoneRelay
 import com.halotap.app.escalation.SmsEscalationChannel
 import com.halotap.app.settings.KeystoreSettingsStore
-import io.github.chornge.kmpeer.PeerListenerService
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.CountDownLatch
@@ -15,28 +14,26 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 
-class BreachRelayService : PeerListenerService() {
+class BreachRelay(private val context: Context) {
 
-    override fun onReceive(path: String, payload: Map<String, Any?>) {
-        if (path != PhoneRelay.BREACH_PATH) return
-
+    fun text(payload: Map<String, Any?>) {
         val breach = PhoneRelay.decodeBreach(payload)
         if (breach == null) {
             Log.w(TAG, "breach relay refused: unreadable payload")
             return
         }
 
-        val relayed = getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val relayed = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
         if (relayed.getLong(KEY_LAST_TOKEN, 0L) == breach.token) {
             Log.i(TAG, "breach relay skipped: already texted")
             return
         }
 
-        val contacts = KeystoreSettingsStore(applicationContext).load().contacts
+        val contacts = KeystoreSettingsStore(context).load().contacts
         val text = PhoneRelay.textToSend(breach, nowMillis = System.currentTimeMillis()) { millis ->
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
         }
-        val outcome = awaitSend { SmsEscalationChannel(applicationContext).text(contacts, text) }
+        val outcome = awaitSend { SmsEscalationChannel(context).text(contacts, text) }
 
         // After the attempt: texting twice on a redelivery beats never texting.
         relayed.edit().putLong(KEY_LAST_TOKEN, breach.token).apply()
@@ -45,7 +42,7 @@ class BreachRelayService : PeerListenerService() {
         Log.i(TAG, "breach relayed: ${outcome.label()} to ${contacts.size} contact(s)")
     }
 
-    // Blocks the listener thread: returning early would let the process go mid-send.
+    // Blocks kmpeer's listener thread: returning early would let the process go mid-send.
     private fun awaitSend(send: suspend () -> EscalationOutcome): EscalationOutcome {
         val done = CountDownLatch(1)
         var outcome: EscalationOutcome = EscalationOutcome.Unconfirmed("still sending")

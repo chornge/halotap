@@ -19,9 +19,8 @@ import platform.Foundation.dataUsingEncoding
 import platform.Foundation.dictionaryWithDictionary
 
 /**
- * A payload as the property list WatchConnectivity carries, after [Portable.outgoing].
- *
- * Throws [IllegalArgumentException] if a value is not portable.
+ * A payload as the property list WatchConnectivity carries, for testing a payload against the
+ * format it travels in. Throws [IllegalArgumentException] if a value is not portable.
  *
  * The dictionary is built by `NSJSONSerialization`, not by Kotlin. Two Kotlin/Native bridging
  * behaviors silently corrupt the *binary* property-list format (XML looks fine): a bridged
@@ -29,8 +28,8 @@ import platform.Foundation.dictionaryWithDictionary
  * loses its CoreFoundation Boolean type, so `true` is written as the integer 1.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-fun Portable.toPropertyList(payload: Map<String, Any?>): Map<Any?, *> = memScoped {
-    val json = outgoing(payload).toJson()
+fun Map<String, Any?>.toPropertyList(): Map<Any?, *> = memScoped {
+    val json = Portable.outgoing(this@toPropertyList).toJson()
     val data = NSString.create(string = json).dataUsingEncoding(NSUTF8StringEncoding)
         ?: error("kmpeer could not encode a payload as UTF-8")
     val error = alloc<ObjCObjectVar<NSError?>>()
@@ -39,22 +38,18 @@ fun Portable.toPropertyList(payload: Map<String, Any?>): Map<Any?, *> = memScope
         ?: error("kmpeer produced JSON Foundation could not read: ${error.value?.localizedDescription}")
 }
 
-/**
- * The whole application context with [path] set to [payload], as an `NSDictionary`; every
- * other path in [existing] is kept. [payload] must come from [toPropertyList].
- */
-fun Portable.contextWith(existing: Map<Any?, *>, path: String, payload: Map<Any?, *>): Map<Any?, *> =
+/** The whole application context with [path] set to [payload]; every other path is kept. */
+internal fun contextWith(existing: Map<Any?, *>, path: String, payload: Map<Any?, *>): Map<Any?, *> =
     NSDictionary.dictionaryWithDictionary(HashMap<Any?, Any?>(existing).apply { put(path, payload) })
 
 /**
- * Property-list values that arrived over WatchConnectivity, as a payload in [Portable]'s shape.
- *
- * A property list stores a Boolean as an `NSNumber`; only its `objCType` tells the two apart.
+ * Property-list values that arrived over WatchConnectivity, as a payload. A property list stores
+ * a Boolean as an `NSNumber`; only its `objCType` tells the two apart.
  */
 @OptIn(ExperimentalForeignApi::class)
-fun Portable.fromPropertyList(raw: Map<Any?, *>): Map<String, Any?> =
-    incoming(
-        raw.mapValues { (_, value) ->
+fun Map<Any?, *>.toPayload(): Map<String, Any?> =
+    Portable.incoming(
+        mapValues { (_, value) ->
             if (value !is NSNumber) return@mapValues value
             when (value.objCType?.toKString()) {
                 "c", "B" -> value.boolValue
