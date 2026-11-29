@@ -11,6 +11,12 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+A Wear OS watch that cannot text now texts through its phone and hears back whether it did.
+Changing a code asks for the current PIN on both watches, the iPhone shows when the Apple Watch
+has its channel, and each release carries signed Android APKs that install without Play.
+
 ### Added
 
 - **A Wear OS watch with no radio texts through the phone.** Most Wear OS watches cannot send a
