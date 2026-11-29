@@ -16,14 +16,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** Binary, not XML: the bridging defects [Portable.toPropertyList] avoids only show in binary. */
+/** Binary, not XML: the bridging defects [toPropertyList] avoids only show in binary. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 class PropertyListTest {
 
     private val path = "/app/settings"
 
     private fun overTheWire(payload: Map<String, Any?>): Map<String, Any?> = memScoped {
-        val context = Portable.contextWith(emptyMap<Any?, Any?>(), path, Portable.toPropertyList(payload))
+        val context = contextWith(emptyMap<Any?, Any?>(), path, payload.toPropertyList())
         val error = alloc<ObjCObjectVar<NSError?>>()
 
         val data = NSPropertyListSerialization.dataWithPropertyList(
@@ -44,7 +44,7 @@ class PropertyListTest {
         val entry = (back as Map<*, *>)[path]
         assertNotNull(entry, "no $path in ${back.keys}")
         @Suppress("UNCHECKED_CAST")
-        Portable.fromPropertyList(entry as Map<Any?, *>)
+        (entry as Map<Any?, *>).toPayload()
     }
 
     @Test
@@ -104,12 +104,12 @@ class PropertyListTest {
     @Test
     fun publishingOnePathCarriesTheOthersAlong() {
         val none = emptyMap<Any?, Any?>()
-        val first = Portable.contextWith(none, "/a", Portable.toPropertyList(mapOf("n" to 1)))
-        val both = Portable.contextWith(first, "/b", Portable.toPropertyList(mapOf("n" to 2)))
+        val first = contextWith(none, "/a", mapOf("n" to 1).toPropertyList())
+        val both = contextWith(first, "/b", mapOf("n" to 2).toPropertyList())
 
         assertEquals(setOf<Any?>("/a", "/b"), both.keys)
         @Suppress("UNCHECKED_CAST")
-        assertEquals(1L, Portable.fromPropertyList(both["/a"] as Map<Any?, *>)["n"])
+        assertEquals(1L, (both["/a"] as Map<Any?, *>).toPayload()["n"])
     }
 
     @Test

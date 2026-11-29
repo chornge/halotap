@@ -16,8 +16,8 @@ import kotlin.coroutines.suspendCoroutine
  * [PeerLink] over the Wearable Data Layer, for a Wear OS watch and its Android phone.
  *
  * Each path is one `DataItem`, which the Data Layer redelivers whenever the devices reconnect.
- * To receive while the app is closed, subclass [PeerListenerService]. Both apps must share an
- * applicationId and signing certificate, or the Data Layer will not connect them.
+ * Arriving payloads go to [Kmpeer.start]'s receiver, even while the app is closed. Both apps must
+ * share an applicationId and signing certificate, or the Data Layer will not connect them.
  *
  * @param urgent sends with `setUrgent()`; without it the system may delay a change by minutes.
  */

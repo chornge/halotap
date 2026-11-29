@@ -19,20 +19,9 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 
-/**
- * [PeerLink] over WatchConnectivity's `applicationContext`, for an iPhone app and its Apple
- * Watch app; the same object on both sides. An object because WCSession is a process-wide
- * singleton with one delegate.
- *
- * Apple keeps one context per app, so each path is a key inside it and publishing one path
- * carries the others along.
- *
- * Call [activate] once at launch. [publish] and [received] wait for activation to finish; they
- * throw [IllegalStateException] if [activate] was never called and [PeerLinkException] if
- * activation failed. Safe to call from any thread; [PeerReceiver]s are called on the main queue.
- */
+/** The app's one WatchConnectivity session, which every [SessionLink] shares. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-object SessionLink : PeerLink {
+internal object Session {
 
     private sealed interface State {
         data object Idle : State
@@ -59,7 +48,7 @@ object SessionLink : PeerLink {
                     (error?.localizedDescription ?: "activation state $state")
                 Result.failure(PeerLinkException(reason))
             }
-            this@SessionLink.state = if (activated) State.Active else State.Failed(
+            this@Session.state = if (activated) State.Active else State.Failed(
                 outcome.exceptionOrNull()?.message.orEmpty(),
             )
             val waiting = waitingForActivation.toList()
@@ -73,20 +62,11 @@ object SessionLink : PeerLink {
     // WCSession holds its delegate weakly; this reference keeps it alive.
     private val delegate = makeSessionDelegate(events)
 
-    /** Whether this device can use WatchConnectivity at all. False on an iPad. */
     val isSupported: Boolean get() = WCSession.isSupported()
 
-    /**
-     * Whether the app on the other side is installed: on the iPhone, a paired watch with the
-     * watch app on it; on the watch, the iPhone app. False until activation completes.
-     */
     val isCounterpartInstalled: Boolean
         get() = state == State.Active && counterpartInstalled(WCSession.defaultSession)
 
-    /**
-     * Starts the session and routes arriving payloads to [receiver]. Call at launch: a context
-     * that arrived while the app was not running is delivered just after activation.
-     */
     fun activate(receiver: PeerReceiver) = onMain {
         this.receiver = receiver
         if (state == State.Activating || state == State.Active) return@onMain
@@ -99,15 +79,9 @@ object SessionLink : PeerLink {
         WCSession.defaultSession.activateSession()
     }
 
-    @Throws(
-        PeerLinkException::class,
-        IllegalArgumentException::class,
-        IllegalStateException::class,
-        CancellationException::class,
-    )
-    override suspend fun publish(path: String, payload: Map<String, Any?>) {
+    suspend fun publish(path: String, payload: Map<String, Any?>) {
         // Converted before dispatching, so an unportable value throws to the caller.
-        val values = Portable.toPropertyList(payload)
+        val values = payload.toPropertyList()
         val session = active()
         suspendCoroutine { continuation ->
             // Read-merge-write on one queue, so two publishes cannot drop each other's path.
@@ -115,17 +89,11 @@ object SessionLink : PeerLink {
         }
     }
 
-    @Throws(
-        PeerLinkException::class,
-        IllegalArgumentException::class,
-        IllegalStateException::class,
-        CancellationException::class,
-    )
-    override suspend fun received(path: String): List<Map<String, Any?>> {
+    suspend fun received(path: String): List<Map<String, Any?>> {
         val entry = active().context("receivedApplicationContext")[path] as? Map<*, *>
             ?: return emptyList()
         @Suppress("UNCHECKED_CAST")
-        return listOf(Portable.fromPropertyList(entry as Map<Any?, *>))
+        return listOf((entry as Map<Any?, *>).toPayload())
     }
 
     private suspend fun active(): WCSession = suspendCoroutine { continuation ->
@@ -134,7 +102,7 @@ object SessionLink : PeerLink {
                 State.Active -> continuation.resume(WCSession.defaultSession)
                 State.Activating -> waitingForActivation += { continuation.resumeWith(it) }
                 State.Idle -> continuation.resumeWithException(
-                    IllegalStateException("call SessionLink.activate() before using the link"),
+                    IllegalStateException("call Kmpeer.start() before using the link"),
                 )
                 is State.Failed -> continuation.resumeWithException(PeerLinkException(current.reason))
             }
@@ -143,7 +111,7 @@ object SessionLink : PeerLink {
 
     private fun update(session: WCSession, path: String, values: Map<Any?, *>): Result<Unit> =
         memScoped {
-            val context = Portable.contextWith(session.context("applicationContext"), path, values)
+            val context = contextWith(session.context("applicationContext"), path, values)
             val error = alloc<ObjCObjectVar<NSError?>>()
             if (session.updateApplicationContext(context, error.ptr)) {
                 Result.success(Unit)
@@ -158,12 +126,48 @@ object SessionLink : PeerLink {
         context.forEach { (path, value) ->
             if (path !is String || value !is Map<*, *>) return@forEach
             @Suppress("UNCHECKED_CAST")
-            target.onReceive(path, Portable.fromPropertyList(value as Map<Any?, *>))
+            target(path, (value as Map<Any?, *>).toPayload())
         }
     }
 
     private fun onMain(block: () -> Unit) = dispatch_async(dispatch_get_main_queue(), block)
 }
+
+/**
+ * [PeerLink] over WatchConnectivity's application context, for an iPhone app and its Apple Watch
+ * app. Every instance shares the app's one session, which [Kmpeer.start] activates: until then,
+ * [publish] and [received] throw [IllegalStateException]. Apple keeps one context per app, so
+ * each path is a key inside it and publishing one path carries the others along.
+ */
+class SessionLink : PeerLink {
+
+    /** Whether this device can use WatchConnectivity at all. False on an iPad. */
+    val isSupported: Boolean get() = Session.isSupported
+
+    /**
+     * Whether the app on the other side is installed: on the iPhone, a paired watch with the
+     * watch app on it; on the watch, the iPhone app. False until the session has started.
+     */
+    val isCounterpartInstalled: Boolean get() = Session.isCounterpartInstalled
+
+    @Throws(
+        PeerLinkException::class,
+        IllegalArgumentException::class,
+        IllegalStateException::class,
+        CancellationException::class,
+    )
+    override suspend fun publish(path: String, payload: Map<String, Any?>) = Session.publish(path, payload)
+
+    @Throws(
+        PeerLinkException::class,
+        IllegalArgumentException::class,
+        IllegalStateException::class,
+        CancellationException::class,
+    )
+    override suspend fun received(path: String): List<Map<String, Any?>> = Session.received(path)
+}
+
+internal actual fun startReceiving(receiver: PeerReceiver) = Session.activate(receiver)
 
 /**
  * WatchConnectivity declares both context properties non-null, but they are nil on an iPhone with
