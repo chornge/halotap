@@ -51,8 +51,33 @@ class HalotapUITestCase: XCTestCase {
                 file: file,
                 line: line
             )
+            XCTAssertTrue(pinDots.exists, "no PIN dots on screen", file: file, line: line)
+            let before = pinDots.label
             key.tap()
+            // A cold simulator now and then drops a tap. Tapping again is safe only because the
+            // dots show the first one never arrived.
+            if !registered(since: before) {
+                key.tap()
+                XCTAssertTrue(
+                    registered(since: before),
+                    "the \(digit) key never registered, tapped twice",
+                    file: file,
+                    line: line
+                )
+            }
         }
+    }
+
+    private var pinDots: XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[●·]+")).firstMatch
+    }
+
+    private func registered(since dots: String) -> Bool {
+        let moved = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false OR label != %@", dots),
+            object: pinDots
+        )
+        return XCTWaiter.wait(for: [moved], timeout: 5) == .completed
     }
 
     /// Walks first-run setup, which is the only way to give the app a PIN from outside it.
