@@ -241,7 +241,9 @@ wear-pair-check` shows the handover between emulators; this checks it with a rea
    from the phone's number, and how long after.
 3. Phone in airplane mode, trigger another, then turn the phone's radio back on.
    **Write down:** whether it was texted late, and with the time it was raised.
-4. **Write down:** what the alert record says. It must not claim the contacts were reached.
+4. **Write down:** what the alert screen said before and after the phone texted, in both
+   steps. It must read "Handed to your phone to text" until the phone has texted, then
+   "Contacts alerted", or "Could not reach contacts" if the phone could not send.
 
 ### W4. Notification permission and the boot notice
 
