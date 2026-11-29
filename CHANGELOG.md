@@ -11,6 +11,20 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+The release 0.4.0 should have been. v0.4.0 reached TestFlight but stopped before its GitHub
+release, so it has no release page and no APKs. This one carries both. The app is unchanged.
+
+### Fixed
+
+- **The release refused correctly signed APKs.** Before publishing, the release checks that
+  both APKs are signed with Halotap's key, by reading the certificate digest `apksigner`
+  prints. Build-tools 37, now on the runner, labels that line `V2 Signer:` where earlier
+  versions printed `Signer #1`, so the check found no digest and stopped the release. It now
+  reads every certificate digest line, whatever its label, and requires each one to be
+  Halotap's key, so an APK carrying a second signer still fails
+
 ## [0.4.0] - 2026-11-29
 
 A Wear OS watch that cannot text now texts through its phone and hears back whether it did.
