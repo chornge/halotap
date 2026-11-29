@@ -11,17 +11,17 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * Payloads are flat maps of these values, and arrive in one shape on either platform:
  *
- * | Sent as                          | Arrives as      |
- * |----------------------------------|-----------------|
- * | `String`                         | `String`        |
- * | `Boolean`                        | `Boolean`       |
- * | `Byte`, `Short`, `Int`, `Long`   | `Long`          |
- * | `Float`, `Double` (finite)       | `Double`        |
- * | `List<String>`, `Array<String>`  | `List<String>`  |
- * | `null`                           | key absent      |
+ * | Sent as                          | Arrives as                        |
+ * |----------------------------------|-----------------------------------|
+ * | `String`                         | `String`                          |
+ * | `Boolean`                        | `Boolean`                         |
+ * | `Byte`, `Short`, `Int`, `Long`   | `Long`                            |
+ * | `Float`, `Double` (finite)       | `Double`, or `Long` when whole    |
+ * | `List<String>`, `Array<String>`  | `List<String>`                    |
+ * | `null`                           | key absent                        |
  *
- * Integers arrive as `Long` because a property list cannot tell `Int` from `Long`, and a `null`
- * is dropped because a property list cannot hold one.
+ * Numbers arrive by value because WatchConnectivity keeps a number's value but not its type, and
+ * a `null` is dropped because a property list cannot hold one.
  */
 interface PeerLink {
 

@@ -8,6 +8,7 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import platform.Foundation.NSError
+import platform.Foundation.NSNumber
 import platform.Foundation.NSPropertyListBinaryFormat_v1_0
 import platform.Foundation.NSPropertyListImmutable
 import platform.Foundation.NSPropertyListSerialization
@@ -75,8 +76,32 @@ class PropertyListTest {
     }
 
     @Test
-    fun aWholeDoubleIsNotMistakenForAnInteger() {
-        assertEquals(2.0, overTheWire(mapOf("ratio" to 2.0))["ratio"])
+    fun aWholeDoubleArrivesAsLong() {
+        assertEquals(2L, overTheWire(mapOf("ratio" to 2.0))["ratio"])
+    }
+
+    // The types WatchConnectivity's own encoding hands back, which a property list never does.
+    @Test
+    fun anIntegerCarriedAsACharIsNotMistakenForABoolean() {
+        val back = mapOf<Any?, Any?>(
+            "minutes" to NSNumber(char = 32),
+            "below" to NSNumber(char = -5),
+            "on" to NSNumber(bool = true),
+        ).toPayload()
+
+        assertEquals(mapOf("minutes" to 32L, "below" to -5L, "on" to true), back)
+    }
+
+    @Test
+    fun aWholeNumberArrivesAsLongWhicheverTypeCarriedIt() {
+        val back = mapOf<Any?, Any?>(
+            "big" to NSNumber(float = 5e9f),
+            "whole" to NSNumber(int = 2),
+            "short" to NSNumber(short = 200),
+            "ratio" to NSNumber(double = 5.15),
+        ).toPayload()
+
+        assertEquals(mapOf("big" to 5_000_000_000L, "whole" to 2L, "short" to 200L, "ratio" to 5.15), back)
     }
 
     @Test

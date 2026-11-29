@@ -1,5 +1,7 @@
 package io.github.chornge.kmpeer
 
+import kotlin.math.floor
+
 internal object Portable {
 
     /** Throws [IllegalArgumentException] naming the key if a value is not in [PeerLink]'s table. */
@@ -17,9 +19,17 @@ internal object Portable {
     fun incoming(raw: Map<*, *>): Map<String, Any?> = buildMap {
         raw.forEach { (key, value) ->
             if (key !is String) return@forEach
-            value?.let { normalize(it) }?.let { put(key, it) }
+            value?.let { normalize(it) }?.let { put(key, it.wholeAsLong()) }
         }
     }
+
+    // WatchConnectivity re-encodes each number in the smallest type that holds it exactly, so 2.0
+    // arrives as an integer and 5,000,000,000 as a float. Only whether a number is whole survives,
+    // so every platform delivers a whole one as Long.
+    private fun Any.wholeAsLong(): Any =
+        if (this is Double && this == floor(this) && this in longRange) toLong() else this
+
+    private val longRange = Long.MIN_VALUE.toDouble()..<Long.MAX_VALUE.toDouble()
 
     private fun normalize(value: Any): Any? = when (value) {
         is String, is Boolean -> value

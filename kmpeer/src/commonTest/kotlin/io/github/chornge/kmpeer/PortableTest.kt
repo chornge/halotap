@@ -70,6 +70,18 @@ class PortableTest {
     }
 
     @Test
+    fun incomingDeliversAWholeNumberAsLongOnEveryPlatform() {
+        val received = Portable.incoming(
+            mapOf("whole" to 2.0, "big" to 5.0e9, "ratio" to 2.5, "huge" to 1.0e19),
+        )
+
+        assertEquals(
+            mapOf("whole" to 2L, "big" to 5_000_000_000L, "ratio" to 2.5, "huge" to 1.0e19),
+            received,
+        )
+    }
+
+    @Test
     fun incomingDropsWhatCouldNotHaveBeenSentRatherThanFailing() {
         val received = Portable.incoming(mapOf("ok" to "x", 7 to "non-string key", "odd" to Any()))
 
