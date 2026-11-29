@@ -102,6 +102,9 @@ Each of these is a silent failure, and most only show up between two real device
 - **Apple keeps one application context per app.** Publishing one path must carry the others
   along, or it silently erases them.
 - **WCSession fails every call before activation completes.** kmpeer queues until it has.
+- **WCSession refuses a context while the other app is not installed**, which is exactly when a
+  user who has just installed both is setting things up. kmpeer holds it and sends it once the
+  app is there, as the Data Layer does.
 - **iOS requires delegate methods watchOS does not have**, so one delegate cannot serve both.
 - **WCSession holds its delegate weakly.** Lose the reference and delivery stops, silently.
 - **Swift cannot catch an undeclared Kotlin exception** from a `suspend` function; it crashes.

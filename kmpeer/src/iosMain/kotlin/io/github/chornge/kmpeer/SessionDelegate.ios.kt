@@ -19,6 +19,8 @@ internal class PhoneSessionDelegate(private val events: SessionEvents) :
     override fun session(session: WCSession, didReceiveApplicationContext: Map<Any?, *>) =
         events.contextReceived(didReceiveApplicationContext)
 
+    override fun sessionWatchStateDidChange(session: WCSession) = events.counterpartChanged(session)
+
     /** The user is switching watches; nothing to do until the switch completes. */
     override fun sessionDidBecomeInactive(session: WCSession) = Unit
 
