@@ -4,8 +4,11 @@ import android.content.Context
 import android.util.Log
 import com.halotap.app.escalation.EscalationOutcome
 import com.halotap.app.escalation.PhoneRelay
+import com.halotap.app.escalation.RelayOutcome
+import com.halotap.app.escalation.RelayResult
 import com.halotap.app.escalation.SmsEscalationChannel
 import com.halotap.app.settings.KeystoreSettingsStore
+import io.github.chornge.kmpeer.DataLayerLink
 import java.text.DateFormat
 import java.util.Date
 import java.util.concurrent.CountDownLatch
@@ -33,27 +36,38 @@ class BreachRelay(private val context: Context) {
         val text = PhoneRelay.textToSend(breach, nowMillis = System.currentTimeMillis()) { millis ->
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
         }
-        val outcome = awaitSend { SmsEscalationChannel(context).text(contacts, text) }
+        val outcome = await { SmsEscalationChannel(context).text(contacts, text) }
+            ?.getOrElse { EscalationOutcome.Failed(it.message ?: "send threw") }
+            ?: EscalationOutcome.Unconfirmed("still sending")
 
         // After the attempt: texting twice on a redelivery beats never texting.
         relayed.edit().putLong(KEY_LAST_TOKEN, breach.token).apply()
 
         // Counts and outcomes only: never log the numbers or the message.
         Log.i(TAG, "breach relayed: ${outcome.label()} to ${contacts.size} contact(s)")
+
+        val result = RelayResult(breach.token, breach.occurredAtMillis, RelayOutcome.of(outcome))
+        val reported = await {
+            DataLayerLink(context).publish(PhoneRelay.RESULT_PATH, PhoneRelay.encodeResult(result))
+        }
+        when {
+            reported == null -> Log.w(TAG, "breach result not sent: timed out")
+            reported.isFailure -> Log.w(TAG, "breach result not sent", reported.exceptionOrNull())
+            else -> Log.i(TAG, "breach result sent: ${outcome.label()}")
+        }
     }
 
     // Blocks kmpeer's listener thread: returning early would let the process go mid-send.
-    private fun awaitSend(send: suspend () -> EscalationOutcome): EscalationOutcome {
+    private fun <T> await(work: suspend () -> T): Result<T>? {
         val done = CountDownLatch(1)
-        var outcome: EscalationOutcome = EscalationOutcome.Unconfirmed("still sending")
-        send.startCoroutine(
+        var outcome: Result<T>? = null
+        work.startCoroutine(
             Continuation(EmptyCoroutineContext) { result ->
-                outcome = result.getOrElse { EscalationOutcome.Failed(it.message ?: "send threw") }
+                outcome = result
                 done.countDown()
             },
         )
-        done.await(SEND_WAIT_SECONDS, TimeUnit.SECONDS)
-        return outcome
+        return if (done.await(SEND_WAIT_SECONDS, TimeUnit.SECONDS)) outcome else null
     }
 
     private fun EscalationOutcome.label(): String = when (this) {
