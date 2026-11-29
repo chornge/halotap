@@ -73,25 +73,36 @@ try await SessionLink().publish(path: "/myapp/settings", payload: ["server": url
 Every `SessionLink` shares the app's one WatchConnectivity session, so make as many as is
 convenient, and depend on `PeerLink` so tests can swap in a fake.
 
+[`sample/`](sample) is the animation above as four real apps, Android and Apple, phone and
+watch, with one sync contract between them and a check that runs them on paired simulators.
+
 ## What it carries
 
-| Sent as                          | Arrives as      |
-|----------------------------------|-----------------|
-| `String`                         | `String`        |
-| `Boolean`                        | `Boolean`       |
-| `Byte`, `Short`, `Int`, `Long`   | `Long`          |
-| `Float`, `Double` (finite)       | `Double`        |
-| `List<String>`, `Array<String>`  | `List<String>`  |
-| `null`                           | key absent      |
+| Sent as                          | Arrives as                        |
+|----------------------------------|-----------------------------------|
+| `String`                         | `String`                          |
+| `Boolean`                        | `Boolean`                         |
+| `Byte`, `Short`, `Int`, `Long`   | `Long`                            |
+| `Float`, `Double` (finite)       | `Double`, or `Long` when whole    |
+| `List<String>`, `Array<String>`  | `List<String>`                    |
+| `null`                           | key absent                        |
 
 Anything else is refused **on the sending side**, naming the key, rather than lost on the wire.
+Read a floating-point value as `Number`, since `2.0` arrives as `2L`.
+
+Publishing exactly what the other side already holds delivers nothing on Android: the Data Layer
+drops an identical item. For latest state that is the point. If every publish must arrive, as
+with a "sync now" button, put something in the payload that changes, such as a timestamp.
 
 ## The traps it handles
 
 Each of these is a silent failure, and most only show up between two real devices:
 
-- **Apple's wire cannot tell `Int` from `Long`**, so a receiver reading `as? Int` refuses
-  everything. kmpeer delivers every integer as `Long`, on both platforms.
+- **WatchConnectivity keeps a number's value but not its type.** It hands each number back in
+  the smallest type that holds it exactly: 32 with the same type code as a Boolean, 2.0 as an
+  integer and 5,000,000,000 as a float. A receiver reading `as? Int` or `as? Double` refuses
+  some values and not others. kmpeer delivers every whole number as `Long` and any other as
+  `Double`, on both platforms, and a Boolean only when one was sent.
 - **A property list cannot hold `null`.** kmpeer drops nulls on send, on both platforms, so
   "absent" means the same thing everywhere.
 - **Kotlin/Native's bridged `Map`/`List` serialize to a binary property list nothing can read
@@ -110,9 +121,10 @@ Each of these is a silent failure, and most only show up between two real device
 - **Swift cannot catch an undeclared Kotlin exception** from a `suspend` function; it crashes.
   Every throwing call is annotated with `@Throws`.
 
-The property-list traps are pinned by tests that round-trip payloads through the same binary
-format WatchConnectivity uses (`src/appleTest`), so a Kotlin/Native change that alters either
-bridging behavior fails a build rather than a delivery.
+The property-list traps are pinned by tests that round-trip payloads through a binary property
+list, and the number types WatchConnectivity hands back by tests that build them directly
+(`src/appleTest`), so a Kotlin/Native change that alters either behavior fails a build rather
+than a delivery.
 
 ## Dependencies
 
@@ -122,7 +134,8 @@ kotlinx-coroutines: `suspend` is stdlib, and every platform callback maps onto a
 ## Status
 
 Tested on the JVM, the iOS and watchOS simulators, a Wear OS emulator, a phone and Wear OS
-emulator paired over the real Data Layer, and a paired iPhone and Apple Watch simulator. **Not
+emulator paired over the real Data Layer, and a paired iPhone and Apple Watch simulator, both
+by Halotap and by the [sample](sample) on its own. **Not
 yet tested between real paired devices**, which is the step before it is extracted and
 published as `io.github.chornge:kmpeer`.
 

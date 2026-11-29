@@ -81,7 +81,7 @@ jobs:
       - name: Test
         run: |
           chmod +x gradlew
-          ./gradlew :sharedLogic:testAndroidHostTest
+          ./gradlew :sharedLogic:testAndroidHostTest :kmpeer:sample:shared:testAndroidHostTest
 
       - name: Detekt
         run: ./gradlew detekt
@@ -116,7 +116,8 @@ jobs:
       - name: Assemble
         run: |
           chmod +x gradlew
-          ./gradlew :wearApp:assembleDebug :androidApp:assembleDebug
+          ./gradlew :wearApp:assembleDebug :androidApp:assembleDebug \
+            :kmpeer:sample:android:assembleDebug :kmpeer:sample:wear:assembleDebug
 
       - name: Verify Wear packaging
         run: |
@@ -287,6 +288,9 @@ jobs:
 
       - name: Settings cross between paired iPhone and watch simulators
         run: make pair-check PAIR_NEW=1 PAIR_CHECK_TIMEOUT=600
+
+      - name: kmpeer's sample between paired iPhone and watch simulators
+        run: make kmpeer-sample-check PAIR_CHECK_TIMEOUT=600
 
       # After the symbol check, which expects Debug binaries. Release because that is what
       # TestFlight ships, and build 2041 crashed at launch on an iPhone with no paired watch.

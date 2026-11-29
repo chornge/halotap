@@ -57,6 +57,7 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 	wear-pair wear-pair-check lint \
 	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
 	phone-launch-check testflight \
+	kmpeer-sample-android kmpeer-sample-wear-check kmpeer-sample-apple kmpeer-sample-check \
 	clean sanity
 
 help:
@@ -96,6 +97,12 @@ help:
 	@echo "    phone-launch-check  Launch the iPhone app on a new unpaired simulator; fails on a crash"
 	@echo "    testflight          Build and upload to TestFlight (needs Xcode 26+ and fastlane/.env)"
 	@echo ""
+	@echo "  kmpeer sample (the README demo as four real apps)"
+	@echo "    kmpeer-sample-android     Assemble the phone and Wear OS samples"
+	@echo "    kmpeer-sample-wear-check  Both directions between paired emulators (run wear-pair first)"
+	@echo "    kmpeer-sample-apple       Build the iPhone sample, watch app included"
+	@echo "    kmpeer-sample-check       Both directions between a new pair of simulators"
+	@echo ""
 	@echo "  Other"
 	@echo "    android-build       Assemble the phone companion (onboarding surface)"
 	@echo "    lint                detekt over every module, then Android lint"
@@ -112,7 +119,8 @@ test-android:
 	./gradlew :sharedLogic:testAndroidHostTest
 
 test-kmpeer:
-	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest
+	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest \
+	  :kmpeer:sample:shared:testAndroidHostTest
 
 test-device:
 	./gradlew :sharedLogic:connectedAndroidDeviceTest :kmpeer:connectedAndroidDeviceTest \
@@ -238,6 +246,27 @@ sanity: test wear-build watch-build phone-build
 demo:
 	scripts/record-demo.sh
 
+SAMPLE_DIR := kmpeer/sample/apple
+SAMPLE_APP := $(SAMPLE_DIR)/build/DerivedData/Build/Products/Debug-iphonesimulator/KmpeerSamplePhone.app
+
+kmpeer-sample-android:
+	./gradlew :kmpeer:sample:android:assembleDebug :kmpeer:sample:wear:assembleDebug
+
+kmpeer-sample-wear-check: kmpeer-sample-android
+	ADB=$(ADB) kmpeer/sample/scripts/android-pair-check.sh \
+	  kmpeer/sample/android/build/outputs/apk/debug/android-debug.apk \
+	  kmpeer/sample/wear/build/outputs/apk/debug/wear-debug.apk
+
+kmpeer-sample-apple:
+	cd $(SAMPLE_DIR) && xcodegen generate --quiet
+	cd $(SAMPLE_DIR) && xcodebuild -project KmpeerSample.xcodeproj -scheme KmpeerSamplePhone \
+	  -derivedDataPath build/DerivedData -destination 'generic/platform=iOS Simulator' \
+	  $(WATCH_SIM_FLAGS) CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
+
+kmpeer-sample-check: kmpeer-sample-apple
+	kmpeer/sample/scripts/apple-pair-check.sh "$(SAMPLE_APP)"
+
 clean:
 	./gradlew clean
 	rm -rf $(WATCH_PROJECT) $(WATCH_DIR)/build $(WATCH_DIR)/Info.plist iosApp/Info.plist
+	rm -rf $(SAMPLE_DIR)/KmpeerSample.xcodeproj $(SAMPLE_DIR)/build

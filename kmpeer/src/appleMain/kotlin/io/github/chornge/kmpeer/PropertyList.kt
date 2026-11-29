@@ -6,12 +6,10 @@ import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
-import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
 import platform.Foundation.NSDictionary
 import platform.Foundation.NSError
 import platform.Foundation.NSJSONSerialization
-import platform.Foundation.NSNumber
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
@@ -43,21 +41,10 @@ internal fun contextWith(existing: Map<Any?, *>, path: String, payload: Map<Any?
     NSDictionary.dictionaryWithDictionary(HashMap<Any?, Any?>(existing).apply { put(path, payload) })
 
 /**
- * Property-list values that arrived over WatchConnectivity, as a payload. A property list stores
- * a Boolean as an `NSNumber`; only its `objCType` tells the two apart.
+ * Values that arrived over WatchConnectivity, as a payload. Kotlin/Native turns each `NSNumber`
+ * into the Kotlin type its encoding names, a Boolean included, which is all [Portable] needs.
  */
-@OptIn(ExperimentalForeignApi::class)
-fun Map<Any?, *>.toPayload(): Map<String, Any?> =
-    Portable.incoming(
-        mapValues { (_, value) ->
-            if (value !is NSNumber) return@mapValues value
-            when (value.objCType?.toKString()) {
-                "c", "B" -> value.boolValue
-                "f", "d" -> value.doubleValue
-                else -> value.longLongValue
-            }
-        },
-    )
+fun Map<Any?, *>.toPayload(): Map<String, Any?> = Portable.incoming(this)
 
 private fun Map<String, Any>.toJson(): String = entries.joinToString(",", "{", "}") { (key, value) ->
     key.jsonString() + ":" + when (value) {
