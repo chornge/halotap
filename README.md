@@ -12,9 +12,6 @@ A personal-safety app for your wrist. Hold the screen while you walk to your car
 when you get there. The watch then asks for your PIN or pattern, and if it does not get the
 right one in time, it alerts your contacts.
 
-A halo you keep with a tap: while you hold it, you are inside the ring. Let go, and it asks
-who you are.
-
 <p align="center">
   <img src="docs/demo.gif" width="754"
        alt="Halotap side by side, captioned Wear OS (Android) on the left and watchOS (Apple) on the right: hold to arm, release, then enter the PIN before the countdown drains">
