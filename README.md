@@ -1,4 +1,5 @@
-![Release](https://github.com/chornge/halotap/actions/workflows/release.yml/badge.svg)
+[![Build](https://github.com/chornge/halotap/actions/workflows/build.yml/badge.svg?event=pull_request)](https://github.com/chornge/halotap/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/chornge/halotap)](https://github.com/chornge/halotap/releases/latest)
 
 <!-- Store badges go here once the listings exist:
 ![Play Store](https://img.shields.io/badge/Google%20Play-Halotap-green)
@@ -10,9 +11,6 @@
 A personal-safety app for your wrist. Hold the screen while you walk to your car, and let go
 when you get there. The watch then asks for your PIN or pattern, and if it does not get the
 right one in time, it alerts your contacts.
-
-A halo you keep with a tap: while you hold it, you are inside the ring. Let go, and it asks
-who you are.
 
 <p align="center">
   <img src="docs/demo.gif" width="754"
