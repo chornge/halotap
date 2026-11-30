@@ -2,9 +2,11 @@
 
 *Pronounced "compeer": an equal or close companion.*
 
-Latest-state sync between a phone app and its watch app, on **Wear OS and Apple Watch**, from
-one Kotlin API. The Wearable Data Layer for Android and the WatchConnectivity for Apple (written
-in Kotlin/Native rather than Swift), so a KMP app gets both from `commonMain`.
+Send a value from a phone app to its watch app, or back, with one Kotlin call that works on
+**Wear OS and Apple Watch**. Only the newest value crosses, and it arrives even if the other app
+was closed or out of range when it changed. Underneath are Google's Wearable Data Layer and
+Apple's WatchConnectivity, the latter written in Kotlin/Native rather than Swift, so a KMP app
+uses both from `commonMain`.
 
 <p align="center">
   <picture>
