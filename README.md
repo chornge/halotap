@@ -1,4 +1,5 @@
-![Release](https://github.com/chornge/halotap/actions/workflows/release.yml/badge.svg)
+[![Build](https://github.com/chornge/halotap/actions/workflows/build.yml/badge.svg?event=pull_request)](https://github.com/chornge/halotap/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/chornge/halotap)](https://github.com/chornge/halotap/releases/latest)
 
 <!-- Store badges go here once the listings exist:
 ![Play Store](https://img.shields.io/badge/Google%20Play-Halotap-green)
