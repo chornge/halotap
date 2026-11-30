@@ -101,9 +101,10 @@ unsettled() {
   fi
 }
 
-# On a new pair either side can miss the other's install and never record it. Installing an app
-# again sends the other side a new install message, so the app it missed is installed again until
-# it has.
+# On a new pair the iPhone can miss the watch app's install, and installing the watch app again
+# sends it a new install message. The watch writes its record only when its first sync of the
+# iPhone's apps finishes, which can take many minutes on a busy runner, and ignores install messages
+# until then. So the iPhone app is installed again only once that record exists without it.
 install_apps() {
   local deadline retry
   xcrun simctl bootstatus "$PHONE" -b >/dev/null
@@ -119,8 +120,8 @@ install_apps() {
         xcrun simctl uninstall "$WATCH" "$WATCH_ID"
         xcrun simctl install "$WATCH" "$WATCH_APP"
       fi
-      if [ "$(watch_record)" != yes ]; then
-        echo "note: the watch has not recorded the iPhone app; installing it again"
+      if [ "$(watch_record)" = no ]; then
+        echo "note: the watch's record lacks the iPhone app; installing it again"
         xcrun simctl install "$PHONE" "$PHONE_APP"
       fi
       retry=$((SECONDS + 60))
