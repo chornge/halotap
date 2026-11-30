@@ -111,7 +111,8 @@ Each of these is a silent failure, and most only show up between two real device
   back**, while XML serialization of the same object looks perfect.
 - **Every `NSNumber` that passes through Kotlin becomes Kotlin's own subclass**, even
   `kCFBooleanTrue`, and the property-list writer then stores `true` as the integer `1`.
-  kmpeer builds payloads with Foundation, so Booleans stay Booleans.
+  kmpeer has Foundation build the dictionary from JSON text, so Kotlin never holds the values
+  and `true` arrives as `true`.
 - **Apple keeps one application context per app.** Publishing one path must carry the others
   along, or it silently erases them.
 - **WCSession fails every call before activation completes.** kmpeer queues until it has.
