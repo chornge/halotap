@@ -7,9 +7,13 @@
 set -euo pipefail
 
 PHONE_APP=$1
+WATCH_APP=$PHONE_APP/Watch/KmpeerSampleWatch.app
 PHONE_ID=io.github.chornge.kmpeer.sample
 WATCH_ID=io.github.chornge.kmpeer.sample.watch
 TIMEOUT=${PAIR_CHECK_TIMEOUT:-300}
+PAIRS=3
+SIMS=$HOME/Library/Developer/CoreSimulator/Devices
+CREATED=
 
 read -r PHONE_TYPE PHONE_RUNTIME WATCH_TYPE WATCH_RUNTIME < <(xcrun simctl list runtimes -j | python3 -I -c '
 import json, sys
@@ -27,15 +31,22 @@ print(*newest("iOS", "iPhone"), *newest("watchOS", "Apple Watch"))
   echo "error: needs an iOS and a watchOS simulator runtime. Install them with: xcodebuild -downloadPlatform iOS (and watchOS)" >&2
   exit 1
 }
-PHONE=$(xcrun simctl create kmpeer-sample-phone "$PHONE_TYPE" "$PHONE_RUNTIME")
-WATCH=$(xcrun simctl create kmpeer-sample-watch "$WATCH_TYPE" "$WATCH_RUNTIME")
-trap 'for sim in "$WATCH" "$PHONE"; do xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true; xcrun simctl delete "$sim" >/dev/null 2>&1 || true; done' EXIT
-xcrun simctl pair "$WATCH" "$PHONE" >/dev/null
-echo "note: new pair, $PHONE_TYPE and $WATCH_TYPE"
+trap 'for sim in $CREATED; do xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true; xcrun simctl delete "$sim" >/dev/null 2>&1 || true; done' EXIT
 
-xcrun simctl bootstatus "$PHONE" -b >/dev/null
-xcrun simctl bootstatus "$WATCH" -b >/dev/null
-xcrun simctl install "$PHONE" "$PHONE_APP"
+new_pair() {
+  PHONE=$(xcrun simctl create kmpeer-sample-phone "$PHONE_TYPE" "$PHONE_RUNTIME")
+  WATCH=$(xcrun simctl create kmpeer-sample-watch "$WATCH_TYPE" "$WATCH_RUNTIME")
+  CREATED="$CREATED $WATCH $PHONE"
+  xcrun simctl pair "$WATCH" "$PHONE" >/dev/null
+  echo "note: new pair, $PHONE_TYPE and $WATCH_TYPE"
+}
+
+discard_pair() {
+  for sim in "$WATCH" "$PHONE"; do
+    xcrun simctl shutdown "$sim" >/dev/null 2>&1 || true
+    xcrun simctl delete "$sim" >/dev/null 2>&1 || true
+  done
+}
 
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
@@ -55,16 +66,15 @@ explain() {
       "process == \"$process\" AND (eventMessage CONTAINS \"KmpeerSample\" OR eventMessage CONTAINS \"installed\" OR eventMessage CONTAINS \"appInstalled\")" \
       2>/dev/null | tail -25 | cut -c1-240 >&2
   done
-  echo "--- the iPhone's record of the watch app: $(recorded_status)" >&2
+  echo "--- the iPhone's record of the watch app: $(phone_record)" >&2
+  echo "--- the watch's record of the iPhone app: $(watch_record)" >&2
 }
 
 # WatchConnectivity's appInstalled reads the iPhone's record of the watch's apps, where 2 means
-# installed. On a new pair the iPhone can miss the watch's install and never update it, so the
-# watch app is installed again until it has.
-RECORDS=$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data/Library/DeviceRegistry/$WATCH/NanoPreferencesSync/NanoDomains/com.apple.appconduitd.gizmostate
-
-recorded_status() {
-  python3 -I - "$RECORDS" "$WATCH_ID" 2>/dev/null <<'PY' || echo unreadable
+# installed.
+phone_record() {
+  python3 -I - "$SIMS/$PHONE/data/Library/DeviceRegistry/$WATCH/NanoPreferencesSync/NanoDomains/com.apple.appconduitd.gizmostate" \
+    "$WATCH_ID" 2>/dev/null <<'PY' || echo unreadable
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
     app = plistlib.load(f).get("ApplicationStates", {}).get(sys.argv[2])
@@ -72,27 +82,74 @@ print(plistlib.loads(app)["$top"].get("installStatus") if app else "absent")
 PY
 }
 
-install_watch_app() {
-  local app=$1 deadline=$((SECONDS + TIMEOUT)) retry=$((SECONDS + 60))
-  xcrun simctl install "$WATCH" "$app"
-  while [ "$(recorded_status)" != 2 ]; do
-    [ "$SECONDS" -lt "$deadline" ] || {
-      echo "FAIL: the iPhone never recorded the watch app as installed within ${TIMEOUT}s" >&2
-      explain
-      exit 1
-    }
+# Until the watch's record of the iPhone's apps lists this one, the watch's WatchConnectivity
+# cancels every incoming context with "Companion app is not installed".
+watch_record() {
+  local list=$SIMS/$WATCH/data/Library/AppConduit/ACXRemoteAppList.plist
+  [ -f "$list" ] || { echo absent; return; }
+  python3 -I - "$list" "$PHONE_ID" 2>/dev/null <<'PY' || echo unreadable
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    archive = plistlib.load(f)
+objects = archive["$objects"]
+apps = objects[objects[archive["$top"]["root"].data]["appList"].data]
+print("yes" if sys.argv[2] in (objects[k.data] for k in apps["NS.keys"]) else "no")
+PY
+}
+
+settled() { [ "$(phone_record)" = 2 ] && [ "$(watch_record)" = yes ]; }
+
+unsettled() {
+  if [ "$(phone_record)" != 2 ] && [ "$(watch_record)" != yes ]; then
+    echo "neither side recorded the other's app as installed"
+  elif [ "$(phone_record)" != 2 ]; then
+    echo "the iPhone never recorded the watch app as installed"
+  else
+    echo "the watch never recorded the iPhone app as installed"
+  fi
+}
+
+# On a new pair either side can miss the other's install and never record it. Installing an app
+# again sends the other side a new install message, so the app it missed is installed again until
+# it has.
+install_apps() {
+  local deadline retry
+  xcrun simctl bootstatus "$PHONE" -b >/dev/null
+  xcrun simctl bootstatus "$WATCH" -b >/dev/null
+  xcrun simctl install "$PHONE" "$PHONE_APP"
+  xcrun simctl install "$WATCH" "$WATCH_APP"
+  deadline=$((SECONDS + TIMEOUT)) retry=$((SECONDS + 60))
+  until settled; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
     if [ "$SECONDS" -ge "$retry" ]; then
-      echo "note: the iPhone has not recorded the watch app; installing it again"
-      xcrun simctl uninstall "$WATCH" "$WATCH_ID"
-      xcrun simctl install "$WATCH" "$app"
+      if [ "$(phone_record)" != 2 ]; then
+        echo "note: the iPhone has not recorded the watch app; installing it again"
+        xcrun simctl uninstall "$WATCH" "$WATCH_ID"
+        xcrun simctl install "$WATCH" "$WATCH_APP"
+      fi
+      if [ "$(watch_record)" != yes ]; then
+        echo "note: the watch has not recorded the iPhone app; installing it again"
+        xcrun simctl install "$PHONE" "$PHONE_APP"
+      fi
       retry=$((SECONDS + 60))
     fi
     sleep 3
   done
-  echo "ok:   the iPhone records the watch app as installed"
+  echo "ok:   each side records the other's app as installed"
 }
 
-install_watch_app "$PHONE_APP/Watch/KmpeerSampleWatch.app"
+# A CI pair once went 20 minutes without settling, so a stuck pair is replaced, not waited on.
+for pair in $(seq "$PAIRS"); do
+  new_pair
+  install_apps && break
+  [ "$pair" -lt "$PAIRS" ] || {
+    echo "FAIL: on the last of $PAIRS new pairs, $(unsettled) within ${TIMEOUT}s" >&2
+    explain
+    exit 1
+  }
+  echo "note: $(unsettled) within ${TIMEOUT}s; starting over with a new pair"
+  discard_pair
+done
 
 # WatchConnectivity promises the latest context eventually, not at once, and on a new pair each
 # app's view of whether the other is installed flips as they restart. So each step repeats its
