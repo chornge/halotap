@@ -125,9 +125,13 @@ test-kmpeer:
 	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest \
 	  :kmpeer:sample:shared:testAndroidHostTest
 
+# The phone app shares the Wear app's applicationId with a lower versionCode, so it installs only
+# once the Wear app is gone.
 test-device:
 	./gradlew :sharedLogic:connectedAndroidDeviceTest :kmpeer:connectedAndroidDeviceTest \
 	  :wearApp:connectedDebugAndroidTest
+	-$(ADB) uninstall $(APP_ID) >/dev/null 2>&1
+	./gradlew :androidApp:connectedDebugAndroidTest
 
 # `echo no` declines avdmanager's custom hardware profile prompt.
 wear-avd:
