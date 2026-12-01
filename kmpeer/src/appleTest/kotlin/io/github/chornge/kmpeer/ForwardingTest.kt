@@ -11,6 +11,7 @@ import platform.objc.sel_registerName
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** What an app's own delegate saw. */
@@ -55,13 +56,22 @@ class ForwardingTest {
         assertFalse(delegate.respondsToSelector(didReceiveMessage))
     }
 
+    /**
+     * What WatchConnectivity relies on: kmpeer's delegate answers for the method, and the runtime's
+     * forwarding target is the app's delegate. Not invoked through `performSelector`, which reads a
+     * return value this void method never sets.
+     */
     @Test
     fun aMessageGoesToTheAppsDelegate() {
         val counts = Counts()
-        val delegate = makeSessionDelegate(Events(recordingAppDelegate(counts))) as NSObject
+        val app = recordingAppDelegate(counts)
+        val delegate = makeSessionDelegate(Events(app)) as NSObject
 
         assertTrue(delegate.respondsToSelector(didReceiveMessage))
-        delegate.performSelector(didReceiveMessage, session, mapOf("ping" to "pong"))
+        val target = delegate.forwardingTargetForSelector(didReceiveMessage)
+        assertSame(app, target)
+        val message = mapOf<Any?, Any?>("ping" to "pong")
+        (target as WCSessionDelegateProtocol).session(session, didReceiveMessage = message)
 
         assertEquals(1, counts.messages)
     }
