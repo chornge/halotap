@@ -58,7 +58,7 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 .PHONY: help test test-shared test-android test-kmpeer test-device test-watch wear-build wear-install \
 	wear-run wear-avd wear-emulator wear-logcat android-build android-avd android-emulator \
 	wear-pair wear-pair-check lint \
-	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
+	watch-project watch-build watch-build-device phone-build phone-build-device test-phone pair-check \
 	phone-launch-check testflight \
 	kmpeer-sample-android kmpeer-sample-wear-check kmpeer-sample-apple kmpeer-sample-check \
 	clean sanity demo
@@ -96,6 +96,7 @@ help:
 	@echo "  iPhone companion (sets the alert channel; embeds the watch app)"
 	@echo "    phone-build         Build for the iPhone simulator ($(WATCH_SIM_ARCH)), watch app included"
 	@echo "    phone-build-device  Build the iPhone and watch device slices"
+	@echo "    test-phone          iPhone app UI tests on the newest iPhone simulator"
 	@echo "    pair-check          Send a channel from a paired iPhone simulator to its watch"
 	@echo "    phone-launch-check  Launch the iPhone app on a new unpaired simulator; fails on a crash"
 	@echo "    testflight          Build and upload to TestFlight (needs Xcode 26+ and fastlane/.env)"
@@ -237,6 +238,17 @@ phone-build-device: watch-project
 
 # PAIR_PHONE and PAIR_WATCH pick a simulator pair; empty uses the first connected one, and
 # PAIR_NEW=1 creates a throwaway pair.
+# Paired or not: the tests accept either, since only the status line differs.
+test-phone: watch-project
+	@dest=$$($(WATCH_DIR)/Scripts/watch-destination.sh $(PHONE_TARGET) iOS); \
+	[ -n "$$dest" ] || { \
+		echo "error: no iPhone simulator destination. Install a runtime with:"; \
+		echo "           xcodebuild -downloadPlatform iOS"; exit 1; }; \
+	echo "note: iPhone simulator $$dest, arch $(WATCH_SIM_ARCH)"; \
+	cd $(WATCH_DIR) && xcodebuild test -project watchApp.xcodeproj -scheme $(PHONE_TARGET) \
+	  -derivedDataPath $(WATCH_DERIVED) $(WATCH_SIM_FLAGS) \
+	  -destination "id=$$dest" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+
 pair-check: phone-build
 	PAIR_CHECK_NEW_PAIR="$(PAIR_NEW)" \
 	  $(WATCH_DIR)/Scripts/pair-check.sh "$(PHONE_APP)" "$(PAIR_PHONE)" "$(PAIR_WATCH)"

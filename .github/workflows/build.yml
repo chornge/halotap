@@ -262,6 +262,9 @@ jobs:
       - name: Build the iPhone app
         run: make phone-build
 
+      - name: iPhone app UI tests
+        run: make test-phone
+
       - name: Verify the shared framework is linked in
         run: |
           set -eu
