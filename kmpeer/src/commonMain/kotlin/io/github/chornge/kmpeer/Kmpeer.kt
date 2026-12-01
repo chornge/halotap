@@ -9,6 +9,7 @@ object Kmpeer {
      * On Android, call it in `Application.onCreate`: a payload that wakes a closed app is handed
      * over just after it, on a background thread where [receiver] may block. On Apple, call it at
      * launch: it also starts the session [SessionLink] uses, and [receiver] runs on the main queue.
+     * An Apple app with its own WatchConnectivity delegate passes it to the `forwardingTo` overload.
      */
     fun start(receiver: PeerReceiver) = startReceiving(receiver)
 }
