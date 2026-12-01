@@ -246,7 +246,7 @@ Hold for 30 minutes. **Write down:** battery before and after.
 Bluetooth link, and the only way to learn how long delivery takes when nobody is waiting on it.
 
 **Changes:** README ("Neither sync transport has been exercised on paired hardware"),
-SECURITY.md, kmpeer/README.md "Status".
+SECURITY.md, and kmpeer's README "Status" (github.com/chornge/kmpeer).
 
 1. Install `HalotapPhone` on the iPhone; the watch app comes with it. Set a webhook pointing at
    a request bin you can watch. **Expect:** the watch's Settings shows "Webhook to <host>".

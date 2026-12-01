@@ -2,13 +2,11 @@ UNAME_M := $(shell uname -m)
 
 # Simulators only run slices of the host's architecture.
 ifneq (,$(filter arm64 aarch64,$(UNAME_M)))
-    KN_TEST_TARGET     := watchosSimulatorArm64
-    KN_IOS_TEST_TARGET := iosSimulatorArm64
-    WATCH_SIM_ARCH     := arm64
+    KN_TEST_TARGET := watchosSimulatorArm64
+    WATCH_SIM_ARCH := arm64
 else
-    KN_TEST_TARGET     := watchosX64
-    KN_IOS_TEST_TARGET := iosX64
-    WATCH_SIM_ARCH     := x86_64
+    KN_TEST_TARGET := watchosX64
+    WATCH_SIM_ARCH := x86_64
 endif
 
 ANDROID_SDK ?= $(if $(ANDROID_HOME),$(ANDROID_HOME),$(HOME)/Library/Android/sdk)
@@ -55,23 +53,21 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 	CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-shared test-android test-kmpeer test-device test-watch wear-build wear-install \
+.PHONY: help test test-shared test-android test-device test-watch wear-build wear-install \
 	wear-run wear-avd wear-emulator wear-logcat android-build android-avd android-emulator \
 	wear-pair wear-pair-check lint \
 	watch-project watch-build watch-build-device phone-build phone-build-device test-phone pair-check \
 	phone-launch-check testflight \
-	kmpeer-sample-android kmpeer-sample-wear-check kmpeer-sample-apple kmpeer-sample-check \
 	clean sanity demo
 
 help:
 	@echo "Halotap targets"
 	@echo ""
 	@echo "  Shared logic"
-	@echo "    test                Shared and kmpeer tests on this host's simulators and the JVM"
+	@echo "    test                Shared tests on this host's simulators and the JVM"
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
-	@echo "    test-kmpeer         kmpeer's tests on the iOS and watchOS simulators and the JVM"
-	@echo "    test-device         Wear, shared, kmpeer and phone app tests on a watch or emulator"
+	@echo "    test-device         Wear, shared and phone app tests on a watch or emulator"
 	@echo ""
 	@echo "  Wear OS"
 	@echo "    wear-avd            Install the Wear system image and create the '$(AVD_NAME)' AVD"
@@ -101,12 +97,6 @@ help:
 	@echo "    phone-launch-check  Launch the iPhone app on a new unpaired simulator; fails on a crash"
 	@echo "    testflight          Build and upload to TestFlight (needs Xcode 26+ and fastlane/.env)"
 	@echo ""
-	@echo "  kmpeer sample (the README demo as four real apps)"
-	@echo "    kmpeer-sample-android     Assemble the phone and Wear OS samples"
-	@echo "    kmpeer-sample-wear-check  Both directions between paired emulators (run wear-pair first)"
-	@echo "    kmpeer-sample-apple       Build the iPhone sample, watch app included"
-	@echo "    kmpeer-sample-check       Both directions between a new pair of simulators"
-	@echo ""
 	@echo "  Other"
 	@echo "    android-build       Assemble the phone companion (onboarding surface)"
 	@echo "    lint                detekt over every module, then Android lint"
@@ -114,7 +104,7 @@ help:
 	@echo "    demo                Re-record docs/demo.gif from both running watches"
 	@echo "    clean               Delete Gradle output and the generated Xcode project"
 
-test: test-shared test-android test-kmpeer
+test: test-shared test-android
 
 test-shared:
 	./gradlew :sharedLogic:$(KN_TEST_TARGET)Test
@@ -122,15 +112,10 @@ test-shared:
 test-android:
 	./gradlew :sharedLogic:testAndroidHostTest
 
-test-kmpeer:
-	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest \
-	  :kmpeer:sample:shared:testAndroidHostTest
-
 # The phone app shares the Wear app's applicationId with a lower versionCode, so it installs only
 # once the Wear app is gone.
 test-device:
-	./gradlew :sharedLogic:connectedAndroidDeviceTest :kmpeer:connectedAndroidDeviceTest \
-	  :wearApp:connectedDebugAndroidTest
+	./gradlew :sharedLogic:connectedAndroidDeviceTest :wearApp:connectedDebugAndroidTest
 	-$(ADB) uninstall $(APP_ID) >/dev/null 2>&1
 	./gradlew :androidApp:connectedDebugAndroidTest
 
@@ -265,27 +250,6 @@ sanity: test wear-build watch-build phone-build
 demo:
 	scripts/record-demo.sh
 
-SAMPLE_DIR := kmpeer/sample/apple
-SAMPLE_APP := $(SAMPLE_DIR)/build/DerivedData/Build/Products/Debug-iphonesimulator/KmpeerSamplePhone.app
-
-kmpeer-sample-android:
-	./gradlew :kmpeer:sample:android:assembleDebug :kmpeer:sample:wear:assembleDebug
-
-kmpeer-sample-wear-check: kmpeer-sample-android
-	ADB=$(ADB) kmpeer/sample/scripts/android-pair-check.sh \
-	  kmpeer/sample/android/build/outputs/apk/debug/android-debug.apk \
-	  kmpeer/sample/wear/build/outputs/apk/debug/wear-debug.apk
-
-kmpeer-sample-apple:
-	cd $(SAMPLE_DIR) && xcodegen generate --quiet
-	cd $(SAMPLE_DIR) && xcodebuild -project KmpeerSample.xcodeproj -scheme KmpeerSamplePhone \
-	  -derivedDataPath build/DerivedData -destination 'generic/platform=iOS Simulator' \
-	  $(WATCH_SIM_FLAGS) CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build
-
-kmpeer-sample-check: kmpeer-sample-apple
-	kmpeer/sample/scripts/apple-pair-check.sh "$(SAMPLE_APP)"
-
 clean:
 	./gradlew clean
 	rm -rf $(WATCH_PROJECT) $(WATCH_DIR)/build $(WATCH_DIR)/Info.plist iosApp/Info.plist
-	rm -rf $(SAMPLE_DIR)/KmpeerSample.xcodeproj $(SAMPLE_DIR)/build

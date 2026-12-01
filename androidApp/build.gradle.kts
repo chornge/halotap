@@ -12,7 +12,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":sharedLogic"))
-    implementation(project(":kmpeer"))
+    implementation(libs.kmpeer)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.wearable)

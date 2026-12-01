@@ -11,7 +11,7 @@ JDK 17+, the Android SDK with its command-line tools, and
 
 ```bash
 make help          # every target
-make test          # shared and kmpeer tests, on this host's simulators and the JVM
+make test          # shared tests, on this host's simulators and the JVM
 make lint          # detekt over every module, then Android lint on both Android apps
 make sanity        # test, wear-build, watch-build, phone-build
 ```
@@ -22,7 +22,7 @@ For the Wear OS app:
 make wear-avd       # once: install the system image, create the AVD
 make wear-emulator  # boot it (blocks, give it its own terminal)
 make wear-run       # build, install, launch
-make test-device    # Wear, shared, kmpeer and phone app tests, on that emulator
+make test-device    # Wear, shared and phone app tests, on that emulator
 ```
 
 `make test-watch` runs the watchOS tests and needs the simulator runtime matching Xcode's SDK
