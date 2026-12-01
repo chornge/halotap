@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Changed
+
+- **kmpeer comes from Maven Central.** It moved to its own repository,
+  [chornge/kmpeer](https://github.com/chornge/kmpeer), with its history, and Halotap now depends
+  on `io.github.chornge:kmpeer:0.1.0` instead of building it. The sample apps and their checks
+  moved with it, so Halotap's CI no longer pairs a second set of simulators for kmpeer's sample
+
 ## [0.4.3] - 2026-12-01
 
 Fixes for three safety gaps an audit turned up. An interrupted hold now gets five minutes to
