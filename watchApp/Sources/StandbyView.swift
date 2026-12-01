@@ -69,15 +69,7 @@ struct StandbyView: View {
         self.onSettingsChanged = onSettingsChanged
 
         let markerStore = UserDefaultsArmedMarkerStore(defaults: .standard)
-        // Kotlin default arguments do not cross into Swift: pass shared constants, not literals.
-        let newSession = StandbySession(
-            secret: secret,
-            maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
-            graceMillis: UITestHooks.graceMillis,
-            duressSecret: duressSecret,
-            // Persisted so force-quitting the app does not reset the stand-down delay.
-            penalties: UserDefaultsStandDownPenaltyStore(defaults: .standard)
-        )
+        let newSession = Self.makeSession(secret: secret, duressSecret: duressSecret)
 
         var initial: any StandbyState = newSession.state
         if let saved = markerStore.load()?.int64Value {
@@ -96,6 +88,18 @@ struct StandbyView: View {
         _session = State(initialValue: newSession)
         _markers = State(initialValue: markerStore)
         _state = State(initialValue: initial)
+    }
+
+    private static func makeSession(secret: DisarmSecret, duressSecret: DisarmSecret?) -> StandbySession {
+        // Kotlin default arguments do not cross into Swift: pass shared constants, not literals.
+        StandbySession(
+            secret: secret,
+            maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
+            graceMillis: UITestHooks.graceMillis,
+            duressSecret: duressSecret,
+            // Persisted so force-quitting the app does not reset the stand-down delay.
+            penalties: UserDefaultsStandDownPenaltyStore(defaults: .standard)
+        )
     }
 
     var body: some View {
@@ -189,6 +193,12 @@ struct StandbyView: View {
         }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, onChanged: onSettingsChanged)
+        }
+        // @State keeps the session built by the first init, so a code changed in Settings would
+        // go unused until a relaunch. Settings only opens while idle, so nothing is lost.
+        .onChange(of: [secret.encoded, duressSecret?.encoded]) {
+            session = Self.makeSession(secret: secret, duressSecret: duressSecret)
+            state = session.state
         }
         .onReceive(heartbeat) { _ in
             if state is StandbyStateChallenge {
