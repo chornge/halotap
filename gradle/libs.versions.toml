@@ -5,6 +5,7 @@ appVersion = "v0.4.3"
 agp = "9.1.1"
 androidxWork = "2.12.0"
 playServicesWearable = "19.0.0"
+kmpeer = "0.1.0"
 detekt = "1.23.8"
 android-compileSdk = "37"
 android-minSdk = "24"
@@ -61,6 +62,7 @@ wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "wearTiles" }
 wear-protolayout = { module = "androidx.wear.protolayout:protolayout", version.ref = "wearProtolayout" }
 androidx-concurrentFutures = { module = "androidx.concurrent:concurrent-futures", version.ref = "androidx-concurrentFutures" }
 play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "playServicesWearable" }
+kmpeer = { module = "io.github.chornge:kmpeer", version.ref = "kmpeer" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "androidxWork" }
 wear-toolingPreview = { module = "androidx.wear:wear-tooling-preview", version.ref = "wearToolingPreview" }

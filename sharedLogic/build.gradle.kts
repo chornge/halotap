@@ -24,7 +24,7 @@ kotlin {
             isStatic = true
             // Exported rather than shipped as a second framework: two Kotlin frameworks in one app
             // would carry two runtimes that cannot share objects.
-            export(project(":kmpeer"))
+            export(libs.kmpeer)
             xcframework.add(this)
         }
     }
@@ -53,9 +53,9 @@ kotlin {
             // Deliberately empty: no third-party dependencies.
         }
         // Apple only: Swift reaches kmpeer through this framework, while the Android apps depend
-        // on :kmpeer directly.
+        // on kmpeer directly.
         appleMain.dependencies {
-            api(project(":kmpeer"))
+            api(libs.kmpeer)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

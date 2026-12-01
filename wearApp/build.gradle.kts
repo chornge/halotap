@@ -14,7 +14,7 @@ kotlin {
 dependencies {
     // No :sharedUI: Wear OS needs androidx.wear.compose, not Compose Multiplatform's Material 3.
     implementation(project(":sharedLogic"))
-    implementation(project(":kmpeer"))
+    implementation(libs.kmpeer)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.wearable)
