@@ -61,17 +61,17 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
 	phone-launch-check testflight \
 	kmpeer-sample-android kmpeer-sample-wear-check kmpeer-sample-apple kmpeer-sample-check \
-	clean sanity
+	clean sanity demo
 
 help:
 	@echo "Halotap targets"
 	@echo ""
 	@echo "  Shared logic"
-	@echo "    test                Run the shared tests on this host ($(KN_TEST_TARGET)) and the JVM"
+	@echo "    test                Shared and kmpeer tests on this host's simulators and the JVM"
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
 	@echo "    test-kmpeer         kmpeer's tests on the iOS and watchOS simulators and the JVM"
-	@echo "    test-device         Wear unit and UI tests on a connected watch"
+	@echo "    test-device         Wear, shared and kmpeer tests on a connected watch or emulator"
 	@echo ""
 	@echo "  Wear OS"
 	@echo "    wear-avd            Install the Wear system image and create the '$(AVD_NAME)' AVD"
@@ -173,7 +173,7 @@ android-build:
 
 lint:
 	./gradlew detekt
-	./gradlew :wearApp:lintDebug
+	./gradlew :wearApp:lintDebug :androidApp:lintDebug
 
 # Regenerated only when an input changes: regenerating can make the next -showdestinations
 # find no simulators. Directories are prerequisites so adding or removing a file regenerates;
