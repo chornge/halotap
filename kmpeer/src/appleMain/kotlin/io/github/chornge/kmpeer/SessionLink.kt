@@ -15,6 +15,7 @@ import platform.WatchConnectivity.WCErrorCodeWatchAppNotInstalled
 import platform.WatchConnectivity.WCSession
 import platform.WatchConnectivity.WCSessionActivationState
 import platform.WatchConnectivity.WCSessionActivationStateActivated
+import platform.WatchConnectivity.WCSessionDelegateProtocol
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import kotlin.coroutines.cancellation.CancellationException
@@ -39,6 +40,9 @@ internal object Session {
 
     // Refused only because the other side is missing; sent once it is, as the Data Layer would.
     private var held: Map<Any?, *>? = null
+
+    // Held strongly, unlike a delegate WCSession holds itself.
+    private var forwardTo: WCSessionDelegateProtocol? = null
 
     private val events = object : SessionEvents {
         override fun activationCompleted(
@@ -65,6 +69,8 @@ internal object Session {
         override fun contextReceived(context: Map<Any?, *>) = onMain { deliver(context) }
 
         override fun counterpartChanged(session: WCSession) = onMain { sendHeld(session) }
+
+        override val forwardTarget: WCSessionDelegateProtocol? get() = forwardTo
     }
 
     // WCSession holds its delegate weakly; this reference keeps it alive.
@@ -75,8 +81,9 @@ internal object Session {
     val isCounterpartInstalled: Boolean
         get() = state == State.Active && counterpartInstalled(WCSession.defaultSession)
 
-    fun activate(receiver: PeerReceiver) = onMain {
+    fun activate(receiver: PeerReceiver, forwardTo: WCSessionDelegateProtocol?) = onMain {
         this.receiver = receiver
+        this.forwardTo = forwardTo
         if (state == State.Activating || state == State.Active) return@onMain
         if (!WCSession.isSupported()) {
             state = State.Failed("WatchConnectivity is not supported on this device")
@@ -200,7 +207,19 @@ class SessionLink : PeerLink {
     override suspend fun received(path: String): List<Map<String, Any?>> = Session.received(path)
 }
 
-internal actual fun startReceiving(receiver: PeerReceiver) = Session.activate(receiver)
+internal actual fun startReceiving(receiver: PeerReceiver) = Session.activate(receiver, forwardTo = null)
+
+/**
+ * [Kmpeer.start], for an app that also has its own WatchConnectivity delegate, for `sendMessage`
+ * or transfers. WatchConnectivity allows one delegate per app, so pass it here instead of setting
+ * it on `WCSession.defaultSession`, which would cut kmpeer off.
+ *
+ * [forwardingTo] receives every delegate call kmpeer does not implement, such as messages, user
+ * info, files and reachability, and the activation and install changes kmpeer also handles. The
+ * application context stays with kmpeer. Pass it on the first call, so it sees activation.
+ */
+fun Kmpeer.start(receiver: PeerReceiver, forwardingTo: WCSessionDelegateProtocol?) =
+    Session.activate(receiver, forwardingTo)
 
 /**
  * WatchConnectivity declares both context properties non-null, but they are nil on an iPhone with

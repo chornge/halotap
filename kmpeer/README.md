@@ -47,8 +47,8 @@ have it even if it was closed, asleep or out of range when it changed:
 ## What it is not
 
 - **Not messaging or streaming.** Two quick publishes may arrive as only the second. For
-  request/response or live data on Android, use `MessageClient` directly. On Apple, kmpeer owns
-  the app's `WCSession` delegate, so an app that also needs `sendMessage` cannot use both yet.
+  request/response or live data, use `MessageClient` or `sendMessage` alongside kmpeer; on
+  Apple, pass your own `WCSession` delegate to `start` (see [Using it](#using-it)).
 - **Not file transfer.**
 - **No delete.** A value stays with the other side until you publish over it, which matters for
   a token: at sign-out, publish a payload without it.
@@ -78,6 +78,17 @@ receiver. `received` on Android also returns what this device itself published.
 Kmpeer.shared.start { path, payload in /* idempotent; on the main queue */ }   // at launch
 try await SessionLink().publish(path: "/myapp/settings", payload: ["server": url])
 ```
+
+An app with its own WatchConnectivity delegate, for `sendMessage` or transfers, passes it to
+`start` instead of setting it on `WCSession.default`, which would cut kmpeer off:
+
+```swift
+Kmpeer.shared.start(receiver: { path, payload in /* ... */ }, forwardingTo: self)
+```
+
+Your delegate then gets every call kmpeer does not implement (messages, user info, files,
+reachability) and the activation and install changes kmpeer also handles. The application
+context stays with kmpeer.
 
 Call `start` before using a `SessionLink`; until then publishing throws. Every `SessionLink`
 shares the app's one WatchConnectivity session, so make as many as is convenient, and depend on
@@ -147,6 +158,8 @@ Each of these is a silent failure, and most only show up between two real device
   sending app is closed first.
 - **iOS requires delegate methods watchOS does not have**, so one delegate cannot serve both.
 - **WCSession holds its delegate weakly.** Lose the reference and delivery stops, silently.
+- **WCSession takes one delegate per app**, so a library that sets its own silently takes
+  messages away from the app's. kmpeer's passes everything it does not handle to yours.
 - **Swift cannot catch an undeclared Kotlin exception** from a `suspend` function; it crashes.
   Every call that can throw is annotated with `@Throws`.
 
