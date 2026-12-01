@@ -17,14 +17,17 @@ EMULATOR    := $(ANDROID_SDK)/emulator/emulator
 AVDMANAGER  := $(ANDROID_SDK)/cmdline-tools/latest/bin/avdmanager
 SDKMANAGER  := $(ANDROID_SDK)/cmdline-tools/latest/bin/sdkmanager
 
+# Emulators run system images of the host's architecture.
+ANDROID_ABI := $(if $(filter arm64 aarch64,$(UNAME_M)),arm64-v8a,x86_64)
+
 AVD_NAME    ?= Halotap_Wear
-WEAR_IMAGE  ?= system-images;android-34;android-wear;x86_64
+WEAR_IMAGE  ?= system-images;android-34;android-wear;$(ANDROID_ABI)
 WEAR_DEVICE ?= wearos_large_round
 
 # A phone to pair with the Wear AVD. Pairing needs the Pixel Watch app, which only the Play
 # Store provides, so the image must be a Play one.
 PHONE_AVD_NAME ?= Halotap_Phone
-PHONE_IMAGE    ?= system-images;android-34;google_apis_playstore;x86_64
+PHONE_IMAGE    ?= system-images;android-34;google_apis_playstore;$(ANDROID_ABI)
 PHONE_DEVICE   ?= pixel_6
 
 # applicationId and namespace differ, so the activity cannot be shortened to ".MainActivity".
