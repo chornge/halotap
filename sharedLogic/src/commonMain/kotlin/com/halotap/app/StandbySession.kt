@@ -23,7 +23,7 @@ sealed interface StandbyState {
     /** The hold ended and the secret is owed; at [deadlineMillis] silence alone breaches. */
     data class Challenge(val attemptsRemaining: Int, val deadlineMillis: Long) : StandbyState
 
-    /** The caller should close the app. */
+    /** Shown briefly as confirmation; the caller then resets to [Idle] for the next walk. */
     data object Disarmed : StandbyState
 
     /** The caller should escalate. */
