@@ -116,9 +116,10 @@ make wear-run       # build, install, launch on the watch
 make watch-build    # regenerate the Xcode project and build for the watch simulator
 make test-watch     # watch unit and UI tests on the watch simulator
 make phone-build    # the iPhone app, with the watch app inside it
+make test-phone     # iPhone app UI tests on an iPhone simulator
 make pair-check     # iPhone -> watch over WatchConnectivity, on paired simulators
 make wear-pair-check # phone -> watch over the Data Layer, on paired emulators (see below)
-make test-device    # Wear, shared and kmpeer tests on a connected watch or emulator
+make test-device    # Wear, shared, kmpeer and phone app tests on a watch or emulator
 ```
 
 The Android phone app has no install target: `./gradlew :androidApp:installDebug` puts it on a
@@ -334,9 +335,11 @@ and the claim each answer would change, in
 - **The UI tests cover only part of the app.** Both watches drive their real screens in UI
   tests: setup, arming, the challenge, duress, the alert and the way back out. Wear OS's
   settings screen is tested for what a breach will do, the current-PIN gate, its wait and the
-  way back. The Apple Watch's settings screen and its editors for codes, contacts and the alert
-  message have no UI tests yet, and neither phone app has any tests. The message's own rules are
-  covered in `:sharedLogic`.
+  way back. The Apple Watch's settings are tested only for changing the PIN; its editors for
+  contacts and the alert message have no UI tests yet. The Android phone app's setup screen is
+  tested for its warning, contacts, message preview, alert channel and texting permission, and
+  the iPhone app's channel screen for refusing an invalid channel and keeping a saved one. The
+  message's own rules are covered in `:sharedLogic`.
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
 - **Launching fast is done; a Wear OS watch-face complication is not.** Wear OS has a tile one

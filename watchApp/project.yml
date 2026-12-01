@@ -159,6 +159,22 @@ targets:
           - -framework
           - SharedLogic
 
+  HalotapPhoneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ../iosApp/UITests
+    dependencies:
+      - target: HalotapPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.halotap.app.uitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: iphoneos iphonesimulator
+        TARGETED_DEVICE_FAMILY: "1"
+        TEST_TARGET_NAME: HalotapPhone
+
   HalotapUITests:
     type: bundle.ui-testing
     platform: watchOS
@@ -180,6 +196,10 @@ schemes:
     build:
       targets:
         HalotapPhone: all
+        HalotapPhoneUITests: [test]
+    test:
+      targets:
+        - HalotapPhoneUITests
   Halotap:
     build:
       targets:

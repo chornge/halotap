@@ -58,7 +58,7 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 .PHONY: help test test-shared test-android test-kmpeer test-device test-watch wear-build wear-install \
 	wear-run wear-avd wear-emulator wear-logcat android-build android-avd android-emulator \
 	wear-pair wear-pair-check lint \
-	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
+	watch-project watch-build watch-build-device phone-build phone-build-device test-phone pair-check \
 	phone-launch-check testflight \
 	kmpeer-sample-android kmpeer-sample-wear-check kmpeer-sample-apple kmpeer-sample-check \
 	clean sanity demo
@@ -71,7 +71,7 @@ help:
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
 	@echo "    test-kmpeer         kmpeer's tests on the iOS and watchOS simulators and the JVM"
-	@echo "    test-device         Wear, shared and kmpeer tests on a connected watch or emulator"
+	@echo "    test-device         Wear, shared, kmpeer and phone app tests on a watch or emulator"
 	@echo ""
 	@echo "  Wear OS"
 	@echo "    wear-avd            Install the Wear system image and create the '$(AVD_NAME)' AVD"
@@ -96,6 +96,7 @@ help:
 	@echo "  iPhone companion (sets the alert channel; embeds the watch app)"
 	@echo "    phone-build         Build for the iPhone simulator ($(WATCH_SIM_ARCH)), watch app included"
 	@echo "    phone-build-device  Build the iPhone and watch device slices"
+	@echo "    test-phone          iPhone app UI tests on the newest iPhone simulator"
 	@echo "    pair-check          Send a channel from a paired iPhone simulator to its watch"
 	@echo "    phone-launch-check  Launch the iPhone app on a new unpaired simulator; fails on a crash"
 	@echo "    testflight          Build and upload to TestFlight (needs Xcode 26+ and fastlane/.env)"
@@ -125,9 +126,13 @@ test-kmpeer:
 	./gradlew :kmpeer:$(KN_TEST_TARGET)Test :kmpeer:$(KN_IOS_TEST_TARGET)Test :kmpeer:testAndroidHostTest \
 	  :kmpeer:sample:shared:testAndroidHostTest
 
+# The phone app shares the Wear app's applicationId with a lower versionCode, so it installs only
+# once the Wear app is gone.
 test-device:
 	./gradlew :sharedLogic:connectedAndroidDeviceTest :kmpeer:connectedAndroidDeviceTest \
 	  :wearApp:connectedDebugAndroidTest
+	-$(ADB) uninstall $(APP_ID) >/dev/null 2>&1
+	./gradlew :androidApp:connectedDebugAndroidTest
 
 # `echo no` declines avdmanager's custom hardware profile prompt.
 wear-avd:
@@ -233,6 +238,17 @@ phone-build-device: watch-project
 
 # PAIR_PHONE and PAIR_WATCH pick a simulator pair; empty uses the first connected one, and
 # PAIR_NEW=1 creates a throwaway pair.
+# Paired or not: the tests accept either, since only the status line differs.
+test-phone: watch-project
+	@dest=$$($(WATCH_DIR)/Scripts/watch-destination.sh $(PHONE_TARGET) iOS); \
+	[ -n "$$dest" ] || { \
+		echo "error: no iPhone simulator destination. Install a runtime with:"; \
+		echo "           xcodebuild -downloadPlatform iOS"; exit 1; }; \
+	echo "note: iPhone simulator $$dest, arch $(WATCH_SIM_ARCH)"; \
+	cd $(WATCH_DIR) && xcodebuild test -project watchApp.xcodeproj -scheme $(PHONE_TARGET) \
+	  -derivedDataPath $(WATCH_DERIVED) $(WATCH_SIM_FLAGS) \
+	  -destination "id=$$dest" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
+
 pair-check: phone-build
 	PAIR_CHECK_NEW_PAIR="$(PAIR_NEW)" \
 	  $(WATCH_DIR)/Scripts/pair-check.sh "$(PHONE_APP)" "$(PAIR_PHONE)" "$(PAIR_WATCH)"

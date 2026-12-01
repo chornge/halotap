@@ -28,6 +28,14 @@ dependencies {
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)
+
+    // The JUnit variant: a plain Android module has no multiplatform runner to map kotlin.test.
+    androidTestImplementation(libs.kotlin.testJunit)
+    androidTestImplementation(libs.androidx.testRunner)
+    androidTestImplementation(libs.androidx.testExt.junit)
+    androidTestImplementation(libs.androidx.composeUi.testJunit4)
+    // Supplies the empty ComponentActivity createComposeRule() hosts.
+    debugImplementation(libs.androidx.composeUi.testManifest)
 }
 
 // Computed per module rather than read from the root project, which the configuration
@@ -49,6 +57,7 @@ android {
         // with the next patch's phone code; Play rejects duplicates within one applicationId.
         versionCode = appVersionCode
         versionName = appVersionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     packaging {
         resources {

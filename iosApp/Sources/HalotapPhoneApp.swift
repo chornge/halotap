@@ -6,7 +6,7 @@ import SharedLogic
 @main
 struct HalotapPhoneApp: App {
 
-    @StateObject private var model = ChannelModel(store: KeychainSettingsStore())
+    @StateObject private var model = ChannelModel(store: PhoneTestHooks.resetIfAsked(KeychainSettingsStore()))
 
     var body: some Scene {
         WindowGroup {
