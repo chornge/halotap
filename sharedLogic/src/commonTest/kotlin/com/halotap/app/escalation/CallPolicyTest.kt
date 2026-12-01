@@ -11,7 +11,10 @@ class CallPolicyTest {
     fun everyOrdinaryBreachCalls() {
         listOf(BreachReason.WRONG_SECRET, BreachReason.DEADLINE_PASSED).forEach { reason ->
             listOf(true, false).forEach { hasAlertChannel ->
-                assertTrue(CallPolicy.shouldCall(reason, hasAlertChannel), "$reason, channel $hasAlertChannel")
+                assertTrue(
+                    CallPolicy.shouldCall(reason, hasAlertChannel),
+                    "$reason, channel $hasAlertChannel",
+                )
             }
         }
     }
