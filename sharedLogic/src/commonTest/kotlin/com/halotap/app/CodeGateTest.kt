@@ -3,8 +3,6 @@ package com.halotap.app
 import com.halotap.app.settings.InMemoryStandDownPenaltyStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class CodeGateTest {
 
@@ -13,33 +11,48 @@ class CodeGateTest {
 
     @Test
     fun theCurrentPinOpensIt() {
-        val gate = CodeGate(secret, InMemoryStandDownPenaltyStore())
+        val gate = CodeGate(secret, duress, InMemoryStandDownPenaltyStore())
 
-        assertTrue(gate.unlock(entry = "1234", nowMillis = 0))
+        assertEquals(CodeGateResult.OPENED, gate.unlock(entry = "1234", nowMillis = 0))
+    }
+
+    /** "Wrong PIN" for the duress code would tell whoever forced it that it is not the PIN. */
+    @Test
+    fun theDuressCodeOpensADecoyAndLeavesNoTraceInTheWait() {
+        val penalties = InMemoryStandDownPenaltyStore()
+        val gate = CodeGate(secret, duress, penalties)
+        gate.unlock(entry = "0000", nowMillis = 0)
+
+        val afterTheWait = StandbySession.FIRST_STAND_DOWN_PENALTY_MILLIS
+
+        assertEquals(CodeGateResult.DECOY, gate.unlock(entry = duress.encoded, nowMillis = afterTheWait))
+        assertEquals(0, penalties.loadFailures())
+        assertEquals(0L, gate.waitMillis(nowMillis = afterTheWait))
     }
 
     @Test
-    fun theDuressCodeDoesNotOpenItAndCountsAsWrong() {
-        val penalties = InMemoryStandDownPenaltyStore()
-        val gate = CodeGate(secret, penalties)
+    fun withoutADuressCodeEveryOtherEntryIsRefused() {
+        val gate = CodeGate(secret, duressSecret = null, InMemoryStandDownPenaltyStore())
 
-        assertFalse(gate.unlock(entry = duress.encoded, nowMillis = 0))
-        assertEquals(1, penalties.loadFailures())
-        assertEquals(StandbySession.FIRST_STAND_DOWN_PENALTY_MILLIS, gate.waitMillis(nowMillis = 0))
+        assertEquals(CodeGateResult.REFUSED, gate.unlock(entry = duress.encoded, nowMillis = 0))
     }
 
     @Test
     fun anEntryDuringTheWaitIsNotLookedAtEvenWhenRight() {
-        val gate = CodeGate(secret, InMemoryStandDownPenaltyStore())
+        val gate = CodeGate(secret, duress, InMemoryStandDownPenaltyStore())
         gate.unlock(entry = "0000", nowMillis = 0)
 
-        assertFalse(gate.unlock(entry = "1234", nowMillis = 1_000))
-        assertTrue(gate.unlock(entry = "1234", nowMillis = StandbySession.FIRST_STAND_DOWN_PENALTY_MILLIS))
+        assertEquals(CodeGateResult.REFUSED, gate.unlock(entry = "1234", nowMillis = 1_000))
+        assertEquals(CodeGateResult.REFUSED, gate.unlock(entry = duress.encoded, nowMillis = 1_000))
+        assertEquals(
+            CodeGateResult.OPENED,
+            gate.unlock(entry = "1234", nowMillis = StandbySession.FIRST_STAND_DOWN_PENALTY_MILLIS),
+        )
     }
 
     @Test
     fun theWaitDoublesUpToTheCeiling() {
-        val gate = CodeGate(secret, InMemoryStandDownPenaltyStore())
+        val gate = CodeGate(secret, duress, InMemoryStandDownPenaltyStore())
         var now = 0L
         val waits = (1..8).map {
             gate.unlock(entry = "0000", nowMillis = now)
@@ -52,7 +65,7 @@ class CodeGateTest {
     @Test
     fun theRightPinClearsTheCount() {
         val penalties = InMemoryStandDownPenaltyStore()
-        val gate = CodeGate(secret, penalties)
+        val gate = CodeGate(secret, duress, penalties)
         gate.unlock(entry = "0000", nowMillis = 0)
 
         gate.unlock(entry = "1234", nowMillis = 10_000)
@@ -64,7 +77,7 @@ class CodeGateTest {
     @Test
     fun guessingHereSlowsTheAlertScreenToo() {
         val penalties = InMemoryStandDownPenaltyStore()
-        CodeGate(secret, penalties).unlock(entry = "0000", nowMillis = 0)
+        CodeGate(secret, duress, penalties).unlock(entry = "0000", nowMillis = 0)
 
         val session = StandbySession(secret = secret, penalties = penalties)
 
@@ -77,7 +90,7 @@ class CodeGateTest {
     @Test
     fun aWaitFromBeforeARebootIsDropped() {
         val penalties = InMemoryStandDownPenaltyStore(failures = 3, readyAtMillis = 1_000_000)
-        val gate = CodeGate(secret, penalties)
+        val gate = CodeGate(secret, duress, penalties)
 
         assertEquals(0L, gate.waitMillis(nowMillis = 5))
     }

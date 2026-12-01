@@ -53,7 +53,9 @@ The **duress code** is an optional second code, for when someone is making you d
 instead of the PIN, it shows exactly the same Disarmed screen and returns to `Idle`, while the
 alert goes out with a warning that you are being forced. On Apple Watch the alert skips the
 call to your first contact whenever an alert channel is set, because the call would show on the
-screen; see [Open decisions](#open-decisions).
+screen; see [Open decisions](#open-decisions). Settings keep the last alert and the duress code
+under Security, behind the PIN. The duress code opens Security too, as a decoy that shows no
+alert and no duress code and saves nothing, because "Wrong PIN" would give the duress away.
 
 If the watch dies while on watch, no alert is sent: nothing runs on a powered-off device. On
 Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
@@ -244,9 +246,9 @@ flow instead of arming: a compiled-in fallback is exactly the thing that ends up
 
 - **On the watch**, first run asks for a PIN twice, since a PIN mistyped once during setup is
   one the user cannot enter under pressure later. It then offers the optional duress code, which
-  Settings can also add, change or remove later. Changing or removing either code asks for the
-  current PIN first, so someone holding the unlocked watch cannot swap in codes of their own
-  before the next walk.
+  Settings can also add, change or remove later, under Security. Security asks for the current
+  PIN first, so someone holding the unlocked watch cannot swap in codes of their own before the
+  next walk.
 - **On an Android phone** (`androidApp`), for Wear OS: choose emergency contacts, write the
   alert message, and set an optional alert channel. Wear OS has no contact picker and no
   sensible way to type a sentence. The app uses the system picker rather than `READ_CONTACTS`,

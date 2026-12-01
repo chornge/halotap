@@ -1,7 +1,7 @@
 import SwiftUI
 import SharedLogic
 
-/// Who gets alerted, and the state of the codes.
+/// Who gets alerted and how. The codes and the last alert are in Security, behind the PIN.
 struct SettingsView: View {
     let store: SettingsStore
     let onChanged: () -> Void
@@ -13,25 +13,15 @@ struct SettingsView: View {
     @State private var reach: NotificationReach?
     @State private var pickingContact = false
     @State private var editingMessage = false
-    @State private var editing: CodeEditorView.Mode?
-    @State private var lastAlert: AlertRecord?
-    private let penalties = UserDefaultsStandDownPenaltyStore(defaults: .standard)
+    @State private var showingSecurity = false
     #if DEBUG
     @State private var showingClockProbe = false
     #endif
-
-    private static let whenFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        return formatter
-    }()
 
     init(store: SettingsStore, onChanged: @escaping () -> Void) {
         self.store = store
         self.onChanged = onChanged
         _settings = State(initialValue: store.load())
-        _lastAlert = State(initialValue: store.loadLastAlert())
     }
 
     /// Never shows the token or the full URL: this screen is glanced at in public.
@@ -44,10 +34,6 @@ struct SettingsView: View {
         default:
             return "None. A breach calls one contact. Add a webhook or Twilio in the Halotap iPhone app to alert everyone."
         }
-    }
-
-    private func describe(_ detail: String) -> String {
-        detail.isEmpty ? "Alert raised" : detail
     }
 
     var body: some View {
@@ -92,13 +78,6 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Change PIN") { editing = .changePin }
-                    .font(.system(size: 13))
-            } header: {
-                Text("Disarm PIN")
-            }
-
-            Section {
                 Text(settings.alertMessage ?? "Built-in wording")
                     .font(.system(size: 11))
                     .foregroundColor(settings.alertMessage == nil ? .gray : .primary)
@@ -108,43 +87,9 @@ struct SettingsView: View {
                 Text("Alert message")
             }
 
-            if let alert = lastAlert {
-                Section {
-                    Text(Self.whenFormatter.string(
-                        from: Date(timeIntervalSince1970: Double(alert.occurredAtMillis) / 1000)
-                    ))
-                    .font(.system(size: 13))
-                    Text(describe(alert.detail))
-                        .font(.system(size: 11))
-                        .foregroundColor(.gray)
-                } header: {
-                    Text("Last alert")
-                }
-            }
-
             Section {
-                Text(settings.duressSecret == nil ? "Not set" : "Set")
-                    .font(.system(size: 12))
-                    .foregroundColor(.gray)
-                if settings.duressSecret != nil && settings.http == nil {
-                    Text("With no alert channel, the duress code calls your first contact, and the call shows on this watch.")
-                        .font(.system(size: 11))
-                        .foregroundColor(.orange)
-                }
-                if let secret = settings.secret {
-                    Button(settings.duressSecret == nil ? "Set duress code" : "Change duress code") {
-                        editing = .setDuress(current: secret)
-                    }
+                Button("Security") { showingSecurity = true }
                     .font(.system(size: 13))
-                }
-                if settings.duressSecret != nil {
-                    Button("Remove duress code", role: .destructive) {
-                        editing = .removeDuress
-                    }
-                    .font(.system(size: 13))
-                }
-            } header: {
-                Text("Duress code")
             }
 
             #if DEBUG
@@ -157,21 +102,8 @@ struct SettingsView: View {
             }
             #endif
         }
-        .sheet(item: $editing) { mode in
-            if let secret = settings.secret {
-                CodeEditorView(mode: mode, gate: CodeGate(secret: secret, penalties: penalties)) { done in
-                    switch mode {
-                    case .changePin:
-                        // Only the PIN: a duress code already set must survive a PIN change.
-                        if let done { store.saveSecret(secret: done.secret) }
-                    case .setDuress:
-                        if let done { store.saveDuressSecret(secret: done.duress) }
-                    case .removeDuress:
-                        store.saveDuressSecret(secret: nil)
-                    }
-                    reload()
-                }
-            }
+        .sheet(isPresented: $showingSecurity) {
+            SecurityView(store: store, onChanged: reload)
         }
         .sheet(isPresented: $editingMessage) {
             NavigationStack {

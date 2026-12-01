@@ -6,9 +6,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.halotap.app.BreachReason
 import com.halotap.app.CodeGate
 import com.halotap.app.DisarmSecret
 import com.halotap.app.escalation.BreachReach
+import com.halotap.app.settings.AlertRecord
 import com.halotap.app.settings.HalotapSettings
 import com.halotap.app.settings.InMemoryStandDownPenaltyStore
 import org.junit.Before
@@ -54,92 +56,135 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun changingThePinAsksForTheCurrentOneFirst() {
-        startScreen()
+    fun theLastAlertAndTheDuressRowsAreNotOnTheFirstPage() {
+        startScreen(lastAlert = ALERT)
 
-        compose.onNodeWithText("Change PIN").performClick()
-        settle()
-
-        compose.onNodeWithText("Current PIN").assertIsDisplayed()
-        compose.onNodeWithText("New PIN").assertDoesNotExist()
+        compose.onNodeWithText("Security").assertIsDisplayed()
+        compose.onNodeWithText("Last alert", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Change duress").assertDoesNotExist()
+        compose.onNodeWithText("Remove duress").assertDoesNotExist()
     }
 
     @Test
-    fun theCurrentPinOpensTheEditor() {
+    fun securityAsksForThePinFirst() {
         startScreen()
 
-        compose.onNodeWithText("Change PIN").performClick()
-        enter("1234")
+        compose.onNodeWithText("Security").performClick()
+        settle()
 
-        compose.onNodeWithText("New PIN").assertIsDisplayed()
+        compose.onNodeWithText("Current PIN").assertIsDisplayed()
+        compose.onNodeWithText("Change PIN").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePinShowsTheLastAlertAndTheDuressRows() {
+        startScreen(lastAlert = ALERT)
+
+        openSecurity("1234")
+
+        compose.onNodeWithText("Last alert", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Contacts alerted").assertIsDisplayed()
+        compose.onNodeWithText("Change duress").assertIsDisplayed()
+        compose.onNodeWithText("Remove duress").assertIsDisplayed()
     }
 
     @Test
     fun aWrongPinIsRefusedAndStartsTheWait() {
         startScreen()
 
-        compose.onNodeWithText("Change PIN").performClick()
-        enter("0000")
+        openSecurity("0000")
 
-        compose.onNodeWithText("New PIN").assertDoesNotExist()
+        compose.onNodeWithText("Change PIN").assertDoesNotExist()
         compose.onNodeWithText("Wait 2s").assertIsDisplayed()
         assertEquals(1, penalties.loadFailures())
     }
 
+    /** "Wrong PIN" here would tell whoever forced the duress code that it is not the PIN. */
     @Test
-    fun theDuressCodeDoesNotOpenIt() {
-        startScreen()
+    fun theDuressCodeOpensADecoyThatRevealsNothing() {
+        startScreen(lastAlert = ALERT)
 
-        compose.onNodeWithText("Change PIN").performClick()
-        enter(duress.encoded)
+        openSecurity(duress.encoded)
 
-        compose.onNodeWithText("New PIN").assertDoesNotExist()
-        assertEquals(1, penalties.loadFailures())
-        assertTrue(changedSecrets.isEmpty())
+        compose.onNodeWithText("No alerts yet").assertIsDisplayed()
+        compose.onNodeWithText("Set duress code").assertIsDisplayed()
+        compose.onNodeWithText("Last alert", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Change duress").assertDoesNotExist()
+        compose.onNodeWithText("Remove duress").assertDoesNotExist()
+        assertEquals(0, penalties.loadFailures())
     }
 
     @Test
-    fun removingTheDuressCodeNeedsThePinToo() {
+    fun aPinChangedInTheDecoyIsNotSaved() {
+        startScreen()
+        openSecurity(duress.encoded)
+
+        compose.onNodeWithText("Change PIN").performClick()
+        enter("5555")
+        enter("5555")
+
+        compose.onNodeWithText("Security").assertIsDisplayed()
+        assertTrue(changedSecrets.isEmpty(), changedSecrets.toString())
+    }
+
+    @Test
+    fun aPinChangedForRealIsSavedWithoutAskingTwice() {
+        startScreen()
+        openSecurity("1234")
+
+        compose.onNodeWithText("Change PIN").performClick()
+        enter("5555")
+        enter("5555")
+
+        assertTrue(changedSecrets.single().matches("5555"), changedSecrets.toString())
+    }
+
+    @Test
+    fun removingTheDuressCodeTakesThePin() {
         startScreen()
 
+        openSecurity("1234")
         compose.onNodeWithText("Remove duress").performClick()
         settle()
-        compose.onNodeWithText("Current PIN").assertIsDisplayed()
-        assertTrue(changedDuress.isEmpty(), "nothing is removed before the PIN is entered")
-
-        enter("1234")
 
         assertEquals(1, changedDuress.size)
         assertNull(changedDuress.single())
-        compose.onNodeWithText("Change PIN").assertIsDisplayed()
     }
 
     @Test
-    fun aSwipeBackLeavesTheEditor() {
+    fun aSwipeBackLeavesThePinPad() {
         startScreen()
 
-        compose.onNodeWithText("Change PIN").performClick()
+        compose.onNodeWithText("Security").performClick()
         settle()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle()
 
         compose.onNodeWithText("Current PIN").assertDoesNotExist()
-        compose.onNodeWithText("Change PIN").assertIsDisplayed()
+        compose.onNodeWithText("Security").assertIsDisplayed()
     }
 
-    private fun startScreen(reach: List<BreachReach.Line> = emptyList()) {
+    private fun startScreen(
+        reach: List<BreachReach.Line> = emptyList(),
+        lastAlert: AlertRecord? = null,
+    ) {
         compose.setContent {
             SettingsScreen(
                 settings = HalotapSettings(secret = pin, duressSecret = duress),
-                lastAlert = null,
+                lastAlert = lastAlert,
                 reach = reach,
-                codeGate = CodeGate(pin, penalties),
+                codeGate = CodeGate(pin, duress, penalties),
                 onSecretChanged = { changedSecrets += it },
                 onDuressChanged = { changedDuress += it },
                 onClose = {},
             )
         }
         settle()
+    }
+
+    private fun openSecurity(code: String) {
+        compose.onNodeWithText("Security").performClick()
+        enter(code)
     }
 
     private fun enter(code: String) {
@@ -153,5 +198,13 @@ class SettingsScreenTest {
     private fun settle() {
         compose.mainClock.advanceTimeBy(milliseconds = 250)
         compose.waitForIdle()
+    }
+
+    private companion object {
+        val ALERT = AlertRecord(
+            occurredAtMillis = 1_700_000_000_000,
+            reason = BreachReason.DURESS,
+            detail = "sms=delivered",
+        )
     }
 }

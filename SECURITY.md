@@ -112,6 +112,12 @@ not surprises:
   contact would appear on the watch in front of whoever is forcing the disarm, so a duress
   breach skips it when an alert channel is set. Without a channel, the call is the only way to
   reach anyone, so it still dials; the watch's settings warn about this.
+- **Settings keep the evidence of a duress disarm behind the PIN.** The last alert and the
+  duress code are under Security, which asks for the PIN, because after a duress disarm the
+  watch is idle and anyone holding it can open Settings. Whoever forced the duress code may make
+  the user open Security with it, so the duress code opens a decoy rather than "Wrong PIN": no
+  alert, no duress code, and nothing saved from it. The decoy is built to look like a watch with
+  neither; it is not proof against someone who knows the user's real settings.
 
 ## Supported versions
 

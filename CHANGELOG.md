@@ -11,6 +11,14 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Security
+
+- **The duress code could be found out from Settings.** After a duress disarm the watch is idle,
+  and Settings opened without a PIN to show the last alert and the duress code. Both are now
+  under Security, behind the PIN. The duress code opens Security too, as a decoy that shows no
+  alert and no duress code and saves nothing, since "Wrong PIN" would give the duress away;
+  changing the PIN with the duress code used to say exactly that
+
 ## [0.4.2] - 2026-11-30
 
 Fixes for three bugs an audit of the docs turned up. The Wear OS webhook and Twilio channel
