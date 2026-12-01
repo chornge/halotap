@@ -11,6 +11,60 @@ whether each platform's central promise is real.
 Some tests need a small Debug-only hook that does not exist yet. They are marked **Needs:** and
 are worth building before the hardware arrives, so the first evening is spent measuring.
 
+## Which watches
+
+Four watches cover what changes Halotap's behavior. More models of the same kind mostly repeat
+each other: a Series 10, 11 and 12 run the same watchOS, and Halotap uses the same APIs on each.
+
+| Watch | What only it covers | Tests |
+|---|---|---|
+| A current Apple Watch (Series 12) | The newest watchOS, with the iPhone app | A1 to A13 |
+| An older Apple Watch, cellular if the current one is GPS | A worn battery; the call with the iPhone switched off | A12, A8 step 2 |
+| A Pixel Watch 5 with LTE | Wear OS as Google ships it, at its newest; texting from the watch's own radio | W1 to W10 |
+| An older Samsung Galaxy Watch | Samsung's power management; a worn battery; maybe a Wear OS older than 5 | W1, W6, W9 |
+
+On the Pixel Watch, run W3 before activating its line: with no active SIM the watch cannot
+text, so it hands the breach to the phone the way a watch without LTE does. Then activate a line
+for W2.
+
+### The older Apple Watch
+
+- **Model:** a Series 6, 7 or 8, or a second-generation SE. Series 5, Series 4 and the first SE
+  cannot run watchOS 11, so they cannot install Halotap. Settings > General > About shows the
+  model.
+- **Cellular, if the current watch is GPS**, with an active line, for A8 step 2. A cellular
+  model has a Cellular page in Settings.
+- **A worn battery is the point.** Settings > Battery > Battery Health shows its maximum
+  capacity. The lower it is, the more A12 says about the worst case.
+- **If it is still on watchOS 11, leave it there.** It then tests the oldest watchOS Halotap
+  supports. Most watches have been updated, so this is a bonus, not a requirement.
+- **The smaller case**, 40 or 41 mm, if there is a choice, for A9's complication on a small face.
+
+### The older Samsung
+
+- **Model:** a Galaxy Watch4 or newer, Classic, Pro, FE and Ultra included. The Galaxy Watch3,
+  Watch Active2 and older run Tizen, not Wear OS, so they cannot install Halotap.
+- **Its Wear OS version decides what W1 measures.** Settings > About watch > Software
+  information lists it. On Wear OS 4 (Android 13) a fresh install is granted
+  `SCHEDULE_EXACT_ALARM`, so W1 measures Samsung's handling of an exact alarm. On Wear OS 5
+  (Android 14) or later it is not, so W1 measures the inexact fallback. Either is useful; if it
+  is on Wear OS 4, test before updating it.
+- **Keep its battery settings as its owner uses them.** W1 and W6 are about what Samsung's own
+  power management does by default, which no emulator shows.
+- **Its age is useful for W9**, the long hold.
+- **It pairs with its owner's Android phone**, which then needs `androidApp` for contacts.
+
+### Borrowed watches
+
+- **Installing:** an Apple Watch gets Halotap through TestFlight, with its owner as an internal
+  tester on the App Store Connect team, or as an external tester once the build has passed Beta
+  App Review. A Wear OS watch gets it from the Play internal testing track, or over `adb` with
+  developer options on.
+- **A breach is real.** It texts or calls real people, so use test contacts who expect it, or
+  the owner's second number.
+- **Run what the watch is for**, from the table above, not the whole plan on someone else's
+  watch.
+
 ## Before the first run
 
 ### Apple Watch
@@ -26,7 +80,8 @@ are worth building before the hardware arrives, so the first evening is spent me
   cannot even launch, so do not rely on a free-provisioned build for a real walk, and re-run from
   Xcode to renew it.
 - **Run the Debug configuration.** The clock probe (A7) only exists there.
-- **Write down:** model, watchOS version, cellular or not, free or paid Apple ID.
+- **Write down:** model, watchOS version, cellular or not, Battery Health's maximum capacity,
+  free or paid Apple ID.
 
 ### Wear OS
 
