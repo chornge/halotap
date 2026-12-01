@@ -59,7 +59,7 @@ fun SetupScreen(
 
         if (!settings.canEscalate) {
             Text(
-                "No one will be alerted yet. Add a contact, or an alert endpoint below.",
+                "No one will be alerted yet. Add a contact, or an alert channel below.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -237,10 +237,9 @@ private fun EndpointCard(settings: HalotapSettings, store: SettingsStore, onChan
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Your own alert endpoint", style = MaterialTheme.typography.titleMedium)
+            Text("Your own alert channel", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Optional, and added alongside the watch's own alarm rather than replacing it. " +
-                    "On Apple Watch this is the only way to reach more than one person.",
+                "Optional, and added alongside the watch's own texts rather than replacing them.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -298,7 +297,7 @@ private fun EndpointCard(settings: HalotapSettings, store: SettingsStore, onChan
                         is ChannelFormResult.Invalid -> error = result.reason
                     }
                 },
-            ) { Text("Save endpoint") }
+            ) { Text("Save channel") }
         }
     }
 }
