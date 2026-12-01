@@ -28,9 +28,5 @@ dependencyResolutionManagement {
 }
 
 include(":androidApp")
-include(":kmpeer")
-include(":kmpeer:sample:shared")
-include(":kmpeer:sample:android")
-include(":kmpeer:sample:wear")
 include(":sharedLogic")
 include(":wearApp")
