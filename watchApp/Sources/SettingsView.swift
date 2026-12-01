@@ -126,6 +126,11 @@ struct SettingsView: View {
                 Text(settings.duressSecret == nil ? "Not set" : "Set")
                     .font(.system(size: 12))
                     .foregroundColor(.gray)
+                if settings.duressSecret != nil && settings.http == nil {
+                    Text("With no alert channel, the duress code calls your first contact, and the call shows on this watch.")
+                        .font(.system(size: 11))
+                        .foregroundColor(.orange)
+                }
                 if let secret = settings.secret {
                     Button(settings.duressSecret == nil ? "Set duress code" : "Change duress code") {
                         editing = .setDuress(current: secret)

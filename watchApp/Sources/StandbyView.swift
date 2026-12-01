@@ -7,22 +7,22 @@ import SharedLogic
 /// so a misconfigured webhook cannot cost the call.
 private func makeEscalator(
     callObserver: CXCallObserver,
-    httpConfig: HttpEscalationConfig?
+    httpConfig: HttpEscalationConfig?,
+    reason: BreachReason
 ) -> Escalator {
-    Escalator(
-        channels: [
-            CallEscalationChannel(
-                callObserver: callObserver,
-                id: CallEscalationChannel.companion.ID
-            ),
-            HttpEscalationChannel(
-                poster: DarwinHttpPoster(session: .shared),
-                config: httpConfig,
-                id: HttpEscalationChannel.companion.ID
-            ),
-        ],
-        policy: .allChannels
-    )
+    var channels: [any EscalationChannel] = []
+    if CallPolicy.shared.shouldCall(reason: reason, hasAlertChannel: httpConfig != nil) {
+        channels.append(CallEscalationChannel(
+            callObserver: callObserver,
+            id: CallEscalationChannel.companion.ID
+        ))
+    }
+    channels.append(HttpEscalationChannel(
+        poster: DarwinHttpPoster(session: .shared),
+        config: httpConfig,
+        id: HttpEscalationChannel.companion.ID
+    ))
+    return Escalator(channels: channels, policy: .allChannels)
 }
 
 struct StandbyView: View {
@@ -343,7 +343,8 @@ struct StandbyView: View {
 
         let escalator = makeEscalator(
             callObserver: callObserver,
-            httpConfig: configured.http
+            httpConfig: configured.http,
+            reason: breached.reason
         )
         do {
             let attempts = try await escalator.escalate(context: context)
