@@ -240,10 +240,17 @@ jobs:
           python3 scripts/release-notes.py "${GITHUB_REF_NAME#v}" CHANGELOG.md > notes.md
           cat notes.md
 
-      - name: Create release
+      # A draft first: once release immutability is on, a published release refuses new assets.
+      - name: Create release as a draft
         uses: softprops/action-gh-release@v2
         with:
+          draft: true
           body_path: notes.md
           # Matches nothing when the signed-APK download was skipped.
           files: artifacts/*.apk
           fail_on_unmatched_files: false
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
