@@ -443,7 +443,7 @@ function render(t) {
     const r = trip(chips[0], t, 'units: "mi"', 0.85, 1.25);
     if (r.active) trail = r.trail;
   } else if (t < Cs) {
-    src = `link.publish("/settings", mapOf("accent" to "${accent === "blue" ? "green" : accent}"))`;
+    src = `link.publish("/theme", mapOf("accent" to "${accent === "blue" ? "green" : accent}"))`;
     // Each tap replaces the payload still waiting at the phone: only the last one travels.
     TAPS_B.forEach(([when, name], i) => {
       const c = chips[i];
