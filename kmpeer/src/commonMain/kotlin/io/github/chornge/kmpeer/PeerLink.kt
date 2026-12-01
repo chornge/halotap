@@ -43,8 +43,8 @@ interface PeerLink {
     suspend fun publish(path: String, payload: Map<String, Any?>)
 
     /**
-     * Every payload the other side currently holds at [path]: at most one on Apple, one per
-     * connected device on Wear OS. For catching up on launch.
+     * Every payload held at [path], for catching up on launch: on Apple, at most one, from the
+     * other side; on Wear OS, one per device that published there, this one included.
      */
     @Throws(
         PeerLinkException::class,
