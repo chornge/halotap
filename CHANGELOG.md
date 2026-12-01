@@ -11,6 +11,58 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-30
+
+Fixes for three bugs an audit of the docs turned up. The Wear OS webhook and Twilio channel
+works, a code changed on Apple Watch applies at once, and the duress code stays discreet on
+Apple Watch whenever an alert channel is set. Both phone apps now have tests, kmpeer can share
+WatchConnectivity with an app's own delegate, and the docs match the code.
+
+### Security
+
+- **A duress breach on Apple Watch placed a visible call.** Every breach dialed the first
+  contact, duress included, and the call appeared on the watch in front of whoever was forcing
+  the disarm. With an alert channel set, a duress breach now skips the call and reaches
+  everyone through the channel. Without one, the call is the only way to reach anyone, so it
+  still dials, and the watch's settings warn that the call will show
+
+### Fixed
+
+- **Wear OS could not reach a webhook or Twilio.** The watch app never declared the internet
+  permission, so its alert channel could not open a connection and a breach reached contacts by
+  text only. It now declares it, and a test on the watch opens a real socket
+- **A PIN or duress code changed on Apple Watch took effect only after a relaunch.** Until
+  then the watch kept checking the old codes, so the new PIN counted as wrong and two tries with
+  it sent an alert. A change now applies at once
+- **The Android phone app allowed Android backup**, though the privacy policy said backup was
+  off. Its settings were encrypted under a key that never leaves the phone, so a backup held
+  nothing readable, and now it holds nothing at all
+
+### Added
+
+- **kmpeer passes WatchConnectivity calls it does not handle to the app's own delegate.**
+  `Kmpeer.start(receiver, forwardingTo)` on Apple keeps an app's `sendMessage`, transfers and
+  reachability working alongside kmpeer, which WatchConnectivity's one-delegate rule used to
+  prevent
+- **Tests for both phone apps:** the Android setup screen's warnings, contacts, message
+  preview, alert channel and texting permission, and the iPhone app's channel screen
+- **A "Try it" section in the README**, and a device matrix in the hardware test plan saying
+  which watches to test on
+
+### Changed
+
+- **The release workflow publishes a draft first** and attaches the APKs before publishing, so
+  release immutability can be turned on
+- **The Android phone app calls it an alert channel**, as the iPhone app and the docs do, and no
+  longer mentions Apple Watch, which it does not serve
+- **The Apple pair checks wait out the watch's first sync** instead of reinstalling apps during
+  it, which on slow CI runners kept the check going for up to an hour
+- **`make wear-avd` and `make android-avd` pick emulator images for the host**, so they work on
+  Apple Silicon
+- **The README, kmpeer's README, PRIVACY.md and CONTRIBUTING.md** were checked against the code
+  and corrected, and the kmpeer demo now publishes its accent to its own path, as last write wins
+  requires
+
 ## [0.4.1] - 2026-11-29
 
 The release 0.4.0 should have been. v0.4.0 reached TestFlight but stopped before its GitHub
