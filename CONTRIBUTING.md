@@ -22,12 +22,13 @@ For the Wear OS app:
 make wear-avd       # once: install the system image, create the AVD
 make wear-emulator  # boot it (blocks, give it its own terminal)
 make wear-run       # build, install, launch
-make test-device    # Wear, shared and kmpeer tests, on that emulator
+make test-device    # Wear, shared, kmpeer and phone app tests, on that emulator
 ```
 
 `make test-watch` runs the watchOS tests and needs the simulator runtime matching Xcode's SDK
-(`xcodebuild -downloadPlatform watchOS`). CI runs it and `make test-device`, but please run them
-locally too if you touch anything under `settings/`.
+(`xcodebuild -downloadPlatform watchOS`); `make test-phone` runs the iPhone app's UI tests and
+needs the iOS one. CI runs all three, but please run them locally too if you touch anything
+under `settings/`, `setup/` or `iosApp/`.
 
 ## What CI checks
 

@@ -71,7 +71,7 @@ help:
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
 	@echo "    test-kmpeer         kmpeer's tests on the iOS and watchOS simulators and the JVM"
-	@echo "    test-device         Wear, shared and kmpeer tests on a connected watch or emulator"
+	@echo "    test-device         Wear, shared, kmpeer and phone app tests on a watch or emulator"
 	@echo ""
 	@echo "  Wear OS"
 	@echo "    wear-avd            Install the Wear system image and create the '$(AVD_NAME)' AVD"
