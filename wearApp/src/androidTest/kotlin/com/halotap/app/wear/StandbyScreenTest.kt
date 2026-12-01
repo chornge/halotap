@@ -13,6 +13,7 @@ import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.halotap.app.BreachReason
 import com.halotap.app.DisarmSecret
+import com.halotap.app.StandbySession
 import com.halotap.app.settings.InMemoryArmedMarkerStore
 import com.halotap.app.settings.InMemoryStandDownPenaltyStore
 import com.halotap.app.wear.alarm.Breaches
@@ -178,6 +179,57 @@ class StandbyScreenTest {
         compose.onNodeWithText("HOLD").assertDoesNotExist()
     }
 
+    @Test
+    fun aRestoredHoldKeepsTheDeadlineHandedOverBeforeTheTeardown() {
+        val deadline = SystemClock.elapsedRealtime() + 60_000
+        breaches.openDeadline = deadline
+
+        startScreen(restoring = SystemClock.elapsedRealtime())
+
+        compose.onNodeWithText("Hold to resume", substring = true).assertIsDisplayed()
+        assertEquals(deadline, breaches.deadlines.last())
+    }
+
+    /** A call or a dialog cancels the gesture; that must not start the ten-second challenge. */
+    @Test
+    fun anInterruptedHoldStaysOnWatchButOnADeadline() {
+        startScreen()
+
+        interrupt()
+
+        compose.onNodeWithText("ON WATCH").assertIsDisplayed()
+        compose.onNodeWithText("Hold to resume", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(PIN_PLACEHOLDER).assertDoesNotExist()
+        val handedOver = breaches.deadlines.single()
+        val expected = SystemClock.elapsedRealtime() + StandbySession.DEFAULT_INTERRUPTED_GRACE_MILLIS
+        assertTrue(handedOver in expected - 5_000..expected, "deadline $handedOver, expected about $expected")
+        assertTrue(breaches.calls.none { it.startsWith("breachNow") }, breaches.calls.toString())
+    }
+
+    @Test
+    fun holdingAgainResumesTheHoldAndCallsTheDeadlineOff() {
+        startScreen()
+        interrupt()
+
+        hold()
+
+        compose.onNodeWithText("Release when safe").assertIsDisplayed()
+        assertEquals("standDown", breaches.calls.last())
+        assertTrue(markers.load() != null, "a resumed hold must still survive a teardown")
+    }
+
+    @Test
+    fun aWrongPinHandsTheFreshDeadlineOver() {
+        startScreen()
+        hold()
+        release()
+
+        type(WRONG_PIN)
+
+        assertEquals(2, breaches.deadlines.size, breaches.deadlines.toString())
+        assertTrue(breaches.deadlines[1] > breaches.deadlines[0], breaches.deadlines.toString())
+    }
+
     private fun startScreen(restoring: Long? = null, settle: Boolean = true) {
         markers.save(restoring)
         compose.setContent {
@@ -215,6 +267,14 @@ class StandbyScreenTest {
         settle()
     }
 
+    private fun interrupt() {
+        compose.onRoot().performTouchInput {
+            down(center)
+            cancel()
+        }
+        settle()
+    }
+
     private fun type(digits: String) {
         digits.forEach { digit ->
             compose.onNodeWithText(digit.toString()).performClick()
@@ -247,6 +307,8 @@ class StandbyScreenTest {
 private class RecordingBreaches : Breaches {
 
     val calls = mutableListOf<String>()
+    val deadlines = mutableListOf<Long>()
+    var openDeadline = 0L
     private val summary = MutableStateFlow<String?>(null)
 
     fun report(outcome: String) {
@@ -254,8 +316,16 @@ private class RecordingBreaches : Breaches {
     }
 
     override fun challengeOpened(deadlineElapsedRealtime: Long) {
-        calls += "challengeOpened"
+        // Handed over again by the effect that ticks it; recorded once per deadline.
+        if (deadlines.lastOrNull() != deadlineElapsedRealtime) {
+            calls += "challengeOpened"
+            deadlines += deadlineElapsedRealtime
+        }
     }
+
+    override fun openDeadline(): Long = openDeadline
+
+    override fun handledDeadline(): Long = 0L
 
     override fun standDown() {
         calls += "standDown"

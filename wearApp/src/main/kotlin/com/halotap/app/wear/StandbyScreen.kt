@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.halotap.app.DisarmSecret
@@ -70,36 +73,37 @@ fun StandbyScreen(
 
     // Restores an armed hold after the activity is recreated (e.g. by an incoming call),
     // before the first frame so HOLD never flashes.
-    var state by remember {
-        val marker = armedMarkers.load()
-        val now = SystemClock.elapsedRealtime()
-        val restored = marker
-            ?.takeIf { StandbySession.isArmedMarkerUsable(it, now) }
-            ?.let { session.restoreArmed(it) }
-        if (marker != null && restored == null) {
-            armedMarkers.save(sinceMillis = null)
-        }
-        mutableStateOf(restored ?: session.state)
-    }
+    var state by remember { mutableStateOf(restore(session, armedMarkers, breaches)) }
     var entry by remember { mutableStateOf("") }
     val summary by breaches.summaries().collectAsState(initial = null)
 
     val context = LocalContext.current
     val lowBattery = remember { batteryPercent(context)?.takeIf { it <= LOW_BATTERY_PERCENT } }
 
-    // Nothing else advances an open challenge, so the deadline needs its own tick.
-    val challenge = state as? StandbyState.Challenge
-    LaunchedEffect(challenge) {
-        if (challenge != null) {
+    // Nothing else advances a pending deadline, so it needs its own tick. Keyed on the deadline,
+    // so a wrong PIN's fresh one is handed over too.
+    val deadline = state.pendingDeadline()
+    LaunchedEffect(deadline) {
+        if (deadline != null) {
             // First, so the breach happens even if this process dies.
-            breaches.challengeOpened(challenge.deadlineMillis)
-            while (session.state is StandbyState.Challenge) {
+            breaches.challengeOpened(deadline)
+            while (session.deadlineMillis() == deadline) {
                 delay(timeMillis = 250)
                 state = session.tick(SystemClock.elapsedRealtime())
             }
-            armedMarkers.save(sinceMillis = null)
+            if (session.state !is StandbyState.Armed) armedMarkers.save(sinceMillis = null)
         }
     }
+
+    // Done here, not in the effect above: the activity may be on its way out, and the deadline
+    // must reach the system before it goes.
+    fun interrupt() {
+        state = session.interrupt(SystemClock.elapsedRealtime())
+        state.pendingDeadline()?.let { breaches.challengeOpened(it) }
+    }
+
+    // A backstop for a teardown that cancels the gesture before it can report the interruption.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { interrupt() }
 
     // Keyed on appearance so a duress breach clears exactly as a real disarm does. standDown()
     // is gated on the state, not the appearance: calling it for duress would cancel the
@@ -142,16 +146,21 @@ fun StandbyScreen(
                         state.appearance() == StandbyAppearance.HOLD
                     },
                     lowBatteryPercent = lowBattery,
+                    interruptedDeadline = (state as? StandbyState.Armed)?.deadlineMillis,
                     onHold = {
-                        val now = SystemClock.elapsedRealtime()
-                        state = session.hold(now)
-                        (state as? StandbyState.Armed)?.let { armedMarkers.save(it.heldSinceMillis) }
+                        val resuming = state.pendingDeadline() != null
+                        state = session.hold(SystemClock.elapsedRealtime())
+                        (state as? StandbyState.Armed)?.let {
+                            armedMarkers.save(it.heldSinceMillis)
+                            if (resuming) breaches.standDown()
+                        }
                     },
                     onRelease = {
                         state = session.release(SystemClock.elapsedRealtime())
                         // A leftover marker would re-arm the app on the next launch.
                         if (state !is StandbyState.Armed) armedMarkers.save(sinceMillis = null)
                     },
+                    onInterrupt = ::interrupt,
                 )
 
                 StandbyAppearance.CHALLENGE -> {
@@ -289,9 +298,19 @@ private fun HoldPad(
     armed: Boolean,
     lowBatteryPercent: Int?,
     onOpenSettings: (() -> Unit)?,
+    interruptedDeadline: Long?,
     onHold: () -> Unit,
     onRelease: () -> Unit,
+    onInterrupt: () -> Unit,
 ) {
+    val interruptedFor by produceState(remainingUntil(interruptedDeadline), interruptedDeadline) {
+        value = remainingUntil(interruptedDeadline)
+        while (interruptedDeadline != null) {
+            delay(timeMillis = 250)
+            value = remainingUntil(interruptedDeadline)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -301,10 +320,8 @@ private fun HoldPad(
                         onHold()
                         // A canceled gesture (an incoming call, a system dialog) is not a
                         // release: treating it as one would start a false alarm behind the
-                        // system UI. The hold stays armed, and a later tap releases normally.
-                        if (tryAwaitRelease()) {
-                            onRelease()
-                        }
+                        // system UI. The hold stays armed, on a deadline long enough for a call.
+                        if (tryAwaitRelease()) onRelease() else onInterrupt()
                     },
                 )
             },
@@ -332,8 +349,12 @@ private fun HoldPad(
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = if (armed) "Release when safe" else "Press and hold to arm",
-                color = Dim,
+                text = when {
+                    interruptedFor > 0 -> "Hold to resume\nAlert in ${formatMinutes(interruptedFor)}"
+                    armed -> "Release when safe"
+                    else -> "Press and hold to arm"
+                },
+                color = if (interruptedFor > 0) Alert else Dim,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp),
@@ -350,3 +371,43 @@ private fun HoldPad(
         }
     }
 }
+
+private fun StandbyState.pendingDeadline(): Long? = when (this) {
+    is StandbyState.Challenge -> deadlineMillis
+    is StandbyState.Armed -> deadlineMillis
+    else -> null
+}
+
+private fun restore(
+    session: StandbySession,
+    armedMarkers: ArmedMarkerStore,
+    breaches: Breaches,
+): StandbyState {
+    val marker = armedMarkers.load() ?: return session.state
+    val now = SystemClock.elapsedRealtime()
+    if (StandbySession.isArmedMarkerUsable(marker, now)) {
+        session.restoreArmed(
+            heldSinceMillis = marker,
+            openDeadlineMillis = breaches.openDeadline(),
+            handledDeadlineMillis = breaches.handledDeadline(),
+            nowMillis = now,
+        )
+    }
+    // Rebooted, too old, or its deadline passed: drop it so it is not reconsidered.
+    if (session.state !is StandbyState.Armed) armedMarkers.save(sinceMillis = null)
+    return session.state
+}
+
+/** Bounded by the window, so a clock that jumps backwards cannot show more than five minutes. */
+private fun remainingUntil(deadline: Long?): Long =
+    deadline?.let { it - SystemClock.elapsedRealtime() }
+        ?.coerceIn(0L, StandbySession.DEFAULT_INTERRUPTED_GRACE_MILLIS)
+        ?: 0L
+
+private fun formatMinutes(millis: Long): String {
+    val seconds = (millis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND
+    val rest = (seconds % SECONDS_PER_MINUTE).toString().padStart(length = 2, padChar = '0')
+    return "${seconds / SECONDS_PER_MINUTE}:$rest"
+}
+
+private const val SECONDS_PER_MINUTE = 60

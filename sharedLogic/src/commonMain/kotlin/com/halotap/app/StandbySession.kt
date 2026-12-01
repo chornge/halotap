@@ -17,8 +17,11 @@ sealed interface StandbyState {
 
     data object Idle : StandbyState
 
-    /** The user is holding the screen. */
-    data class Armed(val heldSinceMillis: Long) : StandbyState
+    /**
+     * The user is holding the screen, or was until the system took it away. [deadlineMillis] is
+     * null while the hold is unbroken; once interrupted, silence alone breaches at it.
+     */
+    data class Armed(val heldSinceMillis: Long, val deadlineMillis: Long? = null) : StandbyState
 
     /** The hold ended and the secret is owed; at [deadlineMillis] silence alone breaches. */
     data class Challenge(val attemptsRemaining: Int, val deadlineMillis: Long) : StandbyState
@@ -40,6 +43,8 @@ class StandbySession(
     private val secret: DisarmSecret,
     private val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
     private val graceMillis: Long = DEFAULT_GRACE_MILLIS,
+    /** How long an interrupted hold may wait for the user to come back, e.g. from a call. */
+    private val interruptedGraceMillis: Long = DEFAULT_INTERRUPTED_GRACE_MILLIS,
     /**
      * A code that shows the same "Disarmed" screen but escalates silently. Nothing in the UI
      * may ever distinguish it from a real disarm.
@@ -51,6 +56,9 @@ class StandbySession(
     init {
         require(maxAttempts > 0) { "maxAttempts must be positive, was $maxAttempts" }
         require(graceMillis > 0) { "graceMillis must be positive, was $graceMillis" }
+        require(interruptedGraceMillis > 0) {
+            "interruptedGraceMillis must be positive, was $interruptedGraceMillis"
+        }
         require(duressSecret == null || !duressSecret.matches(secret.encoded)) {
             "The duress code must differ from the disarm code, or it can never be entered"
         }
@@ -59,21 +67,41 @@ class StandbySession(
     var state: StandbyState = StandbyState.Idle
         private set
 
-    /** No-op outside [StandbyState.Idle]. */
+    /** Arms from [StandbyState.Idle], or resumes an interrupted hold in time. No-op otherwise. */
     fun hold(nowMillis: Long): StandbyState {
-        if (state is StandbyState.Idle) {
-            state = StandbyState.Armed(heldSinceMillis = nowMillis)
+        val current = state
+        state = when {
+            current is StandbyState.Idle -> StandbyState.Armed(heldSinceMillis = nowMillis)
+            current !is StandbyState.Armed || current.deadlineMillis == null -> current
+            nowMillis >= current.deadlineMillis -> StandbyState.Breached(BreachReason.DEADLINE_PASSED)
+            else -> current.copy(deadlineMillis = null)
         }
         return state
     }
 
     /** No-op outside [StandbyState.Armed]. */
     fun release(nowMillis: Long): StandbyState {
-        if (state is StandbyState.Armed) {
-            state = StandbyState.Challenge(
+        val current = state as? StandbyState.Armed ?: return state
+        state = if (current.deadlineMillis != null && nowMillis >= current.deadlineMillis) {
+            StandbyState.Breached(BreachReason.DEADLINE_PASSED)
+        } else {
+            StandbyState.Challenge(
                 attemptsRemaining = maxAttempts,
                 deadlineMillis = nowMillis + graceMillis,
             )
+        }
+        return state
+    }
+
+    /**
+     * The system took the screen while the user held it: a call, a dialog, the screen turning
+     * off. That is not a release, so no alarm starts behind the call, but it is not a hold
+     * either, so a deadline [interruptedGraceMillis] away starts. No-op unless holding.
+     */
+    fun interrupt(nowMillis: Long): StandbyState {
+        val current = state
+        if (current is StandbyState.Armed && current.deadlineMillis == null) {
+            state = current.copy(deadlineMillis = nowMillis + interruptedGraceMillis)
         }
         return state
     }
@@ -103,13 +131,29 @@ class StandbySession(
         return state
     }
 
-    /** Call on a timer while challenging, so an unanswered challenge still breaches. */
+    /** Call on a timer while [deadlineMillis] is set, so silence alone still breaches. */
     fun tick(nowMillis: Long): StandbyState {
-        val challenge = state as? StandbyState.Challenge ?: return state
-        if (nowMillis >= challenge.deadlineMillis) {
+        val deadline = deadlineMillis() ?: return state
+        if (nowMillis >= deadline) {
             state = StandbyState.Breached(BreachReason.DEADLINE_PASSED)
         }
         return state
+    }
+
+    /**
+     * When silence alone will breach: an open challenge's deadline, or an interrupted hold's.
+     * Null when nothing is pending. Hand it to the system, so it fires if the app does not.
+     */
+    fun deadlineMillis(): Long? = when (val current = state) {
+        is StandbyState.Challenge -> current.deadlineMillis
+        is StandbyState.Armed -> current.deadlineMillis
+        else -> null
+    }
+
+    /** Time left to resume an interrupted hold; zero when the hold is unbroken or not armed. */
+    fun interruptedRemainingMillis(nowMillis: Long): Long {
+        val deadline = (state as? StandbyState.Armed)?.deadlineMillis ?: return 0L
+        return (deadline - nowMillis).coerceIn(0L, interruptedGraceMillis)
     }
 
     /** How long the hold has lasted, or null when not holding. */
@@ -119,11 +163,27 @@ class StandbySession(
     /**
      * Re-enter [StandbyState.Armed] from a marker that outlived the process. No-op outside
      * [StandbyState.Idle], so a stale marker cannot drag a session backwards.
+     *
+     * No finger can be down in a new process, so the hold comes back interrupted. It keeps the
+     * deadline handed to the system before the process went, [openDeadlineMillis], unless that
+     * one was already handled or cannot be this hold's. A deadline that passed while the app was
+     * gone leaves the session idle: the system's breach, or the missed-breach check, owns it.
      */
-    fun restoreArmed(heldSinceMillis: Long): StandbyState {
-        if (state is StandbyState.Idle) {
-            state = StandbyState.Armed(heldSinceMillis = heldSinceMillis)
+    fun restoreArmed(
+        heldSinceMillis: Long,
+        openDeadlineMillis: Long,
+        handledDeadlineMillis: Long,
+        nowMillis: Long,
+    ): StandbyState {
+        if (state !is StandbyState.Idle) return state
+        val open = openDeadlineMillis.takeIf { it != 0L && it != handledDeadlineMillis }
+        val deadline = when {
+            // Further out than any interrupted hold can be: an older boot's reading.
+            open == null || open - nowMillis > interruptedGraceMillis -> nowMillis + interruptedGraceMillis
+            open > nowMillis -> open
+            else -> return state
         }
+        state = StandbyState.Armed(heldSinceMillis = heldSinceMillis, deadlineMillis = deadline)
         return state
     }
 
@@ -193,6 +253,9 @@ class StandbySession(
 
         const val DEFAULT_MAX_ATTEMPTS: Int = 2
         const val DEFAULT_GRACE_MILLIS: Long = 10_000
+
+        /** Long enough for most phone calls, which would otherwise end in a false alarm. */
+        const val DEFAULT_INTERRUPTED_GRACE_MILLIS: Long = 5 * 60 * 1000
 
         const val FIRST_STAND_DOWN_PENALTY_MILLIS: Long = 2_000
 

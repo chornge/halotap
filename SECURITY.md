@@ -49,6 +49,12 @@ not surprises:
   needs it more than someone at 80%, and locking them out would be the worse failure.
 - **Force-stopping the app** from system settings cancels its alarms. That is Android
   behavior and cannot be overridden.
+- **An interrupted hold breaches after five minutes, not ten seconds.** A call, a dialog, the
+  side button or a palm over the screen takes the hold away without a release. Treating that as
+  a release would raise a false alarm behind every incoming call, so the hold stays on watch on
+  a five-minute deadline instead, handed to the system at once. Someone who covers the screen
+  therefore delays the alert by up to five minutes; before this, an interrupted hold had no
+  deadline at all. On Apple Watch the deadline has the same limits as any other (see below).
 - **A watch with no radio depends on its phone.** It hands a breach to the phone to text, so a
   phone that is off, unreachable with neither device online, or not allowed to text means no
   text goes out. The watch's settings say so beforehand rather than leaving it to be found
