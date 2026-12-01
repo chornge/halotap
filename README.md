@@ -51,8 +51,9 @@ is exactly what someone rattled would do.
 
 The **duress code** is an optional second code, for when someone is making you disarm. Entered
 instead of the PIN, it shows exactly the same Disarmed screen and returns to `Idle`, while the
-alert goes out with a warning that you are being forced. On Apple Watch that alert also dials
-your first contact, and the call shows on the screen; see [Open decisions](#open-decisions).
+alert goes out with a warning that you are being forced. On Apple Watch the alert skips the
+call to your first contact whenever an alert channel is set, because the call would show on the
+screen; see [Open decisions](#open-decisions).
 
 If the watch dies while on watch, no alert is sent: nothing runs on a powered-off device. On
 Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
@@ -293,11 +294,13 @@ and the claim each answer would change, in
   `ANDROID_SERIAL` for targets that talk to one device, such as `make wear-run`.
 - **Wear OS cannot edit the alert message on the watch.** It is prose, and there is no
   sensible way to type a sentence on a watch, so the phone writes it and the watch shows it
-  read-only, exactly as with contacts. Apple Watch edits its own by dictation, and its iPhone
-  app leaves it alone. A Wear OS user with no phone to hand gets the built-in wording.
-- **A duress breach on Apple Watch is not discreet.** The alert dials the first contact for
-  every breach, duress included, and the call appears on the watch in front of whoever is
-  forcing the disarm. On Wear OS a duress breach sends its texts with nothing on screen.
+  read-only, exactly as with contacts. Apple Watch edits its own, and its iPhone app leaves it
+  alone. A Wear OS user with no phone to hand gets the built-in wording.
+- **A duress breach on Apple Watch is discreet only with an alert channel.** With a channel
+  set, a duress breach skips the call to the first contact and reaches everyone through the
+  channel. Without one, the call is the only way to reach anyone, so it still dials, and the
+  call appears on the watch in front of whoever is forcing the disarm; the watch's settings warn
+  about this. On Wear OS a duress breach sends its texts with nothing on screen.
 - **An Apple Watch without the iPhone app reaches one contact.** The bring-your-own channel is
   set only from the iPhone app, so a watch-only user, which the app still supports, gets the
   built-in path alone: one call, unconfirmed. The watch's settings say so in orange rather

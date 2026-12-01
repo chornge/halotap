@@ -78,9 +78,52 @@ final class StandbyUITests: HalotapUITestCase {
         expect("HOLD")
     }
 
+    func testAPinChangedInSettingsDisarmsWithoutARelaunch() {
+        launchFreshApp(slowMotion: true)
+        completeSetup(duress: nil)
+
+        openSettings()
+        scrollTo(app.buttons["Change PIN"])
+        app.buttons["Change PIN"].tap()
+        expect("Current PIN")
+        tapKeys(pin)
+        expect("New PIN")
+        tapKeys(newPin)
+        expect("Enter it again")
+        tapKeys(newPin)
+        closeSettings()
+
+        armAndLetGo()
+        expect("2 tries left")
+        tapKeys(newPin)
+        expectTogether(["Disarmed", "Stay safe"])
+    }
+
     /// The alert record's row, not the "Last alert" header, which one crown step can skip.
     /// Deterministic because these tests configure no contacts and no channel.
     private static let alertOutcome = "No alert channel set up"
+
+    private let newPin = "1593"
+
+    private func scrollTo(_ element: XCUIElement, maxSteps: Int = 40) {
+        for _ in 0..<maxSteps where !element.exists {
+            XCUIDevice.shared.rotateDigitalCrown(delta: 0.5)
+        }
+        XCTAssertTrue(element.exists, "never scrolled to \(element)")
+    }
+
+    private func closeSettings(file: StaticString = #filePath, line: UInt = #line) {
+        // The sheet's system close button: one element that answers to the query several times.
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: timeout), "no way out of settings", file: file, line: line)
+        close.tap()
+        XCTAssertTrue(
+            app.staticTexts["HOLD"].waitForExistence(timeout: timeout),
+            "settings did not close",
+            file: file,
+            line: line
+        )
+    }
 
     private func openSettings(file: StaticString = #filePath, line: UInt = #line) {
         let gear = app.buttons["Settings"]

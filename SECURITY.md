@@ -96,7 +96,7 @@ not surprises:
   silently, which until recently it did. A Focus may also hold the notification back, which is
   unmeasured; see `docs/hardware-test-plan.md`.
 - **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at
-  all, so the built-in channel places a call to the first contact — and `openSystemURL`
+  all, so the built-in channel places a call to the first contact, and `openSystemURL`
   reports nothing back, so even that is recorded as unconfirmed rather than delivered. The
   bring-your-own channel that reaches everybody is set in the iPhone app and sent to the watch
   over WatchConnectivity; a user without the iPhone app, or who never sets it, has the single
@@ -108,6 +108,10 @@ not surprises:
   unlock) and sent over WatchConnectivity, which Apple encrypts between paired devices, into
   the watch's Keychain under the same protection. It is never logged on either side. Neither
   code travels: the PIN and duress code stay on the watch that checks them.
+- **A duress code on Apple Watch is discreet only with an alert channel.** The call to the first
+  contact would appear on the watch in front of whoever is forcing the disarm, so a duress
+  breach skips it when an alert channel is set. Without a channel, the call is the only way to
+  reach anyone, so it still dials; the watch's settings warn about this.
 
 ## Supported versions
 
