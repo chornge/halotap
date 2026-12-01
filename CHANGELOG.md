@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-01
+
+Fixes for three safety gaps an audit turned up. An interrupted hold now gets five minutes to
+resume or disarm instead of staying armed with nothing scheduled, the last alert and the
+duress code are behind the PIN, and a wrong PIN on Apple Watch no longer leaves the old
+wake-up set to raise a false alarm.
+
 ### Security
 
 - **An interrupted hold stayed armed forever with nothing scheduled.** A call, a dialog, the
