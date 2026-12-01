@@ -10,6 +10,7 @@ final class CountdownBridgeTests: XCTestCase {
             secret: DisarmSecret.companion.ofPin(digits: "1234"),
             maxAttempts: 2,
             graceMillis: 10_000,
+            interruptedGraceMillis: StandbySession.companion.DEFAULT_INTERRUPTED_GRACE_MILLIS,
             duressSecret: nil,
             penalties: InMemoryStandDownPenaltyStore(failures: 0, readyAtMillis: 0)
         )
@@ -45,9 +46,24 @@ final class CountdownBridgeTests: XCTestCase {
             secret: DisarmSecret.companion.ofPin(digits: "1234"),
             maxAttempts: 2,
             graceMillis: 10_000,
+            interruptedGraceMillis: StandbySession.companion.DEFAULT_INTERRUPTED_GRACE_MILLIS,
             duressSecret: nil,
             penalties: InMemoryStandDownPenaltyStore(failures: 0, readyAtMillis: 0)
         )
         XCTAssertEqual(session.remainingFraction(nowMillis: 0), 0.0, accuracy: 0.0001)
+    }
+
+    /// The standby screen hands this deadline to the system and counts it down on the hold pad.
+    func testAnInterruptedHoldsDeadlineCrossesTheBridge() {
+        let session = challenging()
+        _ = session.reset()
+        _ = session.hold(nowMillis: 0)
+
+        _ = session.interrupt(nowMillis: 1_000)
+
+        let grace = StandbySession.companion.DEFAULT_INTERRUPTED_GRACE_MILLIS
+        XCTAssertEqual(session.deadlineMillis()?.int64Value, 1_000 + grace)
+        XCTAssertEqual(session.interruptedRemainingMillis(nowMillis: 61_000), grace - 60_000)
+        XCTAssertTrue(session.state is StandbyStateArmed, "an interruption opened a challenge")
     }
 }

@@ -49,6 +49,12 @@ not surprises:
   needs it more than someone at 80%, and locking them out would be the worse failure.
 - **Force-stopping the app** from system settings cancels its alarms. That is Android
   behavior and cannot be overridden.
+- **An interrupted hold breaches after five minutes, not ten seconds.** A call, a dialog, the
+  side button or a palm over the screen takes the hold away without a release. Treating that as
+  a release would raise a false alarm behind every incoming call, so the hold stays on watch on
+  a five-minute deadline instead, handed to the system at once. Someone who covers the screen
+  therefore delays the alert by up to five minutes; before this, an interrupted hold had no
+  deadline at all. On Apple Watch the deadline has the same limits as any other (see below).
 - **A watch with no radio depends on its phone.** It hands a breach to the phone to text, so a
   phone that is off, unreachable with neither device online, or not allowed to text means no
   text goes out. The watch's settings say so beforehand rather than leaving it to be found
@@ -112,6 +118,12 @@ not surprises:
   contact would appear on the watch in front of whoever is forcing the disarm, so a duress
   breach skips it when an alert channel is set. Without a channel, the call is the only way to
   reach anyone, so it still dials; the watch's settings warn about this.
+- **Settings keep the evidence of a duress disarm behind the PIN.** The last alert and the
+  duress code are under Security, which asks for the PIN, because after a duress disarm the
+  watch is idle and anyone holding it can open Settings. Whoever forced the duress code may make
+  the user open Security with it, so the duress code opens a decoy rather than "Wrong PIN": no
+  alert, no duress code, and nothing saved from it. The decoy is built to look like a watch with
+  neither; it is not proof against someone who knows the user's real settings.
 
 ## Supported versions
 

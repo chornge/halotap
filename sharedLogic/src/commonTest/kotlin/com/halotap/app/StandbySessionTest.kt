@@ -155,6 +155,7 @@ class StandbySessionTest {
         val secret = DisarmSecret.ofPin("1234")
         assertFailsWith<IllegalArgumentException> { StandbySession(secret, maxAttempts = 0) }
         assertFailsWith<IllegalArgumentException> { StandbySession(secret, graceMillis = 0) }
+        assertFailsWith<IllegalArgumentException> { StandbySession(secret, interruptedGraceMillis = 0) }
     }
 }
 
@@ -162,11 +163,80 @@ class ArmedRestoreTest {
 
     private fun session() = StandbySession(DisarmSecret.ofPin("1234"))
 
+    private val grace = StandbySession.DEFAULT_INTERRUPTED_GRACE_MILLIS
+
     @Test
-    fun restoringPutsTheSessionBackOnWatch() {
+    fun restoringPutsTheSessionBackOnWatchButInterrupted() {
         val session = session()
-        assertEquals(StandbyState.Armed(heldSinceMillis = 5_000), session.restoreArmed(5_000))
+
+        val restored = session.restoreArmed(
+            heldSinceMillis = 5_000,
+            openDeadlineMillis = 0,
+            handledDeadlineMillis = 0,
+            nowMillis = 6_000,
+        )
+
+        assertEquals(
+            StandbyState.Armed(heldSinceMillis = 5_000, deadlineMillis = 6_000 + grace),
+            restored,
+        )
         assertEquals(1_000, session.heldDurationMillis(nowMillis = 6_000))
+    }
+
+    @Test
+    fun theDeadlineHandedToTheSystemBeforeTheTeardownIsKept() {
+        val session = session()
+
+        val restored = session.restoreArmed(
+            heldSinceMillis = 0,
+            openDeadlineMillis = 200_000,
+            handledDeadlineMillis = 0,
+            nowMillis = 60_000,
+        )
+
+        assertEquals(200_000, (restored as StandbyState.Armed).deadlineMillis)
+    }
+
+    @Test
+    fun aHandledDeadlineBelongsToAnEarlierBreachNotThisHold() {
+        val session = session()
+
+        val restored = session.restoreArmed(
+            heldSinceMillis = 50_000,
+            openDeadlineMillis = 40_000,
+            handledDeadlineMillis = 40_000,
+            nowMillis = 60_000,
+        )
+
+        assertEquals(60_000 + grace, (restored as StandbyState.Armed).deadlineMillis)
+    }
+
+    @Test
+    fun aDeadlineThatPassedWhileTheAppWasGoneIsLeftToTheSystem() {
+        val session = session()
+
+        val restored = session.restoreArmed(
+            heldSinceMillis = 0,
+            openDeadlineMillis = 50_000,
+            handledDeadlineMillis = 0,
+            nowMillis = 60_000,
+        )
+
+        assertEquals(StandbyState.Idle, restored)
+    }
+
+    @Test
+    fun aDeadlineTooFarAheadIsAnOlderBootsAndIsReplaced() {
+        val session = session()
+
+        val restored = session.restoreArmed(
+            heldSinceMillis = 1_000,
+            openDeadlineMillis = 90_000_000,
+            handledDeadlineMillis = 0,
+            nowMillis = 2_000,
+        )
+
+        assertEquals(2_000 + grace, (restored as StandbyState.Armed).deadlineMillis)
     }
 
     @Test
@@ -175,7 +245,15 @@ class ArmedRestoreTest {
         session.hold(nowMillis = 0)
         val challenge = session.release(nowMillis = 0)
 
-        assertEquals(challenge, session.restoreArmed(0))
+        assertEquals(
+            challenge,
+            session.restoreArmed(
+                heldSinceMillis = 0,
+                openDeadlineMillis = 0,
+                handledDeadlineMillis = 0,
+                nowMillis = 0,
+            ),
+        )
     }
 
     @Test
@@ -486,5 +564,104 @@ class StandDownDelayTest {
 
         assertIs<StandbyState.Breached>(session.clearBreach("9876", nowMillis = 10))
         assertEquals(2_000L, session.standDownDelayMillis(nowMillis = 10))
+    }
+}
+
+/** A call, a dialog or the screen turning off takes the hold away without the user letting go. */
+class InterruptedHoldTest {
+
+    private val grace = StandbySession.DEFAULT_INTERRUPTED_GRACE_MILLIS
+
+    private fun armed(): StandbySession =
+        StandbySession(DisarmSecret.ofPin("1234")).also { it.hold(nowMillis = 0) }
+
+    @Test
+    fun anInterruptionStartsADeadlineInsteadOfAChallenge() {
+        val session = armed()
+
+        assertEquals(
+            StandbyState.Armed(heldSinceMillis = 0, deadlineMillis = 1_000 + grace),
+            session.interrupt(nowMillis = 1_000),
+        )
+        assertEquals(1_000 + grace, session.deadlineMillis())
+    }
+
+    @Test
+    fun aSecondInterruptionDoesNotPushTheDeadlineOut() {
+        val session = armed()
+        session.interrupt(nowMillis = 1_000)
+
+        session.interrupt(nowMillis = 2_000)
+
+        assertEquals(1_000 + grace, session.deadlineMillis())
+    }
+
+    @Test
+    fun silenceUntilTheDeadlineBreaches() {
+        val session = armed()
+        session.interrupt(nowMillis = 0)
+
+        assertIs<StandbyState.Armed>(session.tick(nowMillis = grace - 1))
+        assertEquals(StandbyState.Breached(BreachReason.DEADLINE_PASSED), session.tick(nowMillis = grace))
+    }
+
+    @Test
+    fun holdingAgainInTimeResumesTheHold() {
+        val session = armed()
+        session.interrupt(nowMillis = 0)
+
+        assertEquals(StandbyState.Armed(heldSinceMillis = 0), session.hold(nowMillis = 60_000))
+        assertNull(session.deadlineMillis())
+        assertIs<StandbyState.Armed>(session.tick(nowMillis = grace * 10))
+    }
+
+    @Test
+    fun holdingAgainTooLateBreaches() {
+        val session = armed()
+        session.interrupt(nowMillis = 0)
+
+        assertEquals(StandbyState.Breached(BreachReason.DEADLINE_PASSED), session.hold(nowMillis = grace))
+    }
+
+    @Test
+    fun lettingGoAfterComingBackOpensTheUsualChallenge() {
+        val session = armed()
+        session.interrupt(nowMillis = 0)
+
+        assertEquals(
+            StandbyState.Challenge(attemptsRemaining = 2, deadlineMillis = 70_000),
+            session.release(nowMillis = 60_000),
+        )
+    }
+
+    @Test
+    fun interruptingOutsideAHoldDoesNothing() {
+        val session = StandbySession(DisarmSecret.ofPin("1234"))
+        assertEquals(StandbyState.Idle, session.interrupt(nowMillis = 0))
+
+        session.hold(nowMillis = 0)
+        val challenge = session.release(nowMillis = 0)
+        assertEquals(challenge, session.interrupt(nowMillis = 1))
+    }
+
+    @Test
+    fun theCountdownNeverShowsMoreThanTheFullWindow() {
+        val session = armed()
+        session.interrupt(nowMillis = 10_000)
+
+        assertEquals(grace, session.interruptedRemainingMillis(nowMillis = 0))
+        assertEquals(grace - 5_000, session.interruptedRemainingMillis(nowMillis = 15_000))
+        assertEquals(0, session.interruptedRemainingMillis(nowMillis = 10_000 + grace + 1))
+    }
+
+    @Test
+    fun aWrongPinMovesTheDeadlineThatMustBeHandedToTheSystem() {
+        val session = armed()
+        session.release(nowMillis = 0)
+        assertEquals(10_000, session.deadlineMillis())
+
+        session.submit("0000", nowMillis = 4_000)
+
+        assertEquals(14_000, session.deadlineMillis())
     }
 }

@@ -11,6 +11,28 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Security
+
+- **An interrupted hold stayed armed forever with nothing scheduled.** A call, a dialog, the
+  side button or a palm over the screen ended the gesture without a release, so no challenge
+  opened and no alert could go out: covering the screen was enough to end a walk's protection.
+  An interrupted hold now stays on watch for five minutes, counted down on screen, and breaches
+  unless the user holds again or lets go and disarms. The deadline is handed to the system at
+  once, so it survives the app being torn down, and a relaunch comes back with it
+- **The duress code could be found out from Settings.** After a duress disarm the watch is idle,
+  and Settings opened without a PIN to show the last alert and the duress code. Both are now
+  under Security, behind the PIN. The duress code opens Security too, as a decoy that shows no
+  alert and no duress code and saves nothing, since "Wrong PIN" would give the duress away;
+  changing the PIN with the duress code used to say exactly that
+
+### Fixed
+
+- **A wrong PIN on Apple Watch could raise a false alarm.** A wrong code restarts the ten
+  seconds, but the system wake-up and notification stayed set for the old deadline. With
+  Halotap as the default responder, the wake-up came at the old deadline and alerted contacts
+  while the second try was being typed. Every new deadline is now handed to the system, and the
+  wake-up it replaces is canceled
+
 ## [0.4.2] - 2026-11-30
 
 Fixes for three bugs an audit of the docs turned up. The Wear OS webhook and Twilio channel

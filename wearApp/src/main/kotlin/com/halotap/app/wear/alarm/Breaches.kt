@@ -9,10 +9,19 @@ import kotlinx.coroutines.flow.Flow
  */
 interface Breaches {
 
-    /** A challenge has opened; arrange for the breach to happen even if this app does not. */
+    /**
+     * A deadline is pending, from a challenge or an interrupted hold; arrange for the breach to
+     * happen even if this app does not.
+     */
     fun challengeOpened(deadlineElapsedRealtime: Long)
 
-    /** Disarmed, or never challenged. Nothing should fire. */
+    /** The deadline last handed to [challengeOpened] and not stood down, or zero. */
+    fun openDeadline(): Long
+
+    /** The deadline of the last breach that was sent, or zero. */
+    fun handledDeadline(): Long
+
+    /** Disarmed, never challenged, or an interrupted hold resumed. Nothing should fire. */
     fun standDown()
 
     /** The user cleared an alert that had already been sent. */

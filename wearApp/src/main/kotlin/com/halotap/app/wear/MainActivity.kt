@@ -94,7 +94,9 @@ class MainActivity : ComponentActivity() {
                             phoneTexts = phoneTexts,
                             channel = settings.http,
                         ),
-                        codeGate = remember(secret) { CodeGate(secret, standDownPenalties) },
+                        codeGate = remember(secret, settings.duressSecret) {
+                            CodeGate(secret, settings.duressSecret, standDownPenalties)
+                        },
                         onSecretChanged = { chosen ->
                             store.saveSecret(chosen)
                             settings = store.load()

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import com.halotap.app.CodeGate
+import com.halotap.app.CodeGateResult
 import com.halotap.app.DisarmSecret
 import com.halotap.app.PinSetupFlow
 import com.halotap.app.PinSetupState
@@ -50,44 +51,50 @@ fun SettingsScreen(
     onDuressChanged: (DisarmSecret?) -> Unit,
     onClose: () -> Unit,
 ) {
-    var editing by remember { mutableStateOf<Editing?>(null) }
-    var unlocked by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf<Page>(Page.Overview) }
 
-    fun start(edit: Editing) {
-        editing = edit
-        unlocked = false
+    BackHandler(enabled = page != Page.Overview) {
+        page = when (val current = page) {
+            is Page.Edit -> Page.Security(current.decoy)
+            else -> Page.Overview
+        }
     }
-
-    BackHandler(enabled = editing != null) { editing = null }
 
     MaterialTheme {
         Box(modifier = Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
-            when (val current = editing) {
-                null -> Overview(
+            when (val current = page) {
+                Page.Overview -> Overview(
                     settings = settings,
-                    lastAlert = lastAlert,
                     reach = reach,
-                    onChangePin = { start(Editing.Pin) },
-                    onEditDuress = { secret -> start(Editing.Duress(secret)) },
-                    onRemoveDuress = { start(Editing.RemoveDuress) },
+                    onSecurity = { page = Page.Gate },
                     onClose = onClose,
                 )
 
-                else -> if (!unlocked) {
-                    CurrentPinPane(
-                        gate = codeGate,
-                        onUnlocked = {
-                            if (current is Editing.RemoveDuress) {
-                                onDuressChanged(null)
-                                editing = null
-                            } else {
-                                unlocked = true
-                            }
-                        },
-                    )
-                } else {
-                    Editor(current, onSecretChanged, onDuressChanged, onDone = { editing = null })
-                }
+                Page.Gate -> CurrentPinPane(
+                    gate = codeGate,
+                    onUnlocked = { result -> page = Page.Security(decoy = result == CodeGateResult.DECOY) },
+                )
+
+                // A decoy shows what a watch with no alert and no duress code would, and saves
+                // nothing, so whoever forced the duress code learns nothing from it.
+                is Page.Security -> Security(
+                    lastAlert = lastAlert.takeUnless { current.decoy },
+                    canSetDuress = settings.secret != null,
+                    duressSet = settings.duressSecret != null && !current.decoy,
+                    onChangePin = { page = Page.Edit(Editing.Pin, current.decoy) },
+                    onEditDuress = { page = Page.Edit(Editing.Duress, current.decoy) },
+                    onRemoveDuress = { onDuressChanged(null) },
+                    onBack = { page = Page.Overview },
+                )
+
+                is Page.Edit -> Editor(
+                    editing = current.editing,
+                    // In a decoy, the code the person forcing it believes is the PIN.
+                    secret = if (current.decoy) settings.duressSecret else settings.secret,
+                    onSecretChanged = { if (!current.decoy) onSecretChanged(it) },
+                    onDuressChanged = { if (!current.decoy) onDuressChanged(it) },
+                    onDone = { page = Page.Security(current.decoy) },
+                )
             }
         }
     }
@@ -95,13 +102,14 @@ fun SettingsScreen(
 
 @Composable
 private fun Editor(
-    current: Editing,
+    editing: Editing,
+    secret: DisarmSecret?,
     onSecretChanged: (DisarmSecret) -> Unit,
     onDuressChanged: (DisarmSecret?) -> Unit,
     onDone: () -> Unit,
 ) {
-    when (current) {
-        is Editing.Pin -> CodeEditor(
+    when (editing) {
+        Editing.Pin -> CodeEditor(
             flow = remember { PinSetupFlow(askForDuress = false) },
             firstCaption = "New PIN",
             onComplete = { done ->
@@ -110,29 +118,28 @@ private fun Editor(
             },
         )
 
-        is Editing.Duress -> CodeEditor(
-            flow = remember(current.secret) {
-                PinSetupFlow(existingSecret = current.secret)
-            },
+        Editing.Duress -> CodeEditor(
+            flow = remember(secret) { PinSetupFlow(existingSecret = secret) },
             firstCaption = "New duress code",
             onComplete = { done ->
                 onDuressChanged(done.duress)
                 onDone()
             },
         )
-
-        is Editing.RemoveDuress -> Unit
     }
 }
 
-private sealed interface Editing {
-    data object Pin : Editing
-    data class Duress(val secret: DisarmSecret) : Editing
-    data object RemoveDuress : Editing
+private sealed interface Page {
+    data object Overview : Page
+    data object Gate : Page
+    data class Security(val decoy: Boolean) : Page
+    data class Edit(val editing: Editing, val decoy: Boolean) : Page
 }
 
+private enum class Editing { Pin, Duress }
+
 @Composable
-private fun CurrentPinPane(gate: CodeGate, onUnlocked: () -> Unit) {
+private fun CurrentPinPane(gate: CodeGate, onUnlocked: (CodeGateResult) -> Unit) {
     var entry by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var waitSeconds by remember { mutableIntStateOf(0) }
@@ -158,10 +165,10 @@ private fun CurrentPinPane(gate: CodeGate, onUnlocked: () -> Unit) {
             if (waitSeconds == 0) {
                 entry += digit
                 if (entry.length >= PIN_LENGTH) {
-                    val opened = gate.unlock(entry, SystemClock.elapsedRealtime())
+                    val result = gate.unlock(entry, SystemClock.elapsedRealtime())
                     entry = ""
-                    wrong = !opened
-                    if (opened) onUnlocked()
+                    wrong = result == CodeGateResult.REFUSED
+                    if (!wrong) onUnlocked(result)
                 }
             }
         },
@@ -174,23 +181,11 @@ private const val MILLIS_PER_SECOND = 1_000L
 @Composable
 private fun Overview(
     settings: HalotapSettings,
-    lastAlert: AlertRecord?,
     reach: List<BreachReach.Line>,
-    onChangePin: () -> Unit,
-    onEditDuress: (DisarmSecret) -> Unit,
-    onRemoveDuress: () -> Unit,
+    onSecurity: () -> Unit,
     onClose: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text("Settings", color = Amber, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
+    SettingsColumn(title = "Settings") {
         if (settings.contacts.isNotEmpty()) {
             Text(
                 text = settings.contacts.joinToString(", ") { it.name },
@@ -219,6 +214,26 @@ private fun Overview(
             )
         }
 
+        SettingsButton(label = "Security", onClick = onSecurity)
+        SettingsButton(label = "Done", onClick = onClose)
+    }
+}
+
+/**
+ * Behind the PIN, because the last alert and the duress rows would tell whoever forced a duress
+ * disarm that it was one.
+ */
+@Composable
+private fun Security(
+    lastAlert: AlertRecord?,
+    canSetDuress: Boolean,
+    duressSet: Boolean,
+    onChangePin: () -> Unit,
+    onEditDuress: () -> Unit,
+    onRemoveDuress: () -> Unit,
+    onBack: () -> Unit,
+) {
+    SettingsColumn(title = "Security") {
         if (lastAlert != null) {
             Text(
                 text = "Last alert ${formatWhen(lastAlert.occurredAtMillis)}",
@@ -232,21 +247,36 @@ private fun Overview(
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,
             )
+        } else {
+            Text(text = "No alerts yet", color = Dim, fontSize = 10.sp, textAlign = TextAlign.Center)
         }
 
         SettingsButton(label = "Change PIN", onClick = onChangePin)
-
-        settings.secret?.let { secret ->
+        if (canSetDuress) {
             SettingsButton(
-                label = if (settings.duressSecret == null) "Set duress code" else "Change duress",
-                onClick = { onEditDuress(secret) },
+                label = if (duressSet) "Change duress" else "Set duress code",
+                onClick = onEditDuress,
             )
         }
-        if (settings.duressSecret != null) {
+        if (duressSet) {
             SettingsButton(label = "Remove duress", onClick = onRemoveDuress)
         }
+        SettingsButton(label = "Back", onClick = onBack)
+    }
+}
 
-        SettingsButton(label = "Done", onClick = onClose)
+@Composable
+private fun SettingsColumn(title: String, content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, color = Amber, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        content()
     }
 }
 

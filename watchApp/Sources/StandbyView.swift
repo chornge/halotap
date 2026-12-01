@@ -49,6 +49,8 @@ struct StandbyView: View {
     @State private var clearingAlert = false
     /// Seconds before another stand-down code will be looked at. Zero when one will.
     @State private var standDownWait = 0
+    /// Time left to resume a hold the system interrupted. Zero while the hold is unbroken.
+    @State private var interruptedFor: Int64 = 0
 
     // Drives the challenge deadline, so that waiting in silence still escalates.
     private let heartbeat = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -69,20 +71,26 @@ struct StandbyView: View {
         self.onSettingsChanged = onSettingsChanged
 
         let markerStore = UserDefaultsArmedMarkerStore(defaults: .standard)
+        let breachTokens = UserDefaultsBreachTokens(defaults: .standard)
         let newSession = Self.makeSession(secret: secret, duressSecret: duressSecret)
 
         var initial: any StandbyState = newSession.state
         if let saved = markerStore.load()?.int64Value {
+            let now = AppClock.nowMillis()
             if StandbySession.companion.isArmedMarkerUsable(
                 savedSinceMillis: saved,
-                nowMillis: AppClock.nowMillis(),
+                nowMillis: now,
                 maxAgeMillis: StandbySession.companion.MAX_RESTORE_AGE_MILLIS
             ) {
-                initial = newSession.restoreArmed(heldSinceMillis: saved)
-            } else {
-                // Rebooted or too old: drop it so it is not reconsidered on every launch.
-                markerStore.save(sinceMillis: nil)
+                initial = newSession.restoreArmed(
+                    heldSinceMillis: saved,
+                    openDeadlineMillis: breachTokens.openToken(),
+                    handledDeadlineMillis: breachTokens.handledToken(),
+                    nowMillis: now
+                )
             }
+            // Rebooted, too old, or its deadline passed: drop it so it is not reconsidered.
+            if !(initial is StandbyStateArmed) { markerStore.save(sinceMillis: nil) }
         }
 
         _session = State(initialValue: newSession)
@@ -96,6 +104,7 @@ struct StandbyView: View {
             secret: secret,
             maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
             graceMillis: UITestHooks.graceMillis,
+            interruptedGraceMillis: StandbySession.companion.DEFAULT_INTERRUPTED_GRACE_MILLIS,
             duressSecret: duressSecret,
             // Persisted so force-quitting the app does not reset the stand-down delay.
             penalties: UserDefaultsStandDownPenaltyStore(defaults: .standard)
@@ -158,7 +167,7 @@ struct StandbyView: View {
                     }
                 }
             } else {
-                holdPad(armed: state is StandbyStateArmed)
+                holdPad(armed: state is StandbyStateArmed, interruptedFor: interruptedFor)
 
                 // Only while idle: armed, the whole screen is a hold target.
                 if state is StandbyStateIdle {
@@ -190,6 +199,8 @@ struct StandbyView: View {
         .task {
             scheduler.onSessionStarted = { escalateMissedBreach() }
             escalateMissedBreach()
+            // A hold restored from before a teardown: its deadline must be live again.
+            handOverDeadline()
         }
         .sheet(isPresented: $showingSettings) {
             SettingsView(store: store, onChanged: onSettingsChanged)
@@ -201,9 +212,18 @@ struct StandbyView: View {
             state = session.state
         }
         .onReceive(heartbeat) { _ in
-            if state is StandbyStateChallenge {
-                state = session.tick(nowMillis: AppClock.nowMillis())
+            let now = AppClock.nowMillis()
+            if session.deadlineMillis() != nil {
+                state = session.tick(nowMillis: now)
             }
+            interruptedFor = session.interruptedRemainingMillis(nowMillis: now)
+        }
+        // The backstop for a teardown, such as an incoming call, that ends the gesture late.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active, isHolding else { return }
+            isHolding = false
+            state = session.interrupt(nowMillis: AppClock.nowMillis())
+            handOverDeadline()
         }
     }
 
@@ -212,15 +232,22 @@ struct StandbyView: View {
         (state as? StandbyStateBreached).map { ObjectIdentifier($0) }
     }
 
-    private func holdPad(armed: Bool) -> some View {
+    private func holdPad(armed: Bool, interruptedFor: Int64) -> some View {
         VStack(spacing: 6) {
             Text(armed ? "ON WATCH" : "HOLD")
                 .font(.system(size: 22, weight: .bold))
                 .foregroundColor(armed ? .orange : .gray)
-            Text(armed ? "Release when safe" : "Press and hold to arm")
-                .font(.system(size: 12))
-                .foregroundColor(.gray)
-                .multilineTextAlignment(.center)
+            Group {
+                if armed && interruptedFor > 0 {
+                    Text("Hold to resume\nAlert in \(Self.minutes(interruptedFor))")
+                        .foregroundColor(.red)
+                } else {
+                    Text(armed ? "Release when safe" : "Press and hold to arm")
+                        .foregroundColor(.gray)
+                }
+            }
+            .font(.system(size: 12))
+            .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
@@ -230,27 +257,27 @@ struct StandbyView: View {
                 .onChanged { _ in
                     guard !isHolding else { return }
                     isHolding = true
+                    let resuming = state is StandbyStateArmed && session.deadlineMillis() != nil
                     state = session.hold(nowMillis: AppClock.nowMillis())
                     if let armed = state as? StandbyStateArmed {
+                        if resuming {
+                            tokens.clearOpen()
+                            scheduler.standDown()
+                        }
                         markers.save(sinceMillis: KotlinLong(value: armed.heldSinceMillis))
                     }
                 }
                 .onEnded { _ in
+                    // Already handled if the scene went inactive first.
+                    guard isHolding else { return }
                     isHolding = false
                     // SwiftUI has no gesture-canceled callback. An inactive scene means the system
                     // took the screen (e.g. an incoming call) and the user has not let go.
-                    guard scenePhase == .active else { return }
-                    state = session.release(nowMillis: AppClock.nowMillis())
-
-                    // Hand the deadline to the system first, so the breach fires if the app dies.
-                    if let challenge = state as? StandbyStateChallenge {
-                        tokens.open(token: challenge.deadlineMillis)
-                        scheduler.challengeOpened(
-                            deadline: Date().addingTimeInterval(
-                                Double(challenge.deadlineMillis - AppClock.nowMillis()) / 1000
-                            )
-                        )
-                    }
+                    let now = AppClock.nowMillis()
+                    state = scenePhase == .active
+                        ? session.release(nowMillis: now)
+                        : session.interrupt(nowMillis: now)
+                    handOverDeadline()
                     // A leftover marker would re-arm the app on its next launch.
                     if !(state is StandbyStateArmed) { markers.save(sinceMillis: nil) }
                 }
@@ -380,6 +407,24 @@ struct StandbyView: View {
         guard entry.count >= pinLength else { return }
         state = session.submit(entry: entry, nowMillis: AppClock.nowMillis())
         entry = ""
+        // A wrong PIN restarts the deadline; the system must not breach at the old one.
+        handOverDeadline()
+    }
+
+    /// Hands the pending deadline to the system, so the breach fires if this app does not. Called
+    /// where the state changes rather than from an observer: the app may be on its way out.
+    private func handOverDeadline() {
+        guard let deadline = session.deadlineMillis()?.int64Value else { return }
+        tokens.open(token: deadline)
+        scheduler.challengeOpened(
+            deadline: Date().addingTimeInterval(Double(deadline - AppClock.nowMillis()) / 1000)
+        )
+    }
+
+    private static func minutes(_ millis: Int64) -> String {
+        let seconds = (millis + 999) / 1000
+        let rest = String(seconds % 60)
+        return "\(seconds / 60):" + String(repeating: "0", count: 2 - rest.count) + rest
     }
 
     /// The alert screen's keypad. A wrong code leaves the alert standing.

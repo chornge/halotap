@@ -221,7 +221,10 @@ confirm the hold screen opens. **Write down:** seconds from raising the wrist to
 **Changes:** README, "An interruption is not a release".
 
 Hold, and have someone call you. Let it ring out, or answer and hang up. **Expect:** ON WATCH
-when you return, and no challenge started behind the call.
+when you return, with "Hold to resume" and a countdown from five minutes, and no challenge
+started behind the call. Hold again: **expect** "Release when safe". Then repeat, but leave the
+watch alone for five minutes after the call. **Expect:** the alert, or with the app closed the
+breach notification.
 
 ### A11. Duress, felt rather than drawn
 
@@ -342,7 +345,9 @@ face to ON WATCH.
 
 ### W8. An incoming call mid-hold
 
-Same as A10: expect ON WATCH afterwards and no challenge behind the call.
+Same as A10: expect ON WATCH afterwards with the five-minute countdown, no challenge behind the
+call, and the alert if you do not hold again in time. Also cover the screen with your palm
+mid-hold, which turns it off: **expect** the same countdown when it comes back.
 
 ### W9. Battery over a long hold
 

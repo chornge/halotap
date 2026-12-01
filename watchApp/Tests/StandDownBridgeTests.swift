@@ -13,6 +13,7 @@ final class StandDownBridgeTests: XCTestCase {
             secret: DisarmSecret.companion.ofPin(digits: "1234"),
             maxAttempts: 2,
             graceMillis: 10_000,
+            interruptedGraceMillis: StandbySession.companion.DEFAULT_INTERRUPTED_GRACE_MILLIS,
             duressSecret: DisarmSecret.companion.ofPin(digits: "9876"),
             penalties: penalties
         )

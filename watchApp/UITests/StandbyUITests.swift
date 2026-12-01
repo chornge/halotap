@@ -38,9 +38,9 @@ final class StandbyUITests: HalotapUITestCase {
         expectTogether(["Disarmed", "Stay safe"])
         expect("HOLD")
 
-        openSettings()
-        XCTAssertFalse(
-            canReach(Self.alertOutcome, knownToSitBelowIt: "Duress code"),
+        openSecurity(with: pin)
+        XCTAssertTrue(
+            app.staticTexts["No alerts yet"].waitForExistence(timeout: timeout),
             "an ordinary disarm recorded an alert"
         )
 
@@ -52,11 +52,47 @@ final class StandbyUITests: HalotapUITestCase {
         expectTogether(["Disarmed", "Stay safe"])
         expect("HOLD")
 
-        openSettings()
+        openSecurity(with: pin)
         XCTAssertTrue(
-            canReach(Self.alertOutcome, knownToSitBelowIt: "Duress code"),
+            app.staticTexts[Self.alertOutcome].waitForExistence(timeout: timeout),
             "the duress code disarmed the watch and raised nothing"
         )
+    }
+
+    /// Whoever forced the duress code may make the wearer open Security with it too, and
+    /// "Wrong PIN", the alert or the duress code would each give the duress away.
+    func testTheDuressCodeOpensASecurityPageThatRevealsNothing() {
+        launchFreshApp(slowMotion: true)
+        completeSetup(duress: duress)
+        armAndLetGo()
+        expect("2 tries left")
+        tapKeys(duress)
+        expectTogether(["Disarmed", "Stay safe"])
+        expect("HOLD")
+
+        openSecurity(with: duress)
+
+        expect("No alerts yet")
+        XCTAssertFalse(app.staticTexts[Self.alertOutcome].exists, "the decoy showed the alert")
+        scrollTo(app.staticTexts["Not set"])
+        XCTAssertFalse(app.buttons["Remove duress code"].exists, "the decoy showed the duress code")
+    }
+
+    func testTheLastAlertIsNotOnTheFirstSettingsPage() {
+        launchFreshApp(slowMotion: true)
+        completeSetup(duress: duress)
+        armAndLetGo()
+        expect("2 tries left")
+        tapKeys(duress)
+        expect("HOLD")
+
+        openSettings()
+
+        XCTAssertFalse(
+            canReach(Self.alertOutcome, knownToSitBelowIt: "Debug"),
+            "the alert record is readable without the PIN"
+        )
+        XCTAssertFalse(app.staticTexts["Duress code"].exists, "the duress code is mentioned without the PIN")
     }
 
     func testRunningOutOfAttemptsRaisesTheAlertAndOffersAWayBack() {
@@ -82,15 +118,14 @@ final class StandbyUITests: HalotapUITestCase {
         launchFreshApp(slowMotion: true)
         completeSetup(duress: nil)
 
-        openSettings()
+        openSecurity(with: pin)
         scrollTo(app.buttons["Change PIN"])
         app.buttons["Change PIN"].tap()
-        expect("Current PIN")
-        tapKeys(pin)
         expect("New PIN")
         tapKeys(newPin)
         expect("Enter it again")
         tapKeys(newPin)
+        closeSheet(revealing: app.buttons["Security"])
         closeSettings()
 
         armAndLetGo()
@@ -110,6 +145,33 @@ final class StandbyUITests: HalotapUITestCase {
             XCUIDevice.shared.rotateDigitalCrown(delta: 0.5)
         }
         XCTAssertTrue(element.exists, "never scrolled to \(element)")
+    }
+
+    private func openSecurity(with code: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings(file: file, line: line)
+        scrollTo(app.buttons["Security"])
+        app.buttons["Security"].tap()
+        expect("Current PIN", file: file, line: line)
+        tapKeys(code, file: file, line: line)
+        expect("Last alert", file: file, line: line)
+    }
+
+    /// The top sheet's close button: the covered sheet's is still in the tree, first.
+    private func closeSheet(revealing below: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let closes = app.buttons.matching(identifier: "close-sheet")
+        XCTAssertTrue(
+            closes.element(boundBy: 1).waitForExistence(timeout: timeout),
+            "no way out of the sheet",
+            file: file,
+            line: line
+        )
+        closes.allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(
+            below.waitForExistence(timeout: timeout),
+            "the sheet did not close",
+            file: file,
+            line: line
+        )
     }
 
     private func closeSettings(file: StaticString = #filePath, line: UInt = #line) {

@@ -53,17 +53,23 @@ The **duress code** is an optional second code, for when someone is making you d
 instead of the PIN, it shows exactly the same Disarmed screen and returns to `Idle`, while the
 alert goes out with a warning that you are being forced. On Apple Watch the alert skips the
 call to your first contact whenever an alert channel is set, because the call would show on the
-screen; see [Open decisions](#open-decisions).
+screen; see [Open decisions](#open-decisions). Settings keep the last alert and the duress code
+under Security, behind the PIN. The duress code opens Security too, as a decoy that shows no
+alert and no duress code and saves nothing, because "Wrong PIN" would give the duress away.
 
 If the watch dies while on watch, no alert is sent: nothing runs on a powered-off device. On
 Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
 watching rather than letting you assume it had you covered. Apple Watch does neither yet.
 
 An interruption is not a release. If the screen is taken, by an incoming call or a wrist
-dropping, the session stays armed rather than starting a challenge nobody can see; once you are
-back, a tap releases normally. Even a call that tears the app down leaves you on watch, because
-the armed moment is persisted. That marker is dropped after an hour or a reboot, so a walk that
-ended days ago cannot arm the app behind your back.
+dropping, the session stays armed rather than starting a challenge nobody can see. It is not a
+hold either: an interrupted hold stays on watch for five minutes, long enough for most calls,
+and the screen counts them down. Hold again to carry on, or let go and enter your PIN as usual;
+otherwise the alert goes out, so covering the screen cannot end a walk's protection. The
+deadline is handed to the system at once, so it holds even if a call tears the app down, and a
+relaunch comes back on watch with the same deadline, because the armed moment is persisted. That
+marker is dropped after an hour or a reboot, so a walk that ended days ago cannot arm the app
+behind your back.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself: `WKApplication` exposes no such call, and Apple's guidelines tell apps never
@@ -244,9 +250,9 @@ flow instead of arming: a compiled-in fallback is exactly the thing that ends up
 
 - **On the watch**, first run asks for a PIN twice, since a PIN mistyped once during setup is
   one the user cannot enter under pressure later. It then offers the optional duress code, which
-  Settings can also add, change or remove later. Changing or removing either code asks for the
-  current PIN first, so someone holding the unlocked watch cannot swap in codes of their own
-  before the next walk.
+  Settings can also add, change or remove later, under Security. Security asks for the current
+  PIN first, so someone holding the unlocked watch cannot swap in codes of their own before the
+  next walk.
 - **On an Android phone** (`androidApp`), for Wear OS: choose emergency contacts, write the
   alert message, and set an optional alert channel. Wear OS has no contact picker and no
   sensible way to type a sentence. The app uses the system picker rather than `READ_CONTACTS`,
@@ -333,13 +339,15 @@ and the claim each answer would change, in
   `BreachScheduler.scheduledSessionsAvailable` can never return true. It is dead code today,
   so nothing depends on the answer yet.
 - **The UI tests cover only part of the app.** Both watches drive their real screens in UI
-  tests: setup, arming, the challenge, duress, the alert and the way back out. Wear OS's
-  settings screen is tested for what a breach will do, the current-PIN gate, its wait and the
-  way back. The Apple Watch's settings are tested only for changing the PIN; its editors for
-  contacts and the alert message have no UI tests yet. The Android phone app's setup screen is
-  tested for its warning, contacts, message preview, alert channel and texting permission, and
-  the iPhone app's channel screen for refusing an invalid channel and keeping a saved one. The
-  message's own rules are covered in `:sharedLogic`.
+  tests: setup, arming, the challenge, duress, the alert and the way back out. An interrupted
+  hold is UI-tested on Wear OS only; on Apple Watch only the shared rules for it are tested.
+  Wear OS's settings screen is tested for what a breach will do, the PIN gate to Security, its
+  decoy, its wait and the way back. The Apple Watch's settings are tested for changing the PIN
+  and for Security's decoy; its editors for contacts and the alert message have no UI tests
+  yet. The Android phone app's setup screen is tested for its warning, contacts, message
+  preview, alert channel and texting permission, and the iPhone app's channel screen for
+  refusing an invalid channel and keeping a saved one. The message's own rules are covered in
+  `:sharedLogic`.
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
 - **Launching fast is done; a Wear OS watch-face complication is not.** Wear OS has a tile one

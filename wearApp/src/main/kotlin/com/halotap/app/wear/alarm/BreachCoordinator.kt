@@ -26,6 +26,10 @@ class BreachCoordinator(private val context: Context) : Breaches {
         alarms.schedule(deadlineElapsedRealtime, BreachReason.DEADLINE_PASSED)
     }
 
+    override fun openDeadline(): Long = tokens.openToken()
+
+    override fun handledDeadline(): Long = tokens.handledToken()
+
     /**
      * Cancels only this challenge's escalation, which exists only if its alarm raced an in-time
      * disarm. An earlier breach may still be sending, and a later disarm must not recall it.
