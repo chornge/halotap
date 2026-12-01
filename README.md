@@ -123,9 +123,9 @@ make test-device    # Wear, shared and kmpeer tests on a connected watch or emul
 The Android phone app has no install target: `./gradlew :androidApp:installDebug` puts it on a
 connected phone or emulator.
 
-The Apple targets that depend on the host architecture (which Kotlin/Native target the tests run
-on, which arch xcodebuild gets) are derived from `uname -m`. The emulator images default to
-x86_64, so on Apple Silicon pass `arm64-v8a` images as `WEAR_IMAGE` and `PHONE_IMAGE`.
+Targets that depend on the host architecture (which Kotlin/Native target the tests run on,
+which arch xcodebuild gets, which emulator images are installed) are derived from `uname -m`, so
+the same commands work unchanged on Apple Silicon.
 
 The watch and iPhone apps build `sharedLogic` themselves: a pre-build script picks the Kotlin
 target for the SDK and architecture being built, links it, and stages it where

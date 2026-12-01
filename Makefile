@@ -17,14 +17,17 @@ EMULATOR    := $(ANDROID_SDK)/emulator/emulator
 AVDMANAGER  := $(ANDROID_SDK)/cmdline-tools/latest/bin/avdmanager
 SDKMANAGER  := $(ANDROID_SDK)/cmdline-tools/latest/bin/sdkmanager
 
+# Emulators run system images of the host's architecture.
+ANDROID_ABI := $(if $(filter arm64 aarch64,$(UNAME_M)),arm64-v8a,x86_64)
+
 AVD_NAME    ?= Halotap_Wear
-WEAR_IMAGE  ?= system-images;android-34;android-wear;x86_64
+WEAR_IMAGE  ?= system-images;android-34;android-wear;$(ANDROID_ABI)
 WEAR_DEVICE ?= wearos_large_round
 
 # A phone to pair with the Wear AVD. Pairing needs the Pixel Watch app, which only the Play
 # Store provides, so the image must be a Play one.
 PHONE_AVD_NAME ?= Halotap_Phone
-PHONE_IMAGE    ?= system-images;android-34;google_apis_playstore;x86_64
+PHONE_IMAGE    ?= system-images;android-34;google_apis_playstore;$(ANDROID_ABI)
 PHONE_DEVICE   ?= pixel_6
 
 # applicationId and namespace differ, so the activity cannot be shortened to ".MainActivity".
@@ -58,17 +61,17 @@ XCODEBUILD := xcodebuild -project watchApp.xcodeproj -scheme $(WATCH_TARGET) \
 	watch-project watch-build watch-build-device phone-build phone-build-device pair-check \
 	phone-launch-check testflight \
 	kmpeer-sample-android kmpeer-sample-wear-check kmpeer-sample-apple kmpeer-sample-check \
-	clean sanity
+	clean sanity demo
 
 help:
 	@echo "Halotap targets"
 	@echo ""
 	@echo "  Shared logic"
-	@echo "    test                Run the shared tests on this host ($(KN_TEST_TARGET)) and the JVM"
+	@echo "    test                Shared and kmpeer tests on this host's simulators and the JVM"
 	@echo "    test-shared         Shared tests on the watchOS simulator only"
 	@echo "    test-android        Shared tests on the JVM only"
 	@echo "    test-kmpeer         kmpeer's tests on the iOS and watchOS simulators and the JVM"
-	@echo "    test-device         Wear unit and UI tests on a connected watch"
+	@echo "    test-device         Wear, shared and kmpeer tests on a connected watch or emulator"
 	@echo ""
 	@echo "  Wear OS"
 	@echo "    wear-avd            Install the Wear system image and create the '$(AVD_NAME)' AVD"
@@ -170,7 +173,7 @@ android-build:
 
 lint:
 	./gradlew detekt
-	./gradlew :wearApp:lintDebug
+	./gradlew :wearApp:lintDebug :androidApp:lintDebug
 
 # Regenerated only when an input changes: regenerating can make the next -showdestinations
 # find no simulators. Directories are prerequisites so adding or removing a file regenerates;

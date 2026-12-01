@@ -148,7 +148,7 @@ Each of these is a silent failure, and most only show up between two real device
 - **iOS requires delegate methods watchOS does not have**, so one delegate cannot serve both.
 - **WCSession holds its delegate weakly.** Lose the reference and delivery stops, silently.
 - **Swift cannot catch an undeclared Kotlin exception** from a `suspend` function; it crashes.
-  Every `suspend` call is annotated with `@Throws`.
+  Every call that can throw is annotated with `@Throws`.
 
 The property-list traps are pinned by tests that round-trip payloads through a binary property
 list, and the number types WatchConnectivity hands back by tests that build them directly

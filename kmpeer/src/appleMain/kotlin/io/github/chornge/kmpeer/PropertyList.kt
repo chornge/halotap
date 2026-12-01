@@ -26,6 +26,7 @@ import platform.Foundation.dictionaryWithDictionary
  * loses its CoreFoundation Boolean type, so `true` is written as the integer 1.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+@Throws(IllegalArgumentException::class, IllegalStateException::class)
 fun Map<String, Any?>.toPropertyList(): Map<Any?, *> = memScoped {
     val json = Portable.outgoing(this@toPropertyList).toJson()
     val data = NSString.create(string = json).dataUsingEncoding(NSUTF8StringEncoding)
