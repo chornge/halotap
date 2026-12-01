@@ -286,11 +286,13 @@ jobs:
             exit 1
           fi
 
+      # On these runners the watch's first sync of the iPhone's apps took 3 to 18 minutes on new
+      # pairs, and one pair had not finished after 25.
       - name: Settings cross between paired iPhone and watch simulators
-        run: make pair-check PAIR_NEW=1 PAIR_CHECK_TIMEOUT=600
+        run: make pair-check PAIR_NEW=1 PAIR_CHECK_TIMEOUT=600 PAIR_CHECK_SETTLE_TIMEOUT=1500
 
       - name: kmpeer's sample between paired iPhone and watch simulators
-        run: make kmpeer-sample-check PAIR_CHECK_TIMEOUT=600
+        run: make kmpeer-sample-check PAIR_CHECK_TIMEOUT=600 PAIR_CHECK_SETTLE_TIMEOUT=1500
 
       # After the symbol check, which expects Debug binaries. Release because that is what
       # TestFlight ships, and build 2041 crashed at launch on an iPhone with no paired watch.

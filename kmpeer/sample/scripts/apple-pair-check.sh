@@ -11,6 +11,7 @@ WATCH_APP=$PHONE_APP/Watch/KmpeerSampleWatch.app
 PHONE_ID=io.github.chornge.kmpeer.sample
 WATCH_ID=io.github.chornge.kmpeer.sample.watch
 TIMEOUT=${PAIR_CHECK_TIMEOUT:-300}
+SETTLE_TIMEOUT=${PAIR_CHECK_SETTLE_TIMEOUT:-600}
 PAIRS=3
 SIMS=$HOME/Library/Developer/CoreSimulator/Devices
 CREATED=
@@ -119,7 +120,7 @@ install_apps() {
   xcrun simctl bootstatus "$WATCH" -b >/dev/null
   xcrun simctl install "$PHONE" "$PHONE_APP"
   xcrun simctl install "$WATCH" "$WATCH_APP"
-  deadline=$((SECONDS + TIMEOUT)) retry=$((SECONDS + 60))
+  deadline=$((SECONDS + SETTLE_TIMEOUT)) retry=$((SECONDS + 60))
   until settled; do
     [ "$SECONDS" -lt "$deadline" ] || return 1
     if [ "$SECONDS" -ge "$retry" ]; then
@@ -139,16 +140,16 @@ install_apps() {
   echo "ok:   each side records the other's app as installed"
 }
 
-# A CI pair once went 20 minutes without settling, so a stuck pair is replaced, not waited on.
+# On a CI runner a first sync can stall for good, so a pair that has not settled is replaced.
 for pair in $(seq "$PAIRS"); do
   new_pair
   install_apps && break
   [ "$pair" -lt "$PAIRS" ] || {
-    echo "FAIL: on the last of $PAIRS new pairs, $(unsettled) within ${TIMEOUT}s" >&2
+    echo "FAIL: on the last of $PAIRS new pairs, $(unsettled) within ${SETTLE_TIMEOUT}s" >&2
     explain
     exit 1
   }
-  echo "note: $(unsettled) within ${TIMEOUT}s; starting over with a new pair"
+  echo "note: $(unsettled) within ${SETTLE_TIMEOUT}s; starting over with a new pair"
   discard_pair
 done
 
