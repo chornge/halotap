@@ -25,6 +25,14 @@ refuses a tag that disagrees with the catalog.
   alert and no duress code and saves nothing, since "Wrong PIN" would give the duress away;
   changing the PIN with the duress code used to say exactly that
 
+### Fixed
+
+- **A wrong PIN on Apple Watch could raise a false alarm.** A wrong code restarts the ten
+  seconds, but the system wake-up and notification stayed set for the old deadline. With
+  Halotap as the default responder, the wake-up came at the old deadline and alerted contacts
+  while the second try was being typed. Every new deadline is now handed to the system, and the
+  wake-up it replaces is canceled
+
 ## [0.4.2] - 2026-11-30
 
 Fixes for three bugs an audit of the docs turned up. The Wear OS webhook and Twilio channel

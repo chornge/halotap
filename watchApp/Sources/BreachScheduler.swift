@@ -60,6 +60,8 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
     }
 
     private func scheduleSession(at deadline: Date) {
+        // A deadline that moved, after a wrong PIN, must not relaunch the app at its old time.
+        self.session?.invalidate()
         let session = WKExtendedRuntimeSession()
         session.delegate = self
         // Without default-responder approval this fails via the delegate, not by throwing;
@@ -104,7 +106,8 @@ final class BreachScheduler: NSObject, WKExtendedRuntimeSessionDelegate {
         didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason,
         error: Error?
     ) {
-        self.session = nil
+        // A replaced session reports in after its successor is already scheduled.
+        if self.session === session { self.session = nil }
     }
 
     private static let notificationID = "halotap.breach"

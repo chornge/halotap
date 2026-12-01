@@ -407,6 +407,8 @@ struct StandbyView: View {
         guard entry.count >= pinLength else { return }
         state = session.submit(entry: entry, nowMillis: AppClock.nowMillis())
         entry = ""
+        // A wrong PIN restarts the deadline; the system must not breach at the old one.
+        handOverDeadline()
     }
 
     /// Hands the pending deadline to the system, so the breach fires if this app does not. Called
