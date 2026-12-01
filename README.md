@@ -9,8 +9,8 @@
 # Halotap
 
 A personal-safety app for your wrist. Hold the screen while you walk to your car, and let go
-when you get there. The watch then asks for your PIN or pattern, and if it does not get the
-right one in time, it alerts your contacts.
+when you get there. The watch then asks for your PIN, and if it does not get the right one in
+time, it alerts your contacts.
 
 <p align="center">
   <img src="docs/demo.gif" width="754"
@@ -19,10 +19,21 @@ right one in time, it alerts your contacts.
 
 > **Status: pre-1.0.** Both watches work end to end: set a PIN on the watch itself, add
 > emergency contacts, and a breach alerts them. On Wear OS the alert survives the app being
-> killed, because an exact alarm hands the sending to a worker. On Apple Watch a breach is
-> guaranteed to be **noticed** but not necessarily **sent** — watchOS has no equivalent of
-> `AlarmManager`, and that gap cannot be closed. See [Open decisions](#open-decisions) and
+> killed, because a system alarm hands the sending to a background worker. On Apple Watch a
+> breach is guaranteed to be **noticed** but not necessarily **sent**: watchOS has no equivalent
+> of `AlarmManager`, and that gap cannot be closed. See [Open decisions](#open-decisions) and
 > [SECURITY.md](SECURITY.md).
+
+## Try it
+
+- **Wear OS** (Wear OS 3 or later, with an Android 7 or later phone): each
+  [release](https://github.com/chornge/halotap/releases/latest) has two APKs. Install
+  `halotap-phone-<version>.apk` on the phone, which is where contacts, the alert message and the
+  alert channel are set. The watch has no browser, so install `halotap-wear-<version>.apk` from
+  a computer: turn on wireless debugging on the watch, then `adb pair`, `adb connect` and
+  `adb install`.
+- **Apple Watch**: there is no public build yet. TestFlight builds go to internal testers only,
+  so build it from source; see [Building](#building).
 
 ## How it behaves
 
@@ -32,26 +43,31 @@ right one in time, it alerts your contacts.
 | `Armed` | Finger down. This is the walk. |
 | `Challenge` | You let go. The secret is owed: two tries, ten seconds each, with a bar draining so you can see how long is left. |
 | `Disarmed` | Correct code. Confirms, then returns to `Idle`, ready for the next walk. |
-| `Breached` | Wrong twice, or the deadline passed. Carries the reason; escalates. |
+| `Breached` | Wrong twice, the deadline passed, or the duress code was entered. Carries the reason; escalates. |
 
 Silence counts as a breach on purpose: if the watch is taken or dropped, nobody has to guess
 wrong for the alarm to matter. A wrong first entry restarts the ten seconds, because fumbling it
 is exactly what someone rattled would do.
 
-If the watch dies while on watch, no alert is sent — nothing runs on a powered-off device.
-Halotap warns below 15% battery and, on the next boot, tells you it stopped watching rather
-than letting you assume it had you covered.
+The **duress code** is an optional second code, for when someone is making you disarm. Entered
+instead of the PIN, it shows exactly the same Disarmed screen and returns to `Idle`, while the
+alert goes out with a warning that you are being forced. On Apple Watch that alert also dials
+your first contact, and the call shows on the screen; see [Open decisions](#open-decisions).
 
-An interruption is not a release. If the screen is taken — an incoming call, a wrist dropping —
-the session stays armed rather than starting a challenge nobody can see; once you are back, a
-tap releases normally. Even a call that tears the app down leaves you on watch, because the
-armed moment is persisted. That marker is dropped after an hour or a reboot, so a walk that
+If the watch dies while on watch, no alert is sent: nothing runs on a powered-off device. On
+Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
+watching rather than letting you assume it had you covered. Apple Watch does neither yet.
+
+An interruption is not a release. If the screen is taken, by an incoming call or a wrist
+dropping, the session stays armed rather than starting a challenge nobody can see; once you are
+back, a tap releases normally. Even a call that tears the app down leaves you on watch, because
+the armed moment is persisted. That marker is dropped after an hour or a reboot, so a walk that
 ended days ago cannot arm the app behind your back.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
-terminate itself — `WKApplication` exposes no such call and `exit()` is forbidden by the HIG —
-so both platforms return to `Idle` instead. Identical behavior is worth more than Android's
-ability to finish its own task.
+terminate itself: `WKApplication` exposes no such call, and Apple's guidelines tell apps never
+to quit themselves. So both platforms return to `Idle` instead. Identical behavior is worth more
+than Android's ability to finish its own task.
 
 ## Layout
 
@@ -61,30 +77,33 @@ kmpeer/        Kotlin Multiplatform. Phone<->watch sync: Data Layer and WatchCon
 wearApp/       Wear OS app (Compose for Wear OS).
 watchApp/      Apple Watch app (SwiftUI), and the Xcode project for both Apple apps,
                generated by xcodegen from project.yml.
-androidApp/    Phone companion: where Wear OS gets its contacts, endpoint and message.
-iosApp/        iPhone companion: where Apple Watch gets its endpoint, and nothing else.
+androidApp/    Android phone companion for Wear OS: contacts, alert message and alert
+               channel, and texting for a watch that cannot text.
+iosApp/        iPhone companion for Apple Watch: the alert channel, and nothing else.
 ```
 
 The two phone apps are deliberately not alike. Wear OS cannot pick contacts or take a sentence
-on the watch, so its phone owns contacts, the alert message and the endpoint. Apple Watch can
-do the first two itself, so its iPhone app owns only the endpoint -- the one thing nobody can
-type on a watch -- and the watch keeps everything else. Each field has exactly one writer either
-way, which is the rule the duress code taught (see [Setup](#setup)). The Apple Watch app
+on the watch, so its phone owns contacts, the alert message and the alert channel. Apple Watch
+can do the first two itself, so its iPhone app owns only the alert channel, the one thing nobody
+can type on a watch, and the watch keeps everything else. Each field has exactly one writer
+either way, which is the rule the duress code taught (see [Setup](#setup)). The Apple Watch app
 still installs and runs with no iPhone app at all. There is no shared-UI module.
 
-**[kmpeer](kmpeer/README.md)** carries the settings on both platforms -- one Kotlin API over
+**[kmpeer](kmpeer/README.md)** carries the settings on both platforms: one Kotlin API over
 the Wearable Data Layer and WatchConnectivity, with the Apple side written in Kotlin/Native. It
 lives here until it has proven itself on real paired hardware and imports nothing from Halotap,
 so it can be extracted into its own library as a move rather than a rewrite.
 
 **Why the UI is not shared.** Compose Multiplatform cannot render on watchOS. So `sharedLogic`
-holds everything that matters — arming, timing, secret verification — while Wear OS uses
+holds everything that matters (arming, timing, secret verification), while Wear OS uses
 `androidx.wear.compose` and Apple Watch uses SwiftUI. Each watch draws; neither decides.
 
 ## Building
 
-Requires JDK 17+, the Android SDK, and for the Apple Watch, Xcode plus
-[xcodegen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+Requires macOS with Xcode and its iOS and watchOS simulator runtimes, even for `make test`,
+which runs the shared and kmpeer tests on Apple simulators. Also JDK 17+, the Android SDK with
+its command-line tools, and [xcodegen](https://github.com/yonaskolb/XcodeGen)
+(`brew install xcodegen`).
 
 `make help` lists everything. The usual loop:
 
@@ -98,40 +117,44 @@ make test-watch     # watch unit and UI tests on the watch simulator
 make phone-build    # the iPhone app, with the watch app inside it
 make pair-check     # iPhone -> watch over WatchConnectivity, on paired simulators
 make wear-pair-check # phone -> watch over the Data Layer, on paired emulators (see below)
-make test-device    # Wear unit and UI tests on a connected watch or emulator
+make test-device    # Wear, shared and kmpeer tests on a connected watch or emulator
 ```
 
-Targets that depend on the host architecture — which Kotlin/Native target the tests run on,
-which arch xcodebuild gets — are derived from `uname -m`, so the same commands work unchanged
-on Apple Silicon.
+The Android phone app has no install target: `./gradlew :androidApp:installDebug` puts it on a
+connected phone or emulator.
 
-The watch app builds `sharedLogic` itself: a pre-build script picks the Kotlin target matching
-the destination, links that one slice, and stages it where `FRAMEWORK_SEARCH_PATHS` expects it.
+The Apple targets that depend on the host architecture (which Kotlin/Native target the tests run
+on, which arch xcodebuild gets) are derived from `uname -m`. The emulator images default to
+x86_64, so on Apple Silicon pass `arm64-v8a` images as `WEAR_IMAGE` and `PHONE_IMAGE`.
+
+The watch and iPhone apps build `sharedLogic` themselves: a pre-build script picks the Kotlin
+target for the SDK and architecture being built, links it, and stages it where
+`FRAMEWORK_SEARCH_PATHS` expects it.
 Nothing to run by hand. Building from Xcode.app may need `JAVA_HOME` set, since Xcode does not
 inherit a shell profile.
 
-The watch targets need a simulator runtime matching Xcode's watchOS SDK. Without it every
+The Apple targets need simulator runtimes matching Xcode's SDKs. Without them every
 `xcodebuild` invocation fails with "Found no destinations":
 
 ```bash
 xcodebuild -downloadPlatform watchOS
+xcodebuild -downloadPlatform iOS
 ```
 
-Watch builds are signed ad-hoc rather than with signing disabled. Disabling it strips
+Simulator builds are signed ad-hoc rather than with signing disabled. Disabling it strips
 entitlements, and with no keychain access group every settings save fails silently with
-`errSecMissingEntitlement` — the app appears to finish setup and reopens unconfigured.
+`errSecMissingEntitlement`: the app appears to finish setup and reopens unconfigured.
 
 ### On Intel Macs
 
-The Apple Watch side works here but is on borrowed time. Kotlin/Native has deprecated the
-`macos_x64` host and the `watchosX64` target, and Apple Watch simulators need a runtime matching
-your Xcode. Wear OS is unaffected and always will be. CI on Apple Silicon runners is a reasonable
-stopgap; see [Open decisions](#open-decisions).
+The Apple side works here but is on borrowed time: Kotlin/Native has deprecated the `macos_x64`
+host and the `watchosX64` target. Wear OS is unaffected. CI already builds and tests the Apple
+side on Apple Silicon runners.
 
 ## Escalation
 
 A breach runs every configured channel through `Escalator`. The platform's own channel is
-always registered and a user-supplied one is **added, never substituted** — a mistyped webhook
+always registered and a user-supplied one is **added, never substituted**: a mistyped webhook
 should cost a redundant alert, not the alarm. A channel that throws is recorded as a failure
 and the rest still run.
 
@@ -140,9 +163,9 @@ and the rest still run.
 | Wear OS | SMS to every contact, no tap: from the watch's own radio, or through the phone | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
 | Apple Watch | Calls the first contact | watchOS ships no `MessageUI`, so it **cannot** text at all |
 
-Most Wear OS watches have no radio, and an LTE one without an active line, or without the SMS
-permission, cannot text either. Such a watch hands the breach to its phone over the Data Layer,
-and the phone texts the contacts from its own radio. That works whenever the phone is in
+Most Wear OS watches have no cellular radio, and an LTE one without an active line, or without
+the SMS permission, cannot text either. Such a watch hands the breach to its phone over the Data
+Layer, and the phone texts the contacts from its own radio. That works whenever the phone is in
 Bluetooth range, or both are online, because the Data Layer also relays through Google's
 servers. A handover that arrives late is still texted, with the time the alert was raised added.
 The phone then reports back, so the watch's alert screen and its last-alert record say whether
@@ -151,9 +174,27 @@ The watch's settings say which way a breach will go, or warn when it can reach n
 contacts, or a watch that cannot text with a phone not allowed to.
 
 The Apple Watch asymmetry is not an oversight. `MFMessageComposeViewController` is iOS-only, and
-even there it needs a human to tap Send — useless at the moment someone cannot act. Dialing is
-the only alarm watchOS raises without a server, and it reaches one person, which is why
-configuring a bring-your-own channel matters much more on Apple Watch.
+even there it needs a human to tap Send, which is useless at the moment someone cannot act.
+Dialing is the only alarm watchOS raises without a server, and it reaches one person, which is
+why configuring a bring-your-own channel matters much more on Apple Watch.
+
+**Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
+credentials. Twilio texts every contact; a webhook receives the breach and the contact list, and
+reaching them is up to the server behind it. Unconfigured, it reports `NotConfigured`, which is
+treated as a non-event rather than a failure. It is written against a small `HttpPoster`
+interface, so `:sharedLogic` still has **no third-party dependencies at all**, which is worth
+something in an app asked to carry an emergency path.
+
+> **On Apple Watch it is set in the iPhone app.** Typing an HTTPS URL or a Twilio token on a
+> watch is not reasonable, so the iPhone app has one screen for exactly this, sends it over
+> WatchConnectivity, and the watch writes it into the same Keychain the breach path reads; the
+> watch's settings show which channel it holds. WatchConnectivity only reports a send accepted,
+> so the watch confirms each channel back, and the iPhone shows "On your Apple Watch" once it
+> has. Without it (no iPhone, or never set up), an Apple Watch breach dials one person and that
+> is all, reported `Unconfirmed` because `openSystemURL` reports nothing back. On Wear OS the
+> phone companion sets it, and it reaches everyone alongside the SMS. Proven between paired
+> simulators (`make pair-check`); not yet on real paired hardware, see
+> [Open decisions](#open-decisions).
 
 ### What the contacts are told
 
@@ -163,10 +204,13 @@ only option, so the message is yours to write. The useful parts are the ones the
 know: who to call first, which way the walk home goes, what name the reader will recognize.
 
 Written on the phone, where there is a keyboard, and pushed to Wear OS along with the contacts.
-Apple Watch edits its own copy in its settings screen by dictation; its iPhone app deliberately
-does not touch it, so the watch stays its only writer.
+Apple Watch edits its own copy in its settings screen; its iPhone app deliberately does not
+touch it, so the watch stays its only writer.
 Leave it empty and the built-in wording is used, which also means improving that default still
-reaches everyone who never wrote their own. Capped at 280 characters, or two SMS segments.
+reaches everyone who never wrote their own. Your own text is capped at 280 characters, which
+fits in two SMS parts unless it uses emoji or letters outside the basic SMS alphabet, which need
+more. A duress alert adds its warning, and with it a third part. Phones join the parts back into
+one message.
 
 **A duress breach always carries its warning, whatever you wrote.** "They are being forced to
 disarm and cannot speak freely" is not a description of the alarm, it is an instruction to the
@@ -175,8 +219,8 @@ editors preview the finished text for every reason before it can be saved.
 
 ### Getting to it quickly
 
-An app nobody can open in time is not a safety app. Both watches now have a way in from the
-face itself: a tile on Wear OS, one swipe across, and a WidgetKit complication on Apple Watch,
+An app nobody can open in time is not a safety app. Both watches have a way in from the face
+itself: a tile on Wear OS, one swipe across, and a WidgetKit complication on Apple Watch,
 one tap. Tapping either opens the hold screen.
 
 **Neither shows whether the watch is armed, on purpose.** It would be the most useful thing on
@@ -191,84 +235,81 @@ This also removes a reason to leave the app sitting open, which on Wear OS means
 `FLAG_KEEP_SCREEN_ON` draining the battery for the length of a walk, on an app whose documented
 failure is that a dead watch sends nothing.
 
-**Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
-credentials and reaches everyone. Unconfigured, it reports `NotConfigured`, which is treated as
-a non-event rather than a failure. It is written against a small `HttpPoster` interface, so
-`:sharedLogic` still has **no third-party dependencies at all** — worth something in an app
-asked to carry an emergency path.
-
-> **On Apple Watch it is set in the iPhone app.** Typing an HTTPS URL or a Twilio token on a
-> watch is not reasonable, so the iPhone app has one screen for exactly this, sends it over
-> WatchConnectivity, and the watch writes it into the same Keychain the breach path reads; the
-> watch's settings show which channel it holds. WatchConnectivity only reports a send accepted,
-> so the watch confirms each channel back, and the iPhone shows "On your Apple Watch" once it
-> has. Without it -- no iPhone, or never set up -- an
-> Apple Watch breach dials one person and that is all, reported `Unconfirmed` because
-> `openSystemURL` reports nothing back. On Wear OS the phone companion sets it, and it reaches
-> everyone alongside the SMS. Proven between paired simulators (`make pair-check`); not yet on
-> real paired hardware, see [Open decisions](#open-decisions).
-
 ## Setup
 
 There is **no default PIN**. A fresh install is unconfigured, and the watch routes to its setup
-flow instead of arming — a compiled-in fallback is exactly the thing that ends up shipping.
+flow instead of arming: a compiled-in fallback is exactly the thing that ends up shipping.
 
-- **On the watch**, first run asks for a PIN twice. A PIN mistyped once during setup is one the
-  user cannot enter under pressure later, and the only way out of that would be clearing app
-  data. The optional duress code is set here too, from Settings. Changing either code later
-  asks for the current PIN first, so someone holding the unlocked watch cannot swap in codes of
-  their own before the next walk.
-- **On the phone** (`androidApp`), choose emergency contacts and an optional alert endpoint.
-  This lives on the phone because neither watch can do it: Wear OS has no contact picker and
-  watchOS ships no `ContactsUI`. It uses the system picker rather than `READ_CONTACTS`, so the
-  app never holds a permission over the whole address book. It also asks to send texts, for a
+- **On the watch**, first run asks for a PIN twice, since a PIN mistyped once during setup is
+  one the user cannot enter under pressure later. It then offers the optional duress code, which
+  Settings can also add, change or remove later. Changing or removing either code asks for the
+  current PIN first, so someone holding the unlocked watch cannot swap in codes of their own
+  before the next walk.
+- **On an Android phone** (`androidApp`), for Wear OS: choose emergency contacts, write the
+  alert message, and set an optional alert channel. Wear OS has no contact picker and no
+  sensible way to type a sentence. The app uses the system picker rather than `READ_CONTACTS`,
+  so it never holds a permission over the whole address book. It also asks to send texts, for a
   watch that cannot send its own.
+- **For Apple Watch**, contacts are chosen on the watch itself, from the Contacts it is allowed
+  to read, and the alert message is written there too. The iPhone app (`iosApp`) sets only the
+  alert channel.
 
 **Neither code is synced.** The watch checks the PIN and the duress code, and no other device
 has any use for either, so neither leaves the watch it was set on. The duress code used to
-travel from the phone, which gave one field two writers with no way to order them — and the
+travel from the phone, which gave one field two writers with no way to order them, and the
 watch always lost, because every phone push rewrote the field from the phone's copy. A duress
 code set on the watch was silently deleted the next time the user added a contact. Each watch
-now owns it outright, which is also what Apple Watch always did, having no phone companion at
-all.
+now owns it outright, which is what Apple Watch always did; its iPhone app never touches either
+code.
 
 Settings are stored through `SettingsStore`. On Android every value is encrypted with
 AES-GCM under a non-exportable Android Keystore key, so the PIN and contacts are ciphertext at
 rest, and each value is bound to the slot it belongs in so the ciphertexts cannot be swapped
 for one another. Clearing app data destroys the key and returns the app to unconfigured, which
-is the right failure: better to re-run setup than to arm with a PIN nobody remembers setting.
+is the right failure: better to re-run setup than to arm with a PIN nobody remembers setting. On
+Apple Watch, settings are Keychain items that never leave the watch
+(`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), encrypted by the system Keychain rather
+than by the app.
 
 ## Open decisions
 
 Several of these can only be settled on a real watch. Those questions are collected, with steps
-and the claim each answer would change, in [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
+and the claim each answer would change, in
+[docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
-- **Neither sync transport has been exercised on paired hardware.** Both have been between
-  paired emulators. `make wear-pair-check` sends settings from a phone emulator over the real
-  Data Layer to a Wear emulator whose app is closed, then sends again while the watch is
-  unreachable and confirms the change arrives once it is back. `make pair-check` sends the
-  iPhone's channel to a paired watch simulator, where it is applied and survives a relaunch.
+- **Neither sync transport has been exercised on paired hardware.** Both have been, between
+  paired emulators and simulators. `make wear-pair-check` sends settings from a phone emulator
+  over the real Data Layer to a Wear emulator whose app is closed, then sends again while the
+  watch is unreachable and confirms the change arrives once it is back. `make pair-check` sends
+  the iPhone's channel to a paired watch simulator, where it is applied and survives a relaunch.
   Delivery between a real phone and a real watch is the link still unproven on either platform.
   On Wear OS a watch with its own internet connection also gets the settings through Google's
   cloud relay when it is away from the phone, so only airplane mode makes it truly unreachable.
 
-  The emulator pair takes one setup: `make android-avd`, boot both emulators, sign in to the
-  Play Store on the phone and install the Google Pixel Watch app, then `make wear-pair` and
-  answer its prompts. The pairing lasts; after a restart `make wear-pair` only reconnects it.
+  The emulator pair takes one setup: `make wear-avd` and `make android-avd`, boot both with
+  `make wear-emulator` and `make android-emulator`, sign in to the Play Store on the phone and
+  install the Google Pixel Watch app, then `make wear-pair` and answer its prompts. The pairing
+  lasts; after a restart `make wear-pair` only reconnects it. With both running, set
+  `ANDROID_SERIAL` for targets that talk to one device, such as `make wear-run`.
 - **Wear OS cannot edit the alert message on the watch.** It is prose, and there is no
   sensible way to type a sentence on a watch, so the phone writes it and the watch shows it
   read-only, exactly as with contacts. Apple Watch edits its own by dictation, and its iPhone
   app leaves it alone. A Wear OS user with no phone to hand gets the built-in wording.
+- **A duress breach on Apple Watch is not discreet.** The alert dials the first contact for
+  every breach, duress included, and the call appears on the watch in front of whoever is
+  forcing the disarm. On Wear OS a duress breach sends its texts with nothing on screen.
 - **An Apple Watch without the iPhone app reaches one contact.** The bring-your-own channel is
-  set only from the iPhone app, so a watch-only user -- which the app still supports -- gets
-  the built-in path alone: one call, unconfirmed. The watch's settings say so in orange rather
+  set only from the iPhone app, so a watch-only user, which the app still supports, gets the
+  built-in path alone: one call, unconfirmed. The watch's settings say so in orange rather
   than leaving it to be discovered. This matters more than it would on Wear OS, where SMS
   reaches everybody without a channel.
 - **Apple Watch durability is partial and cannot be made equal to Wear OS.** A scheduled
   extended runtime session relaunches the app at the deadline, but only for users who make
   Halotap their default responder for that session type; a local notification covers the
   rest, and can only buzz rather than send. A breach is guaranteed to be *noticed* on Apple
-  Watch, not *sent* — see [SECURITY.md](SECURITY.md).
+  Watch, not *sent*; see [SECURITY.md](SECURITY.md). The notification asks the wearer to open
+  Halotap to send the alert, and opening it more than two minutes after the deadline sends
+  nothing: the app only reports that a breach was missed.
   Noticed only if notifications are allowed, which Settings shows, and possibly not through a
   Focus, which nothing measures yet: `.timeSensitive` would get past one but needs an
   entitlement a free Apple ID may not be able to sign.
@@ -287,12 +328,12 @@ and the claim each answer would change, in [docs/hardware-test-plan.md](docs/har
   condition above does not apply to this app at all, and that
   `BreachScheduler.scheduledSessionsAvailable` can never return true. It is dead code today,
   so nothing depends on the answer yet.
-- **The UI tests cover only part of the settings screens.** Both watches drive their real
-  screens -- setup, arming, the challenge, duress, the alert and the way back out -- and Wear
-  OS's settings screen is tested for what a breach will do, the current-PIN gate, its wait and
-  the way back. The Apple Watch's settings screen, and the editors for contacts, the alert
-  message and the channel on either watch, are still only read by eye. The message's own rules
-  are covered in `:sharedLogic`.
+- **The UI tests cover only part of the app.** Both watches drive their real screens in UI
+  tests: setup, arming, the challenge, duress, the alert and the way back out. Wear OS's
+  settings screen is tested for what a breach will do, the current-PIN gate, its wait and the
+  way back. The Apple Watch's settings screen and its editors for codes, contacts and the alert
+  message have no UI tests yet, and neither phone app has any tests. The message's own rules are
+  covered in `:sharedLogic`.
 - **The secret is encrypted, not hashed.** Hashing would be stronger, but needs a real KDF, and
   hand-rolling one is worse than hardware-backed encryption at rest.
 - **Launching fast is done; a Wear OS watch-face complication is not.** Wear OS has a tile one
@@ -329,7 +370,7 @@ and the claim each answer would change, in [docs/hardware-test-plan.md](docs/har
     and nobody needs 37 minutes.
   - **Extending must cost the PIN.** A "+15 min" action on the T notification is the obvious
     kindness and it is a suppression hole: anyone holding the watch could extend forever and the
-    alarm would never fire. She enters her PIN and re-arms.
+    alarm would never fire. The wearer enters the PIN and re-arms.
 
   The platform asymmetry is the thing to go in with open eyes. On Wear OS this is a real
   unattended alarm. On Apple Watch the app will certainly have been evicted forty minutes in, so
@@ -338,20 +379,20 @@ and the claim each answer would change, in [docs/hardware-test-plan.md](docs/har
 - **Telling the contacts it is over.** The alert screen can now be stood down with the disarm
   PIN, but that only clears the watch. Nobody has told the people who were texted, and doing
   that is the same delivery problem as sending the alert in the first place.
-- **Wear OS never buzzes; Apple Watch always does, and not by choice.** There is no `Vibrator`
-  call anywhere in the Wear app, so a breach there is silent and only visible. Apple Watch taps
-  the wrist whenever the deadline arrives, foreground or background, because watchOS treats a
-  scheduled extended runtime session that played no alarm as a misbehaving app and offers to
-  disable the app's background tasks, which would take the durability with it. So the haptic
-  there is a platform requirement rather than a product decision, and copying it to Wear OS for
-  symmetry would be copying someone else's workaround.
-  **If a Wear haptic is ever added, a duress breach must stay silent.** A buzz is as observable
-  as a pixel: if duress taps the wrist and an ordinary disarm does not, an onlooker who sees it
-  twice has learned the tell. The duress UI test compares rendered trees and cannot see this.
+- **Wear OS never buzzes; Apple Watch does at the deadline, and not by choice.** There is no
+  `Vibrator` call anywhere in the Wear app, so a breach there is silent and only visible. Apple
+  Watch taps the wrist whenever the deadline arrives, foreground or background, because watchOS
+  treats a scheduled extended runtime session that played no alarm as a misbehaving app and
+  offers to disable the app's background tasks, which would take the durability with it. So the
+  haptic there is a platform requirement rather than a product decision, and copying it to Wear
+  OS for symmetry would be copying someone else's workaround. **If a Wear haptic is ever added,
+  a duress breach must stay silent.** A buzz is as observable as a pixel: if duress taps the
+  wrist and an ordinary disarm does not, an onlooker who sees it twice has learned the tell. The
+  duress UI test compares rendered trees and cannot see this.
 - **The alert screen does not survive a force-quit.** Killing the app returns it to standby
   with the red screen gone, and no in-app gate can prevent that. The *delay* is no longer
-  skippable with it — the wrong-code count and its doubling wait are persisted, so relaunching
-  does not hand back a fresh set of attempts — but clearing the screen is cosmetic either way.
+  skippable with it: the wrong-code count and its doubling wait are persisted, so relaunching
+  does not hand back a fresh set of attempts. Clearing the screen is cosmetic either way.
   This is why the alert record exists and why it is the part that is actually defended.
 
 ## Releasing
@@ -365,24 +406,26 @@ appVersion = "v0.2.4"
   -> versionName    0.2.4      (the "v" is stripped; Apple rejects it)
   -> versionCode    2040       phone
   -> versionCode    2041       wear, +1 so Play sees two distinct APKs
-  -> build number   2040       watchOS
+  -> build number   2040       iPhone, watch and complication
 ```
 
-Patch versions are spaced ten apart — `0.2.4` is 2040, not 204 — so the wear `+1` can never
-land on the next patch's phone code. Under the old spacing it did: wear 0.2.0 and phone 0.2.1
-were both 201, which Play rejects as a duplicate versionCode for one `applicationId`.
+Patch versions are spaced ten apart (`0.2.4` is 2040, not 204), so the wear `+1` can never land
+on the next patch's phone code. Under the old spacing it did: wear 0.2.0 and phone 0.2.1
+were both 201, which Play rejects as a duplicate versionCode for one `applicationId`. A
+TestFlight upload takes the next number after the latest TestFlight build when that is higher.
 
 To release: bump `appVersion`, add a matching `## [0.2.4]` section to
-[CHANGELOG.md](CHANGELOG.md), and push a matching tag (`v0.2.4`). The release workflow refuses a tag that disagrees with the
-catalog, or one with no changelog section — both are cheap to catch before a build reaches a
-store and impossible to fix afterwards.
+[CHANGELOG.md](CHANGELOG.md), and push a matching tag (`v0.2.4`). The release workflow refuses a
+tag that disagrees with the catalog, or one with no changelog section. Both are cheap to catch
+before a build reaches a store and impossible to fix afterwards.
 
 Publishing stops at **Play internal (draft)** and **TestFlight**, never straight to production.
 A safety app that auto-promoted itself on a tag push is one bad release away from leaving people
 without a working alarm, so the final promotion stays a deliberate click.
 
-Both publish steps are skipped, with a notice, when their credentials are absent — so tagging is
-useful before either store listing exists. To enable them, set:
+Both publish steps are skipped, with a notice, when their credentials are absent, so tagging is
+useful before either store listing exists. Without the keystore secrets the APKs are not signed
+or attached to the release either. To enable them, set:
 
 | Secret | For |
 | --- | --- |
@@ -397,11 +440,12 @@ can be attached.
 
 ### Android APKs
 
-Each GitHub release carries two signed APKs, `halotap-phone-<version>.apk` for the phone and
-`halotap-wear-<version>.apk` for the watch, so Android builds install without Play. The phone
-one opens like any downloaded APK; the watch has no browser, so the wear one goes on over
-`adb install` with the watch's wireless debugging on. The bundles Play needs stay attached to the
-workflow run instead, since a bundle installs nowhere else.
+Each GitHub release made with the signing secrets carries two signed APKs,
+`halotap-phone-<version>.apk` for the phone and `halotap-wear-<version>.apk` for the watch, so
+Android builds install without Play. The phone one opens like any downloaded APK; the watch has
+no browser, so the wear one goes on over `adb install` with the watch's wireless debugging on.
+The bundles Play needs stay attached to the workflow run instead, since a bundle installs
+nowhere else.
 
 Android installs an update only when it is signed by the same key as the installed app. The
 release workflow therefore pins that key's certificate digest, and a release signed by any
@@ -414,26 +458,28 @@ the Mac that made it.
 `bundle exec fastlane ios beta` (or `make testflight`) builds the iPhone app with the watch app
 inside it and uploads it to TestFlight. It never submits anything for review, App Store or Beta
 App Review, so builds reach internal testers only. An internal group with automatic distribution
-gets every build by itself; `groups:"Name"` is for groups without it. The **TestFlight** workflow
-in GitHub Actions does the same on demand, using the secrets above.
+gets every build by itself; `groups:"Name"` is for groups without it. A tag push already
+uploads to TestFlight; the **TestFlight** workflow in GitHub Actions does the same on demand,
+using the secrets above, for builds between tags. To run the lane locally, copy
+`fastlane/.env.example` to `fastlane/.env` and run `bundle install`, which needs Ruby and
+Bundler.
 
 App Store Connect only accepts builds from **Xcode 26 or later**, which needs macOS 15.6 or
-later on the Mac that builds it; the lane stops early on anything older.
+later on the Mac that builds it; the lane stops early on an older Xcode.
 
 Builds are signed with one Apple Distribution certificate, kept as the `APPLE_DIST_CERT_*`
 secrets and, for local runs, in the login keychain. Through the API key, which needs the
 **Admin** role, the lane registers the three app IDs and creates their App Store profiles, so
 there are no profiles to manage. `fastlane ios beta dry_run:true` signs and exports without
-uploading, which works on any Xcode.
+uploading, on any Xcode, though it still needs the API key and the certificate.
 
 ## Contributing and security
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the build, the tests, and the handful of things
-that have bitten us. [SECURITY.md](SECURITY.md) has the threat model and how to report a
-vulnerability privately — please do not open a public issue for anything that defeats the
-alarm. [PRIVACY.md](PRIVACY.md) describes exactly what is stored and what leaves the device
-(very little, and nothing without a breach). Everyone is expected to follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the build, the tests, and the handful of things that
+have bitten us. [SECURITY.md](SECURITY.md) has the threat model and how to report a
+vulnerability privately. Please do not open a public issue for anything that defeats the alarm.
+[PRIVACY.md](PRIVACY.md) describes what is stored and what leaves the device. Everyone is
+expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
