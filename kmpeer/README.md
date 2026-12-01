@@ -6,7 +6,7 @@ Send a value from a phone app to its watch app, or back, with one Kotlin call th
 **Wear OS and Apple Watch**. Only the newest value crosses, and it arrives even if the other app
 was closed or out of range when it changed. Underneath are Google's Wearable Data Layer and
 Apple's WatchConnectivity, the latter written in Kotlin/Native rather than Swift, so a KMP app
-uses both from `commonMain`.
+shares one `PeerLink` contract in `commonMain` and creates the platform link at startup.
 
 <p align="center">
   <picture>
@@ -15,7 +15,8 @@ uses both from `commonMain`.
   </picture>
 </p>
 
-> Currently lives inside [Halotap](../README.md) until it has proven itself.
+> Currently lives inside [Halotap](../README.md) until it has proven itself, and is not on
+> Maven Central yet. See [Adding it today](#adding-it-today).
 
 ```kotlin
 interface PeerLink {
@@ -46,8 +47,11 @@ have it even if it was closed, asleep or out of range when it changed:
 ## What it is not
 
 - **Not messaging or streaming.** Two quick publishes may arrive as only the second. For
-  request/response or live data, use `MessageClient` / `sendMessage` directly.
+  request/response or live data on Android, use `MessageClient` directly. On Apple, kmpeer owns
+  the app's `WCSession` delegate, so an app that also needs `sendMessage` cannot use both yet.
 - **Not file transfer.**
+- **No delete.** A value stays with the other side until you publish over it, which matters for
+  a token: at sign-out, publish a payload without it.
 - **Not cross-ecosystem.** A Wear OS watch cannot talk to an iPhone, nor an Apple Watch to an
   Android phone; neither OS allows it, so no library can.
 
@@ -59,11 +63,14 @@ have it even if it was closed, asleep or out of range when it changed:
 // In Application.onCreate: a payload that wakes a closed app arrives just after it.
 Kmpeer.start { path, payload -> /* idempotent; may block */ }
 
+// publish is suspend, so call it from a coroutine, e.g. lifecycleScope.launch { ... }.
 val link: PeerLink = DataLayerLink(context)
 link.publish("/myapp/settings", mapOf("server" to url, "units" to "metric", "version" to 3))
 ```
 
-No manifest entry is needed: kmpeer's own listener service merges into the app.
+No manifest entry is needed: kmpeer's own listener service merges into the app. It receives
+every path, including ones the app writes with `DataClient` directly, so check `path` in the
+receiver. `received` on Android also returns what this device itself published.
 
 **Apple** (iPhone and its Apple Watch app), from Kotlin or Swift:
 
@@ -72,11 +79,26 @@ Kmpeer.shared.start { path, payload in /* idempotent; on the main queue */ }   /
 try await SessionLink().publish(path: "/myapp/settings", payload: ["server": url])
 ```
 
-Every `SessionLink` shares the app's one WatchConnectivity session, so make as many as is
-convenient, and depend on `PeerLink` so tests can swap in a fake.
+Call `start` before using a `SessionLink`; until then publishing throws. Every `SessionLink`
+shares the app's one WatchConnectivity session, so make as many as is convenient, and depend on
+`PeerLink` so tests can swap in a fake. Build payloads in Kotlin where you can: Halotap and the
+sample do, and payloads built in Swift are not covered by tests yet.
 
 [`sample/`](sample) is the animation above as four real apps, Android and Apple, phone and
-watch, with one sync contract between them and a check that runs them on paired simulators.
+watch, with one sync contract between them. `make kmpeer-sample-check` runs the Apple pair on
+paired simulators, in CI, and `make kmpeer-sample-wear-check` the Android pair on paired
+emulators, locally.
+
+### Adding it today
+
+Until it is published, include `kmpeer/` in your build as a Gradle subproject. It expects:
+
+- Kotlin 2.4 and AGP 9, with the `com.android.kotlin.multiplatform.library` plugin, and its
+  versions from a catalog with the aliases its `build.gradle.kts` uses.
+- Android compileSdk 37 and minSdk 24; the sample's Apple apps target iOS 17 and watchOS 11.
+- On Apple, one Kotlin framework that depends on kmpeer with `api` and lists it in `export`, so
+  Swift sees `Kmpeer` and `SessionLink`. Two Kotlin frameworks in one app carry two runtimes.
+- The watch app embedded in the iPhone app, with `WKCompanionAppBundleIdentifier` set.
 
 ## What it carries
 
@@ -85,16 +107,19 @@ watch, with one sync contract between them and a check that runs them on paired 
 | `String`                         | `String`                          |
 | `Boolean`                        | `Boolean`                         |
 | `Byte`, `Short`, `Int`, `Long`   | `Long`                            |
-| `Float`, `Double` (finite)       | `Double`, or `Long` when whole    |
+| `Float`, `Double` (finite)       | `Double`, or `Long` when whole and within `Long`'s range |
 | `List<String>`, `Array<String>`  | `List<String>`                    |
 | `null`                           | key absent                        |
 
 Anything else is refused **on the sending side**, naming the key, rather than lost on the wire.
-Read a floating-point value as `Number`, since `2.0` arrives as `2L`.
+Read a floating-point value as `Number`, since `2.0` arrives as `2L`. A `Float` is widened, so
+`0.1f` arrives as `0.10000000149011612`.
 
 Publishing exactly what the other side already holds delivers nothing on Android: the Data Layer
 drops an identical item. For latest state that is the point. If every publish must arrive, as
-with a "sync now" button, put something in the payload that changes, such as a timestamp.
+with a "sync now" button, put something in the payload that changes, such as a timestamp. On
+Apple the reverse can happen: publishing any path redelivers every path, so receivers may see
+values that did not change.
 
 ## The traps it handles
 
@@ -117,12 +142,13 @@ Each of these is a silent failure, and most only show up between two real device
   along, or it silently erases them.
 - **WCSession fails every call before activation completes.** kmpeer queues until it has.
 - **WCSession refuses a context while the other app is not installed**, which is exactly when a
-  user who has just installed both is setting things up. kmpeer holds it and sends it once the
-  app is there, as the Data Layer does.
+  user who has just installed both is setting things up. kmpeer holds the latest one and sends
+  it once the app is there. Unlike the Data Layer, the hold is in memory, so it is lost if the
+  sending app is closed first.
 - **iOS requires delegate methods watchOS does not have**, so one delegate cannot serve both.
 - **WCSession holds its delegate weakly.** Lose the reference and delivery stops, silently.
 - **Swift cannot catch an undeclared Kotlin exception** from a `suspend` function; it crashes.
-  Every throwing call is annotated with `@Throws`.
+  Every `suspend` call is annotated with `@Throws`.
 
 The property-list traps are pinned by tests that round-trip payloads through a binary property
 list, and the number types WatchConnectivity hands back by tests that build them directly
@@ -136,11 +162,11 @@ kotlinx-coroutines: `suspend` is stdlib, and every platform callback maps onto a
 
 ## Status
 
-Tested on the JVM, the iOS and watchOS simulators, a Wear OS emulator, a phone and Wear OS
-emulator paired over the real Data Layer, and a paired iPhone and Apple Watch simulator, both
-by Halotap and by the [sample](sample) on its own. **Not
-yet tested between real paired devices**, which is the step before it is extracted and
-published as `io.github.chornge:kmpeer`.
+Tested in CI on the iOS and watchOS simulators, a Wear OS emulator, and a paired iPhone and
+Apple Watch simulator, both by Halotap and by the [sample](sample) on its own; the portable-value
+rules also run as Android host tests. A phone and Wear OS emulator paired over the real Data
+Layer are checked locally, by Halotap and by the sample. **Not yet tested between real paired
+devices**, which is the step before it is extracted and published as `io.github.chornge:kmpeer`.
 
 The animation at the top is drawn by `docs/demo/demo.html` and rendered with
 `node docs/demo/render.mjs`, which needs Node 22, Chrome and ffmpeg.
