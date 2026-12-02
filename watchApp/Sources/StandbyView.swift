@@ -377,18 +377,41 @@ struct StandbyView: View {
             httpConfig: configured.http,
             reason: breached.reason
         )
-        do {
-            let attempts = try await escalator.escalate(context: context, progress: EscalationProgress())
-            attemptSummary = summarize(attempts)
-        } catch {
-            attemptSummary = "Could not reach contacts"
+        // Retried in-process only: watchOS gives a suspended app no way to wake itself, so a
+        // retry waits for the app to run again.
+        var progress = EscalationProgress()
+        var run: Int32 = 0
+        while true {
+            let summary: String
+            var retrying = false
+            do {
+                let attempts = try await escalator.escalate(context: context, progress: progress)
+                summary = summarize(attempts)
+                retrying = EscalationVerdicts.shared.verdictFor(
+                    attempts: attempts,
+                    runAttemptCount: run,
+                    maxRetries: EscalationVerdicts.shared.DEFAULT_MAX_RETRIES
+                ) == .retry
+                progress = progress.after(attempts: attempts)
+            } catch {
+                summary = "Could not reach contacts"
+            }
+            // A later breach owns the screen and the record; this one keeps retrying regardless.
+            if tokens.handledToken() == token {
+                attemptSummary = retrying ? "\(summary). Trying again\u{2026}" : summary
+                // Written after every run, whatever the outcome, and standing down must not erase it.
+                store.saveLastAlert(record: AlertRecord(
+                    occurredAtMillis: occurredAt,
+                    reason: breached.reason,
+                    detail: summary
+                ))
+            }
+            guard retrying else { return }
+            try? await Task.sleep(
+                for: .milliseconds(EscalationVerdicts.shared.retryDelayMillis(runAttemptCount: run))
+            )
+            run += 1
         }
-        // Written whatever the outcome, and standing down must not erase it.
-        store.saveLastAlert(record: AlertRecord(
-            occurredAtMillis: occurredAt,
-            reason: breached.reason,
-            detail: attemptSummary ?? ""
-        ))
     }
 
     private func summarize(_ attempts: [EscalationAttempt]) -> String {
