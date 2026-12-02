@@ -22,6 +22,14 @@ class DisarmSecret private constructor(
         return difference == 0
     }
 
+    // Value equality, so reloading the same code from storage never builds a new session.
+    override fun equals(other: Any?): Boolean = other is DisarmSecret && other.encoded == encoded
+
+    override fun hashCode(): Int = encoded.hashCode()
+
+    // The default would print the hash code, which gives a short PIN away.
+    override fun toString(): String = "DisarmSecret"
+
     companion object {
         const val MIN_PIN_LENGTH: Int = 4
         const val MAX_PIN_LENGTH: Int = 12

@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,7 @@ fun StandbyScreen(
 
     // Restores an armed hold after the activity is recreated (e.g. by an incoming call),
     // before the first frame so HOLD never flashes.
-    var state by remember { mutableStateOf(restore(session, armedMarkers, breaches)) }
+    var state by remember(session) { mutableStateOf(restore(session, armedMarkers, breaches)) }
     var entry by remember { mutableStateOf("") }
     val summary by breaches.summaries().collectAsState(initial = null)
 
@@ -311,17 +312,22 @@ private fun HoldPad(
         }
     }
 
+    // The gesture outlives recompositions, so it must call the latest callbacks, not the first.
+    val currentOnHold by rememberUpdatedState(onHold)
+    val currentOnRelease by rememberUpdatedState(onRelease)
+    val currentOnInterrupt by rememberUpdatedState(onInterrupt)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .pointerInput(key1 = Unit) {
                 detectTapGestures(
                     onPress = {
-                        onHold()
+                        currentOnHold()
                         // A canceled gesture (an incoming call, a system dialog) is not a
                         // release: treating it as one would start a false alarm behind the
                         // system UI. The hold stays armed, on a deadline long enough for a call.
-                        if (tryAwaitRelease()) onRelease() else onInterrupt()
+                        if (tryAwaitRelease()) currentOnRelease() else currentOnInterrupt()
                     },
                 )
             },

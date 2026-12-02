@@ -3,6 +3,7 @@ package com.halotap.app.wear
 import android.os.SystemClock
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -45,6 +46,9 @@ class StandbyScreenTest {
     // Bumping this builds a fresh screen in the same composition, so one test can compare
     // two journeys.
     private val generation = mutableIntStateOf(0)
+
+    private val secret = mutableStateOf(DisarmSecret.ofPin(PIN))
+    private val duressSecret = mutableStateOf(DisarmSecret.ofPin(DURESS))
 
     @Before
     fun freezeTheClock() {
@@ -230,13 +234,53 @@ class StandbyScreenTest {
         assertTrue(breaches.deadlines[1] > breaches.deadlines[0], breaches.deadlines.toString())
     }
 
+    /**
+     * Launching reloads the settings once the phone's copy is caught up, which hands the screen
+     * new secret objects for the same codes, possibly mid-hold.
+     */
+    @Test
+    fun theCorrectPinStillDisarmsAfterTheSettingsReloadMidHold() {
+        startScreen()
+        hold()
+
+        reloadSecrets(pin = PIN)
+        release()
+        type(PIN)
+
+        compose.onNodeWithText("Disarmed").assertIsDisplayed()
+        assertContains(breaches.calls, "standDown")
+        assertTrue(breaches.calls.none { it.startsWith("breachNow") }, breaches.calls.toString())
+    }
+
+    @Test
+    fun aHoldStartedBeforeANewCodeArrivesIsDisarmedByTheNewCode() {
+        startScreen()
+        interrupt()
+
+        reloadSecrets(pin = NEW_PIN)
+        hold()
+        release()
+        type(NEW_PIN)
+
+        compose.onNodeWithText("Disarmed").assertIsDisplayed()
+        assertTrue(breaches.calls.none { it.startsWith("breachNow") }, breaches.calls.toString())
+    }
+
+    private fun reloadSecrets(pin: String) {
+        compose.runOnUiThread {
+            secret.value = DisarmSecret.ofPin(pin)
+            duressSecret.value = DisarmSecret.ofPin(DURESS)
+        }
+        settle()
+    }
+
     private fun startScreen(restoring: Long? = null, settle: Boolean = true) {
         markers.save(restoring)
         compose.setContent {
             key(generation.intValue) {
                 StandbyScreen(
-                    secret = DisarmSecret.ofPin(PIN),
-                    duressSecret = DisarmSecret.ofPin(DURESS),
+                    secret = secret.value,
+                    duressSecret = duressSecret.value,
                     breaches = breaches,
                     armedMarkers = markers,
                     standDownPenalties = penalties,
@@ -299,6 +343,7 @@ class StandbyScreenTest {
         const val PIN = "2468"
         const val DURESS = "1357"
         const val WRONG_PIN = "9999"
+        const val NEW_PIN = "8642"
         const val PIN_PLACEHOLDER = "····"
     }
 }
