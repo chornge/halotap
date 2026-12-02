@@ -189,8 +189,8 @@ jobs:
           profile: wearos_large_round
           script: make test-device
 
-  apple:
-    name: Apple Watch and iPhone
+  apple-watch:
+    name: Apple Watch
     needs: test
     runs-on: macos-latest
     steps:
@@ -213,6 +213,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      # release.yml's Apple job restores this key. This job compiles every architecture, so its
+      # cache holds what a device build needs.
       - name: Cache Kotlin/Native
         uses: actions/cache@v4
         with:
@@ -252,15 +254,6 @@ jobs:
       - name: Build the watch app
         run: make watch-build
 
-      - name: Watch tests
-        run: make test-watch
-
-      - name: Build the iPhone app
-        run: make phone-build
-
-      - name: iPhone app UI tests
-        run: make test-phone
-
       - name: Verify the shared framework is linked in
         run: |
           set -eu
@@ -275,9 +268,66 @@ jobs:
             exit 1
           fi
 
+      - name: Watch tests
+        run: make test-watch
+
+  apple-phone:
+    name: iPhone
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK-17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-phone-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Cache Kotlin/Native
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-konan-phone-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-konan-
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      # Runner images do not always ship the simulator runtimes xcodebuild needs.
+      - name: Ensure watchOS and iOS runtimes
+        run: |
+          if ! xcrun simctl list runtimes | grep -q watchOS; then
+            xcodebuild -downloadPlatform watchOS
+          fi
+          if ! xcrun simctl list runtimes | grep -q iOS; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          xcrun simctl list runtimes | grep -E "watchOS|iOS"
+
+      - name: Build the iPhone app
+        run: make phone-build
+
+      - name: Verify kmpeer is linked in
+        run: |
+          set -eu
           phone=$(find watchApp/build -name "HalotapPhone.app" -maxdepth 6 | head -1)
           test -n "$phone" || { echo "::error::no HalotapPhone.app was produced"; exit 1; }
           test -d "$phone/Watch/Halotap.app" || { echo "::error::the watch app is not embedded"; exit 1; }
+
+          # Both binaries: a Debug build keeps its symbols in the .debug.dylib, not the stub.
           if nm "$phone/HalotapPhone" "$phone/HalotapPhone.debug.dylib" 2>/dev/null | grep -q "SessionLink"; then
             echo "kmpeer is linked into the iPhone binary"
           else
@@ -285,20 +335,69 @@ jobs:
             exit 1
           fi
 
-      # On these runners the watch's first sync of the iPhone's apps took 3 to 18 minutes on new
-      # pairs, and one pair had not finished after 25.
-      - name: Settings cross between paired iPhone and watch simulators
-        run: make pair-check PAIR_NEW=1 PAIR_CHECK_TIMEOUT=600 PAIR_CHECK_SETTLE_TIMEOUT=1500
+      - name: iPhone app UI tests
+        run: make test-phone
 
       # After the symbol check, which expects Debug binaries. Release because that is what
       # TestFlight ships, and build 2041 crashed at launch on an iPhone with no paired watch.
       - name: Launch the Release iPhone app with no watch paired
         run: make phone-launch-check CONFIG=Release
 
+  apple-pair:
+    name: Paired iPhone and Apple Watch
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: JDK-17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-pair-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Cache Kotlin/Native
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: ${{ runner.os }}-konan-pair-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-konan-
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      # Runner images do not always ship the simulator runtimes xcodebuild needs.
+      - name: Ensure watchOS and iOS runtimes
+        run: |
+          if ! xcrun simctl list runtimes | grep -q watchOS; then
+            xcodebuild -downloadPlatform watchOS
+          fi
+          if ! xcrun simctl list runtimes | grep -q iOS; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          xcrun simctl list runtimes | grep -E "watchOS|iOS"
+
+      # On these runners the watch's first sync of the iPhone's apps took 3 to 18 minutes on new
+      # pairs, and one pair had not finished after 25.
+      - name: Settings cross between paired iPhone and watch simulators
+        run: make pair-check PAIR_NEW=1 PAIR_CHECK_TIMEOUT=600 PAIR_CHECK_SETTLE_TIMEOUT=1500
+
   # `build` is the branch ruleset's only required check; keep the name.
   build-gate:
     name: build
-    needs: [changes, test, android, android-device, apple]
+    needs: [changes, test, android, android-device, apple-watch, apple-phone, apple-pair]
     # Without always() an upstream failure skips this, and a skipped required check blocks merging.
     if: always()
     runs-on: ubuntu-24.04
@@ -318,7 +417,9 @@ jobs:
             "test:${{ needs.test.result }}" \
             "android:${{ needs.android.result }}" \
             "android-device:${{ needs.android-device.result }}" \
-            "apple:${{ needs.apple.result }}"; do
+            "apple-watch:${{ needs.apple-watch.result }}" \
+            "apple-phone:${{ needs.apple-phone.result }}" \
+            "apple-pair:${{ needs.apple-pair.result }}"; do
             name=${pair%%:*}
             result=${pair#*:}
             printf '%-15s %s\n' "$name:" "$result"

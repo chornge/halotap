@@ -17,6 +17,9 @@ refuses a tag that disagrees with the catalog.
   [chornge/kmpeer](https://github.com/chornge/kmpeer), with its history, and Halotap now depends
   on `io.github.chornge:kmpeer:0.1.0` instead of building it. The sample apps and their checks
   moved with it, so Halotap's CI no longer pairs a second set of simulators for kmpeer's sample
+- **The Apple checks run side by side.** The watch tests, the iPhone tests with the launch
+  check, and the check between paired simulators each get their own macOS runner instead of
+  running one after another, so a pull request waits for the slowest of them, not all three
 
 ## [0.4.3] - 2026-12-01
 
