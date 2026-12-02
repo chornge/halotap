@@ -88,6 +88,9 @@ enum class RelayOutcome(internal val wire: String) {
     UNCONFIRMED("unconfirmed"),
     FAILED("failed"),
     NO_CONTACTS("no-contacts"),
+
+    /** Some contacts were texted and the rest failed. */
+    PARTIAL("partial"),
     ;
 
     companion object {
@@ -96,6 +99,7 @@ enum class RelayOutcome(internal val wire: String) {
             is EscalationOutcome.Unconfirmed -> UNCONFIRMED
             is EscalationOutcome.Failed -> FAILED
             is EscalationOutcome.NotConfigured -> NO_CONTACTS
+            is EscalationOutcome.Partial -> PARTIAL
         }
     }
 }

@@ -377,7 +377,7 @@ struct StandbyView: View {
             reason: breached.reason
         )
         do {
-            let attempts = try await escalator.escalate(context: context)
+            let attempts = try await escalator.escalate(context: context, progress: EscalationProgress())
             attemptSummary = summarize(attempts)
         } catch {
             attemptSummary = "Could not reach contacts"
@@ -391,6 +391,9 @@ struct StandbyView: View {
     }
 
     private func summarize(_ attempts: [EscalationAttempt]) -> String {
+        if attempts.contains(where: { $0.outcome is EscalationOutcomePartial }) {
+            return "Some contacts not reached"
+        }
         let delivered = attempts.filter { $0.outcome is EscalationOutcomeDelivered }
         if !delivered.isEmpty {
             return "Contacts alerted via " + delivered.map(\.channelId).joined(separator: ", ")

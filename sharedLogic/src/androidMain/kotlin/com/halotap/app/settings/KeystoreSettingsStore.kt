@@ -7,6 +7,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.halotap.app.DisarmSecret
 import com.halotap.app.escalation.EmergencyContact
+import com.halotap.app.escalation.EscalationProgress
+import com.halotap.app.escalation.EscalationProgressStore
 import com.halotap.app.escalation.HttpEscalationConfig
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -27,7 +29,7 @@ import javax.crypto.spec.GCMParameterSpec
 class KeystoreSettingsStore(
     context: Context,
     preferencesName: String = DEFAULT_PREFERENCES,
-) : SettingsStore {
+) : SettingsStore, EscalationProgressStore {
 
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
@@ -39,6 +41,23 @@ class KeystoreSettingsStore(
         http = loadHttpConfig(),
         alertMessage = read(KEY_ALERT_MESSAGE),
     )
+
+    override fun loadProgress(token: Long): EscalationProgress {
+        if (preferences.getLong(KEY_PROGRESS_TOKEN, 0L) != token) return EscalationProgress()
+        return EscalationProgress.decode(read(KEY_PROGRESS))
+    }
+
+    // Committed, not applied: the worker's process may go as soon as it returns a retry.
+    override fun saveProgress(token: Long, progress: EscalationProgress) {
+        preferences.edit()
+            .putLong(KEY_PROGRESS_TOKEN, token)
+            .putString(KEY_PROGRESS, encrypt(KEY_PROGRESS, progress.encode()))
+            .commit()
+    }
+
+    override fun clearProgress() {
+        preferences.edit().remove(KEY_PROGRESS_TOKEN).remove(KEY_PROGRESS).commit()
+    }
 
     override fun saveSecret(secret: DisarmSecret?) = write(KEY_SECRET, secret?.encoded)
 
@@ -200,6 +219,8 @@ class KeystoreSettingsStore(
         const val KEY_ALERT = "alert.last"
 
         const val KEY_ALERT_MESSAGE = "alert.message"
+        const val KEY_PROGRESS = "escalation.progress"
+        const val KEY_PROGRESS_TOKEN = "escalation.progress.token"
         const val KIND_WEBHOOK = "webhook"
         const val KIND_TWILIO = "twilio"
     }

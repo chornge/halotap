@@ -106,8 +106,8 @@ class SmsEscalationChannel(
 
     /**
      * A contact is reached only when every part of their message reported [Activity.RESULT_OK].
-     * None reached but something outstanding is [EscalationOutcome.Unconfirmed]: the radio may
-     * still send it.
+     * One still outstanding is not sent to again: the radio may yet deliver it. Some contacts
+     * failing while others did not is [EscalationOutcome.Partial], so the failed ones are retried.
      */
     private fun verdict(
         breach: Outgoing,
@@ -116,25 +116,28 @@ class SmsEscalationChannel(
         failures: MutableList<String>,
         settled: Boolean,
     ): EscalationOutcome {
-        var delivered = 0
-        var pending = 0
+        val delivered = mutableSetOf<String>()
+        val pending = mutableSetOf<String>()
 
         ticketsByContact.forEach { (index, tickets) ->
-            val name = breach.contacts[index].name
+            val contact = breach.contacts[index]
             val codes = tickets.map { results[it] }
             when {
-                codes.any { it == null } -> pending++
-                codes.all { it == Activity.RESULT_OK } -> delivered++
+                codes.any { it == null } -> pending += contact.phoneNumber
+                codes.all { it == Activity.RESULT_OK } -> delivered += contact.phoneNumber
                 else -> {
                     val error = codes.filterNotNull().first { it != Activity.RESULT_OK }
-                    failures += "$name: ${error.describe()}"
+                    failures += "${contact.name}: ${error.describe()}"
                 }
             }
         }
 
+        val reached = delivered + pending
         return when {
-            delivered > 0 -> EscalationOutcome.Delivered
-            pending > 0 || !settled -> EscalationOutcome.Unconfirmed(
+            failures.isNotEmpty() && reached.isNotEmpty() ->
+                EscalationOutcome.Partial(reached, failures.joinToString("; "))
+            delivered.isNotEmpty() -> EscalationOutcome.Delivered
+            pending.isNotEmpty() || !settled -> EscalationOutcome.Unconfirmed(
                 "handed to the radio; no confirmation within ${resultTimeoutMillis}ms",
             )
             else -> EscalationOutcome.Failed(failures.joinToString("; ").ifEmpty { "send failed" })

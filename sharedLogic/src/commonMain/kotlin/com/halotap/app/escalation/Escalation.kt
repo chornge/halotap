@@ -84,6 +84,13 @@ sealed interface EscalationOutcome {
     data object NotConfigured : EscalationOutcome
 
     data class Failed(val reason: String) : EscalationOutcome
+
+    /**
+     * Some contacts were reached, or handed to the radio, and the rest failed. [reached] holds the
+     * phone numbers not to send to again; [reason] says why the others failed.
+     */
+    data class Partial(val reached: Set<String>, val reason: String) : EscalationOutcome
+
 }
 
 interface EscalationChannel {
@@ -116,18 +123,17 @@ class Escalator(
     private val channels: List<EscalationChannel>,
     private val policy: EscalationPolicy = EscalationPolicy.ALL_CHANNELS,
 ) {
-    suspend fun escalate(context: BreachContext): List<EscalationAttempt> {
+    /**
+     * [progress] is what earlier runs for this breach did: a channel that finished is reported as
+     * it was and not run again, and one that reached some contacts sends only to the rest.
+     */
+    suspend fun escalate(
+        context: BreachContext,
+        progress: EscalationProgress = EscalationProgress(),
+    ): List<EscalationAttempt> {
         val attempts = mutableListOf<EscalationAttempt>()
         for (channel in channels) {
-            @Suppress("TooGenericExceptionCaught") // A channel must never take the alarm down.
-            val outcome = try {
-                channel.escalate(context)
-            } catch (cancellation: CancellationException) {
-                // Cancellation is not a channel failure and must propagate.
-                throw cancellation
-            } catch (failure: Throwable) {
-                EscalationOutcome.Failed(failure.message ?: failure::class.simpleName ?: "unknown")
-            }
+            val outcome = progress.finished(channel.id) ?: run(channel, context, progress)
             attempts += EscalationAttempt(channel.id, outcome)
             if (policy == EscalationPolicy.FIRST_SUCCESS && outcome is EscalationOutcome.Delivered) {
                 break
@@ -136,13 +142,42 @@ class Escalator(
         return attempts
     }
 
+    private suspend fun run(
+        channel: EscalationChannel,
+        context: BreachContext,
+        progress: EscalationProgress,
+    ): EscalationOutcome {
+        val earlier = progress.reached(channel.id)
+        val remaining = context.copy(contacts = context.contacts.filterNot { it.phoneNumber in earlier })
+
+        @Suppress("TooGenericExceptionCaught") // A channel must never take the alarm down.
+        val outcome = try {
+            channel.escalate(remaining)
+        } catch (cancellation: CancellationException) {
+            // Cancellation is not a channel failure and must propagate.
+            throw cancellation
+        } catch (failure: Throwable) {
+            EscalationOutcome.Failed(failure.message ?: failure::class.simpleName ?: "unknown")
+        }
+
+        if (earlier.isEmpty()) return outcome
+        return when (outcome) {
+            is EscalationOutcome.Failed -> EscalationOutcome.Partial(earlier, outcome.reason)
+            is EscalationOutcome.Partial -> outcome.copy(reached = earlier + outcome.reached)
+            // The rest were reached now, or nobody is left to send to.
+            else -> EscalationOutcome.Delivered
+        }
+    }
+
     /** True only when a channel *confirmed* delivery. [EscalationOutcome.Unconfirmed] does not count. */
     fun succeeded(attempts: List<EscalationAttempt>): Boolean =
-        attempts.any { it.outcome is EscalationOutcome.Delivered }
+        attempts.any { it.outcome is EscalationOutcome.Delivered || it.outcome is EscalationOutcome.Partial }
 
     /** True when something was handed off, confirmed or not. Weaker than [succeeded]. */
     fun attempted(attempts: List<EscalationAttempt>): Boolean =
         attempts.any {
-            it.outcome is EscalationOutcome.Delivered || it.outcome is EscalationOutcome.Unconfirmed
+            it.outcome is EscalationOutcome.Delivered ||
+                it.outcome is EscalationOutcome.Unconfirmed ||
+                it.outcome is EscalationOutcome.Partial
         }
 }

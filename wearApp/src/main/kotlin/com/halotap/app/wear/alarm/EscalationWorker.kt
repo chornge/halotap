@@ -2,6 +2,7 @@ package com.halotap.app.wear.alarm
 
 import android.content.Context
 import android.util.Log
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -14,6 +15,7 @@ import com.halotap.app.escalation.AndroidHttpPoster
 import com.halotap.app.escalation.BreachContext
 import com.halotap.app.escalation.BreachMessages
 import com.halotap.app.escalation.EscalationOutcome
+import com.halotap.app.escalation.EscalationProgressStore
 import com.halotap.app.escalation.EscalationVerdict
 import com.halotap.app.escalation.EscalationVerdicts
 import com.halotap.app.escalation.Escalator
@@ -25,12 +27,14 @@ import com.halotap.app.settings.ArmedMarkerStore
 import com.halotap.app.settings.KeystoreSettingsStore
 import com.halotap.app.settings.SettingsStore
 import io.github.chornge.kmpeer.DataLayerLink
+import java.util.concurrent.TimeUnit
 
 /** The only path that escalates, whether the breach came from the running app or an alarm. */
 class EscalationWorker internal constructor(
     context: Context,
     parameters: WorkerParameters,
     private val settings: SettingsStore,
+    private val progressStore: EscalationProgressStore,
     private val tokens: BreachTokens,
     private val markers: ArmedMarkerStore,
 ) : CoroutineWorker(context, parameters) {
@@ -42,7 +46,14 @@ class EscalationWorker internal constructor(
     constructor(context: Context, parameters: WorkerParameters) : this(
         context = context,
         parameters = parameters,
-        settings = KeystoreSettingsStore(context.applicationContext),
+        store = KeystoreSettingsStore(context.applicationContext),
+    )
+
+    private constructor(context: Context, parameters: WorkerParameters, store: KeystoreSettingsStore) : this(
+        context = context,
+        parameters = parameters,
+        settings = store,
+        progressStore = store,
         tokens = BreachTokens(context.applicationContext),
         markers = AndroidArmedMarkerStore(context.applicationContext),
     )
@@ -86,12 +97,18 @@ class EscalationWorker internal constructor(
                 contacts = configured.contacts,
                 message = BreachMessages.forBreach(reason, configured.alertMessage),
             ),
+            progressStore.loadProgress(token),
         )
 
         val verdict = EscalationVerdicts.verdictFor(attempts, runAttemptCount)
 
         // Not marked before a retry, or the retry would skip itself on the check above.
-        if (token != 0L && verdict != EscalationVerdict.RETRY) tokens.markHandled(token)
+        if (verdict == EscalationVerdict.RETRY) {
+            progressStore.saveProgress(token, progressStore.loadProgress(token).after(attempts))
+        } else {
+            if (token != 0L) tokens.markHandled(token)
+            progressStore.clearProgress()
+        }
 
         val summary = attempts.joinToString(", ") { "${it.channelId}=${it.outcome.label()}" }
 
@@ -121,6 +138,7 @@ class EscalationWorker internal constructor(
         is EscalationOutcome.Unconfirmed -> "unconfirmed"
         is EscalationOutcome.NotConfigured -> "not-configured"
         is EscalationOutcome.Failed -> "failed"
+        is EscalationOutcome.Partial -> "partial"
     }
 
     companion object {
@@ -147,6 +165,11 @@ class EscalationWorker internal constructor(
                         .build(),
                 )
                 .addTag(WORK_TAG)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    EscalationVerdicts.FIRST_RETRY_DELAY_MILLIS,
+                    TimeUnit.MILLISECONDS,
+                )
                 .build()
 
             WorkManager.getInstance(context)

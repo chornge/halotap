@@ -75,6 +75,7 @@ class BreachRelay(private val context: Context) {
         is EscalationOutcome.Unconfirmed -> "unconfirmed"
         is EscalationOutcome.NotConfigured -> "no contacts"
         is EscalationOutcome.Failed -> "failed ($reason)"
+        is EscalationOutcome.Partial -> "partial"
     }
 
     private companion object {

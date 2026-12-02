@@ -38,6 +38,7 @@ class PhoneRelayChannel(
                 RelayOutcome.UNCONFIRMED -> "sent-unconfirmed"
                 RelayOutcome.FAILED -> "failed"
                 RelayOutcome.NO_CONTACTS -> "not-configured"
+                RelayOutcome.PARTIAL -> "partial"
             }
             return summary.replace("$ID=unconfirmed", "$ID=$label")
         }
