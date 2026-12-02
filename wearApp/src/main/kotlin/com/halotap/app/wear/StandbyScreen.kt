@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +74,7 @@ fun StandbyScreen(
 
     // Restores an armed hold after the activity is recreated (e.g. by an incoming call),
     // before the first frame so HOLD never flashes.
-    var state by remember { mutableStateOf(restore(session, armedMarkers, breaches)) }
+    var state by remember(session) { mutableStateOf(restore(session, armedMarkers, breaches)) }
     var entry by remember { mutableStateOf("") }
     val summary by breaches.summaries().collectAsState(initial = null)
 
@@ -94,6 +95,8 @@ fun StandbyScreen(
             if (session.state !is StandbyState.Armed) armedMarkers.save(sinceMillis = null)
         }
     }
+
+    HoldLease(session, state, breaches)
 
     // Done here, not in the effect above: the activity may be on its way out, and the deadline
     // must reach the system before it goes.
@@ -210,6 +213,18 @@ fun StandbyScreen(
     }
 }
 
+/** Keeps the system holding a deadline while the hold is unbroken, renewed until it ends. */
+@Composable
+private fun HoldLease(session: StandbySession, state: StandbyState, breaches: Breaches) {
+    val holding = state is StandbyState.Armed && state.deadlineMillis == null
+    LaunchedEffect(holding, session) {
+        while (holding) {
+            session.holdLeaseMillis(SystemClock.elapsedRealtime())?.let(breaches::holdLeased)
+            delay(StandbySession.HOLD_LEASE_RENEW_MILLIS)
+        }
+    }
+}
+
 /** The countdown bar is animated for display only; the session alone decides the deadline. */
 @Composable
 private fun ChallengePane(
@@ -311,17 +326,22 @@ private fun HoldPad(
         }
     }
 
+    // The gesture outlives recompositions, so it must call the latest callbacks, not the first.
+    val currentOnHold by rememberUpdatedState(onHold)
+    val currentOnRelease by rememberUpdatedState(onRelease)
+    val currentOnInterrupt by rememberUpdatedState(onInterrupt)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .pointerInput(key1 = Unit) {
                 detectTapGestures(
                     onPress = {
-                        onHold()
+                        currentOnHold()
                         // A canceled gesture (an incoming call, a system dialog) is not a
                         // release: treating it as one would start a false alarm behind the
                         // system UI. The hold stays armed, on a deadline long enough for a call.
-                        if (tryAwaitRelease()) onRelease() else onInterrupt()
+                        if (tryAwaitRelease()) currentOnRelease() else currentOnInterrupt()
                     },
                 )
             },

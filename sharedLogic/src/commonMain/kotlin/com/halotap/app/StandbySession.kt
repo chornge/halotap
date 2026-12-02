@@ -150,6 +150,16 @@ class StandbySession(
         else -> null
     }
 
+    /**
+     * While the hold is unbroken, when the system should breach if this app stops without
+     * warning, such as a crash: [interruptedGraceMillis] away, the wait an interruption gets.
+     * Hand it to the system and renew it every [HOLD_LEASE_RENEW_MILLIS]. Null otherwise.
+     */
+    fun holdLeaseMillis(nowMillis: Long): Long? {
+        val armed = state as? StandbyState.Armed ?: return null
+        return if (armed.deadlineMillis == null) nowMillis + interruptedGraceMillis else null
+    }
+
     /** Time left to resume an interrupted hold; zero when the hold is unbroken or not armed. */
     fun interruptedRemainingMillis(nowMillis: Long): Long {
         val deadline = (state as? StandbyState.Armed)?.deadlineMillis ?: return 0L
@@ -256,6 +266,9 @@ class StandbySession(
 
         /** Long enough for most phone calls, which would otherwise end in a false alarm. */
         const val DEFAULT_INTERRUPTED_GRACE_MILLIS: Long = 5 * 60 * 1000
+
+        /** How often an unbroken hold renews its [holdLeaseMillis]. */
+        const val HOLD_LEASE_RENEW_MILLIS: Long = 60 * 1000
 
         const val FIRST_STAND_DOWN_PENALTY_MILLIS: Long = 2_000
 

@@ -23,14 +23,31 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
     }
 
     func load() -> HalotapSettings {
-        HalotapSettings(
-            secret: read(Key.secret).map { DisarmSecret.companion.ofEncoded(encoded: $0) },
-            duressSecret: read(Key.duress).map { DisarmSecret.companion.ofEncoded(encoded: $0) },
-            contacts: loadContacts(),
-            http: loadHttp(),
-            alertMessage: read(Key.alertMessage),
+        var unreadable = false
+        func value(_ key: Key) -> String? {
+            switch read(key) {
+            case .found(let value): return value
+            case .absent: return nil
+            case .unreadable:
+                unreadable = true
+                return nil
+            }
+        }
+
+        let secret = value(Key.secret).map { DisarmSecret.companion.ofEncoded(encoded: $0) }
+        let duressSecret = value(Key.duress).map { DisarmSecret.companion.ofEncoded(encoded: $0) }
+        let contacts = self.contacts(from: value(Key.contacts))
+        let http = self.http(from: value(Key.http))
+        let alertMessage = value(Key.alertMessage)
+        return HalotapSettings(
+            secret: secret,
+            duressSecret: duressSecret,
+            contacts: contacts,
+            http: http,
+            alertMessage: alertMessage,
             maxAttempts: StandbySession.companion.DEFAULT_MAX_ATTEMPTS,
-            graceMillis: StandbySession.companion.DEFAULT_GRACE_MILLIS
+            graceMillis: StandbySession.companion.DEFAULT_GRACE_MILLIS,
+            unreadable: unreadable
         )
     }
 
@@ -72,16 +89,16 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
     /// Deliberately has no clear, so whoever takes the watch cannot erase the sign that an
     /// alert went out.
     func loadLastAlert() -> AlertRecord? {
-        read(Key.lastAlert).flatMap { AlertRecords.shared.decode(raw: $0) }
+        guard case .found(let raw) = read(Key.lastAlert) else { return nil }
+        return AlertRecords.shared.decode(raw: raw)
     }
 
     func saveLastAlert(record: AlertRecord) {
         write(Key.lastAlert, AlertRecords.shared.encode(record: record))
     }
 
-    private func loadContacts() -> [EmergencyContact] {
-        guard let raw = read(Key.contacts),
-              let rows = decode(raw) as? [[String: String]] else { return [] }
+    private func contacts(from raw: String?) -> [EmergencyContact] {
+        guard let raw, let rows = decode(raw) as? [[String: String]] else { return [] }
 
         return rows.compactMap { row in
             guard let name = row["name"], let phone = row["phone"],
@@ -90,9 +107,8 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         }
     }
 
-    private func loadHttp() -> HttpEscalationConfig? {
-        guard let raw = read(Key.http),
-              let fields = decode(raw) as? [String: String] else { return nil }
+    private func http(from raw: String?) -> HttpEscalationConfig? {
+        guard let raw, let fields = decode(raw) as? [String: String] else { return nil }
 
         switch fields["kind"] {
         case "webhook":
@@ -142,17 +158,25 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         }
     }
 
-    private func read(_ key: Key) -> String? {
+    private enum Read {
+        case found(String)
+        case absent
+        /// Stored, perhaps, but the Keychain would not hand it over.
+        case unreadable
+    }
+
+    private func read(_ key: Key) -> Read {
         var query = baseQuery(key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status != errSecItemNotFound else { return .absent }
+        guard status == errSecSuccess,
               let data = result as? Data,
-              let value = String(data: data, encoding: .utf8),
-              !value.isEmpty else { return nil }
-        return value
+              let value = String(data: data, encoding: .utf8) else { return .unreadable }
+        return value.isEmpty ? .absent : .found(value)
     }
 
     /// Test-only: it also erases the alert record, which the app itself must never clear.

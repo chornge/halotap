@@ -11,6 +11,27 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The right PIN disarms on Wear OS even after the settings reload.** Launching reloads the
+  settings once the phone's copy is caught up, which rebuilt the session behind a hold already in
+  progress; the correct PIN or the duress code then went to the new, idle session while the
+  alarm stayed set, so the alert went out anyway and a duress alert lost its warning. Codes now
+  compare by value, the screen's state follows its session, and the hold gesture always calls
+  the current session
+- **A crash during an unbroken hold still raises the alert.** The hold had no deadline until it
+  ended, so an app that stopped mid-hold sent nothing. The app now keeps a five-minute deadline
+  with the system while the hold lasts, renewed every minute, on both watches
+- **A storage fault is a failed send, not nothing configured.** A contact or channel that could
+  not be decrypted read as never set up, and the breach was marked done without a word. It now
+  counts as failed and is retried, on the watch and on the phone that texts for it
+- **One success no longer ends every retry.** A webhook getting through stopped the retries of
+  a failed text, and one contact reached stopped them for the rest. Retries now continue until
+  every channel and contact is reached or the retries run out, and send only to what is still
+  owed, so nobody is texted twice. What was reached is kept encrypted between retries
+- **Apple Watch retries a failed send.** It used to try each channel once. It now retries on the
+  same schedule as Wear OS while the app runs
+
 ### Changed
 
 - **kmpeer comes from Maven Central.** It moved to its own repository,

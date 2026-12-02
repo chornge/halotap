@@ -7,6 +7,7 @@ import com.halotap.app.escalation.PhoneRelay
 import com.halotap.app.escalation.RelayOutcome
 import com.halotap.app.escalation.RelayResult
 import com.halotap.app.escalation.SmsEscalationChannel
+import com.halotap.app.escalation.outcomeGiven
 import com.halotap.app.settings.KeystoreSettingsStore
 import io.github.chornge.kmpeer.DataLayerLink
 import java.text.DateFormat
@@ -32,13 +33,15 @@ class BreachRelay(private val context: Context) {
             return
         }
 
-        val contacts = KeystoreSettingsStore(context).load().contacts
+        val settings = KeystoreSettingsStore(context).load()
+        val contacts = settings.contacts
         val text = PhoneRelay.textToSend(breach, nowMillis = System.currentTimeMillis()) { millis ->
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
         }
-        val outcome = await { SmsEscalationChannel(context).text(contacts, text) }
+        val sent = await { SmsEscalationChannel(context).text(contacts, text) }
             ?.getOrElse { EscalationOutcome.Failed(it.message ?: "send threw") }
             ?: EscalationOutcome.Unconfirmed("still sending")
+        val outcome = outcomeGiven(sent, settingsUnreadable = settings.unreadable)
 
         // After the attempt: texting twice on a redelivery beats never texting.
         relayed.edit().putLong(KEY_LAST_TOKEN, breach.token).apply()
@@ -75,6 +78,7 @@ class BreachRelay(private val context: Context) {
         is EscalationOutcome.Unconfirmed -> "unconfirmed"
         is EscalationOutcome.NotConfigured -> "no contacts"
         is EscalationOutcome.Failed -> "failed ($reason)"
+        is EscalationOutcome.Partial -> "partial"
     }
 
     private companion object {

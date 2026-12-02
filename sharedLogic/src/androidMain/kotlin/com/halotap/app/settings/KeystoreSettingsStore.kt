@@ -7,6 +7,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.halotap.app.DisarmSecret
 import com.halotap.app.escalation.EmergencyContact
+import com.halotap.app.escalation.EscalationProgress
+import com.halotap.app.escalation.EscalationProgressStore
 import com.halotap.app.escalation.HttpEscalationConfig
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -27,18 +29,39 @@ import javax.crypto.spec.GCMParameterSpec
 class KeystoreSettingsStore(
     context: Context,
     preferencesName: String = DEFAULT_PREFERENCES,
-) : SettingsStore {
+) : SettingsStore, EscalationProgressStore {
 
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
 
-    override fun load(): HalotapSettings = HalotapSettings(
-        secret = read(KEY_SECRET)?.let(DisarmSecret::ofEncoded),
-        duressSecret = read(KEY_DURESS)?.let(DisarmSecret::ofEncoded),
-        contacts = loadContacts(),
-        http = loadHttpConfig(),
-        alertMessage = read(KEY_ALERT_MESSAGE),
-    )
+    override fun load(): HalotapSettings {
+        val reader = Reader()
+        return HalotapSettings(
+            secret = reader.read(KEY_SECRET)?.let(DisarmSecret::ofEncoded),
+            duressSecret = reader.read(KEY_DURESS)?.let(DisarmSecret::ofEncoded),
+            contacts = loadContacts(reader),
+            http = loadHttpConfig(reader),
+            alertMessage = reader.read(KEY_ALERT_MESSAGE),
+            unreadable = reader.failed,
+        )
+    }
+
+    override fun loadProgress(token: Long): EscalationProgress {
+        if (preferences.getLong(KEY_PROGRESS_TOKEN, 0L) != token) return EscalationProgress()
+        return EscalationProgress.decode(Reader().read(KEY_PROGRESS))
+    }
+
+    // Committed, not applied: the worker's process may go as soon as it returns a retry.
+    override fun saveProgress(token: Long, progress: EscalationProgress) {
+        preferences.edit()
+            .putLong(KEY_PROGRESS_TOKEN, token)
+            .putString(KEY_PROGRESS, encrypt(KEY_PROGRESS, progress.encode()))
+            .commit()
+    }
+
+    override fun clearProgress() {
+        preferences.edit().remove(KEY_PROGRESS_TOKEN).remove(KEY_PROGRESS).commit()
+    }
 
     override fun saveSecret(secret: DisarmSecret?) = write(KEY_SECRET, secret?.encoded)
 
@@ -73,27 +96,27 @@ class KeystoreSettingsStore(
 
     override fun saveAlertMessage(message: String?) = write(KEY_ALERT_MESSAGE, message)
 
-    override fun loadLastAlert(): AlertRecord? = read(KEY_ALERT)?.let(AlertRecords::decode)
+    override fun loadLastAlert(): AlertRecord? = Reader().read(KEY_ALERT)?.let(AlertRecords::decode)
 
     override fun saveLastAlert(record: AlertRecord) =
         write(KEY_ALERT, AlertRecords.encode(record))
 
-    private fun loadContacts(): List<EmergencyContact> {
+    private fun loadContacts(reader: Reader): List<EmergencyContact> {
         val count = preferences.getInt(KEY_CONTACT_COUNT, 0)
         return (0 until count).mapNotNull { index ->
-            val name = read("$PREFIX_CONTACT$index.name")
-            val phone = read("$PREFIX_CONTACT$index.phone")
+            val name = reader.read("$PREFIX_CONTACT$index.name")
+            val phone = reader.read("$PREFIX_CONTACT$index.phone")
             if (name != null && phone != null) EmergencyContact(name, phone) else null
         }
     }
 
-    private fun loadHttpConfig(): HttpEscalationConfig? =
-        when (read("${PREFIX_HTTP}kind")) {
-            KIND_WEBHOOK -> read("${PREFIX_HTTP}url")?.let(HttpEscalationConfig::Webhook)
+    private fun loadHttpConfig(reader: Reader): HttpEscalationConfig? =
+        when (reader.read("${PREFIX_HTTP}kind")) {
+            KIND_WEBHOOK -> reader.read("${PREFIX_HTTP}url")?.let(HttpEscalationConfig::Webhook)
             KIND_TWILIO -> {
-                val sid = read("${PREFIX_HTTP}sid")
-                val token = read("${PREFIX_HTTP}token")
-                val from = read("${PREFIX_HTTP}from")
+                val sid = reader.read("${PREFIX_HTTP}sid")
+                val token = reader.read("${PREFIX_HTTP}token")
+                val from = reader.read("${PREFIX_HTTP}from")
                 if (sid != null && token != null && from != null) {
                     HttpEscalationConfig.Twilio(sid, token, from)
                 } else {
@@ -115,21 +138,28 @@ class KeystoreSettingsStore(
         editor.apply()
     }
 
-    private fun read(key: String): String? {
-        val stored = preferences.getString(key, null) ?: return null
+    /** Reads values for one load, noting whether any stored value failed to decrypt. */
+    private inner class Reader {
+        var failed = false
+            private set
 
-        if (stored.startsWith(BOUND_PREFIX)) {
-            // A lost Keystore key, or a blob moved here from another preference key, reads as
-            // absent rather than crashing.
-            return runCatching {
-                decrypt(body = stored.removePrefix(BOUND_PREFIX), aad = key)
-            }.getOrNull()
+        fun read(key: String): String? {
+            val stored = preferences.getString(key, null) ?: return null
+
+            if (stored.startsWith(BOUND_PREFIX)) {
+                // A lost Keystore key, or a blob moved here from another preference key, reads as
+                // absent rather than crashing.
+                return decryptOrNote { decrypt(body = stored.removePrefix(BOUND_PREFIX), aad = key) }
+            }
+
+            // An unbound value from before key binding: read it, then rewrite it bound.
+            val legacy = decryptOrNote { decrypt(body = stored, aad = null) } ?: return null
+            write(key, legacy)
+            return legacy
         }
 
-        // An unbound value from before key binding: read it, then rewrite it bound.
-        val legacy = runCatching { decrypt(body = stored, aad = null) }.getOrNull() ?: return null
-        write(key, legacy)
-        return legacy
+        private fun decryptOrNote(decrypt: () -> String): String? =
+            runCatching(decrypt).onFailure { failed = true }.getOrNull()
     }
 
     private fun encrypt(key: String, value: String): String {
@@ -200,6 +230,8 @@ class KeystoreSettingsStore(
         const val KEY_ALERT = "alert.last"
 
         const val KEY_ALERT_MESSAGE = "alert.message"
+        const val KEY_PROGRESS = "escalation.progress"
+        const val KEY_PROGRESS_TOKEN = "escalation.progress.token"
         const val KIND_WEBHOOK = "webhook"
         const val KIND_TWILIO = "twilio"
     }

@@ -8,7 +8,11 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import androidx.test.platform.app.InstrumentationRegistry
 import com.halotap.app.BreachReason
+import com.halotap.app.escalation.EscalationProgress
+import com.halotap.app.escalation.HttpEscalationChannel
 import com.halotap.app.escalation.HttpEscalationConfig
+import com.halotap.app.escalation.InMemoryEscalationProgressStore
+import com.halotap.app.escalation.SmsEscalationChannel
 import com.halotap.app.settings.AlertRecord
 import com.halotap.app.settings.InMemoryArmedMarkerStore
 import com.halotap.app.settings.InMemorySettingsStore
@@ -36,6 +40,7 @@ class EscalationWorkerTest {
 
     private lateinit var settings: InMemorySettingsStore
     private lateinit var markers: InMemoryArmedMarkerStore
+    private lateinit var progress: InMemoryEscalationProgressStore
 
     /** A webhook nothing is listening on, so the HTTP channel fails fast and locally. */
     private val deadWebhook = HttpEscalationConfig.Webhook(url = "https://127.0.0.1:1/halotap")
@@ -46,6 +51,7 @@ class EscalationWorkerTest {
     fun setUp() {
         settings = InMemorySettingsStore()
         markers = InMemoryArmedMarkerStore()
+        progress = InMemoryEscalationProgressStore()
         clearTokens()
     }
 
@@ -80,6 +86,7 @@ class EscalationWorkerTest {
                         context = appContext,
                         parameters = workerParameters,
                         settings = store,
+                        progressStore = progress,
                         tokens = tokens(),
                         markers = markers,
                     )
@@ -206,5 +213,29 @@ class EscalationWorkerTest {
         val result = runWorker(token = 15_000)
 
         assertTrue(result is ListenableWorker.Result.Success, "expected success, got $result")
+    }
+
+    @Test
+    fun settingsThatCouldNotBeReadAreRetriedNotTakenAsNothingConfigured() {
+        settings = InMemorySettingsStore(HalotapSettings(unreadable = true))
+
+        val result = runWorker(token = 16_000, store = settings)
+
+        assertTrue(result is ListenableWorker.Result.Retry, "expected a retry, got $result")
+        assertEquals(0L, tokens().handledToken())
+    }
+
+    @Test
+    fun aRetryRemembersWhatFinishedAndTheLastRunForgetsIt() {
+        settings = InMemorySettingsStore(HalotapSettings(http = deadWebhook))
+
+        runWorker(token = 17_000, store = settings)
+        val saved = progress.loadProgress(17_000)
+        assertNull(saved.finished(HttpEscalationChannel.ID), "the failed webhook is still owed")
+        val texting = listOf(SmsEscalationChannel.ID, PhoneRelayChannel.ID)
+        assertEquals(1, texting.count { saved.finished(it) != null })
+
+        runWorker(token = 17_000, runAttemptCount = 99, store = settings)
+        assertEquals(EscalationProgress(), progress.loadProgress(17_000))
     }
 }

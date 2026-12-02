@@ -152,6 +152,7 @@ internal fun Banner(
 /** Null means the worker has not reported yet, not that nothing was sent. */
 internal fun String?.describe(): String = when {
     this == null -> "Alerting contacts\u2026"
+    contains("partial") -> "Some contacts not reached"
     contains("delivered") -> "Contacts alerted"
     contains("phone=unconfirmed") -> "Handed to your phone to text"
     contains("unconfirmed") -> "Alert sent, delivery unconfirmed"

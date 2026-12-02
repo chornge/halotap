@@ -51,6 +51,8 @@ struct StandbyView: View {
     @State private var standDownWait = 0
     /// Time left to resume a hold the system interrupted. Zero while the hold is unbroken.
     @State private var interruptedFor: Int64 = 0
+    /// When the unbroken hold's lease was last handed over; zero when none is held.
+    @State private var leaseRenewedAt: Int64 = 0
 
     // Drives the challenge deadline, so that waiting in silence still escalates.
     private let heartbeat = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -217,6 +219,7 @@ struct StandbyView: View {
                 state = session.tick(nowMillis: now)
             }
             interruptedFor = session.interruptedRemainingMillis(nowMillis: now)
+            renewHoldLease(now: now)
         }
         // The backstop for a teardown, such as an incoming call, that ends the gesture late.
         .onChange(of: scenePhase) { _, phase in
@@ -363,7 +366,8 @@ struct StandbyView: View {
             message: BreachMessages.shared.forBreach(
                 reason: breached.reason,
                 custom: configured.alertMessage
-            )
+            ),
+            settingsUnreadable: configured.unreadable
         )
         markers.save(sinceMillis: nil)
         scheduler.standDown()
@@ -373,21 +377,47 @@ struct StandbyView: View {
             httpConfig: configured.http,
             reason: breached.reason
         )
-        do {
-            let attempts = try await escalator.escalate(context: context)
-            attemptSummary = summarize(attempts)
-        } catch {
-            attemptSummary = "Could not reach contacts"
+        // Retried in-process only: watchOS gives a suspended app no way to wake itself, so a
+        // retry waits for the app to run again.
+        var progress = EscalationProgress()
+        var run: Int32 = 0
+        while true {
+            let summary: String
+            var retrying = false
+            do {
+                let attempts = try await escalator.escalate(context: context, progress: progress)
+                summary = summarize(attempts)
+                retrying = EscalationVerdicts.shared.verdictFor(
+                    attempts: attempts,
+                    runAttemptCount: run,
+                    maxRetries: EscalationVerdicts.shared.DEFAULT_MAX_RETRIES
+                ) == .retry
+                progress = progress.after(attempts: attempts)
+            } catch {
+                summary = "Could not reach contacts"
+            }
+            // A later breach owns the screen and the record; this one keeps retrying regardless.
+            if tokens.handledToken() == token {
+                attemptSummary = retrying ? "\(summary). Trying again\u{2026}" : summary
+                // Written after every run, whatever the outcome, and standing down must not erase it.
+                store.saveLastAlert(record: AlertRecord(
+                    occurredAtMillis: occurredAt,
+                    reason: breached.reason,
+                    detail: summary
+                ))
+            }
+            guard retrying else { return }
+            try? await Task.sleep(
+                for: .milliseconds(EscalationVerdicts.shared.retryDelayMillis(runAttemptCount: run))
+            )
+            run += 1
         }
-        // Written whatever the outcome, and standing down must not erase it.
-        store.saveLastAlert(record: AlertRecord(
-            occurredAtMillis: occurredAt,
-            reason: breached.reason,
-            detail: attemptSummary ?? ""
-        ))
     }
 
     private func summarize(_ attempts: [EscalationAttempt]) -> String {
+        if attempts.contains(where: { $0.outcome is EscalationOutcomePartial }) {
+            return "Some contacts not reached"
+        }
         let delivered = attempts.filter { $0.outcome is EscalationOutcomeDelivered }
         if !delivered.isEmpty {
             return "Contacts alerted via " + delivered.map(\.channelId).joined(separator: ", ")
@@ -419,6 +449,20 @@ struct StandbyView: View {
         scheduler.challengeOpened(
             deadline: Date().addingTimeInterval(Double(deadline - AppClock.nowMillis()) / 1000)
         )
+    }
+
+    /// An unbroken hold has no deadline, so the system gets a lease instead: if the app stops
+    /// without warning, such as a crash, the breach comes when the lease runs out.
+    private func renewHoldLease(now: Int64) {
+        guard let lease = session.holdLeaseMillis(nowMillis: now)?.int64Value else {
+            leaseRenewedAt = 0
+            return
+        }
+        guard leaseRenewedAt == 0
+            || now - leaseRenewedAt >= StandbySession.companion.HOLD_LEASE_RENEW_MILLIS else { return }
+        leaseRenewedAt = now
+        tokens.open(token: lease)
+        scheduler.challengeOpened(deadline: Date().addingTimeInterval(Double(lease - now) / 1000))
     }
 
     private static func minutes(_ millis: Int64) -> String {

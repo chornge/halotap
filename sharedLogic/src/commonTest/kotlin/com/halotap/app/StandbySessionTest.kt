@@ -665,3 +665,59 @@ class InterruptedHoldTest {
         assertEquals(14_000, session.deadlineMillis())
     }
 }
+
+/** An unbroken hold has no deadline, so a crash mid-hold would otherwise send nothing. */
+class HoldLeaseTest {
+
+    private val grace = StandbySession.DEFAULT_INTERRUPTED_GRACE_MILLIS
+
+    private fun session() = StandbySession(DisarmSecret.ofPin("1234"))
+
+    @Test
+    fun anUnbrokenHoldLeasesTheSameWaitAnInterruptionGets() {
+        val session = session()
+        session.hold(nowMillis = 0)
+
+        assertEquals(60_000 + grace, session.holdLeaseMillis(nowMillis = 60_000))
+    }
+
+    @Test
+    fun theLeaseIsNeverADeadlineTheSessionActsOnItself() {
+        val session = session()
+        session.hold(nowMillis = 0)
+
+        assertNull(session.deadlineMillis())
+        assertIs<StandbyState.Armed>(session.tick(nowMillis = grace * 10))
+    }
+
+    @Test
+    fun nothingIsLeasedOnceThereIsARealDeadline() {
+        val interrupted = session().also { it.hold(nowMillis = 0); it.interrupt(nowMillis = 1_000) }
+        val challenged = session().also { it.hold(nowMillis = 0); it.release(nowMillis = 1_000) }
+
+        assertNull(interrupted.holdLeaseMillis(nowMillis = 2_000))
+        assertNull(challenged.holdLeaseMillis(nowMillis = 2_000))
+    }
+
+    @Test
+    fun nothingIsLeasedWhileIdle() {
+        assertNull(session().holdLeaseMillis(nowMillis = 0))
+    }
+
+    @Test
+    fun aRestoredLeaseComesBackAsAHoldToResume() {
+        val before = session()
+        before.hold(nowMillis = 0)
+        val lease = before.holdLeaseMillis(nowMillis = 60_000)!!
+
+        val after = session()
+        after.restoreArmed(
+            heldSinceMillis = 0,
+            openDeadlineMillis = lease,
+            handledDeadlineMillis = 0,
+            nowMillis = 90_000,
+        )
+
+        assertEquals(StandbyState.Armed(heldSinceMillis = 0, deadlineMillis = lease), after.state)
+    }
+}

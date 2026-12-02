@@ -22,6 +22,8 @@ data class HalotapSettings(
     val alertMessage: String? = null,
     val maxAttempts: Int = StandbySession.DEFAULT_MAX_ATTEMPTS,
     val graceMillis: Long = StandbySession.DEFAULT_GRACE_MILLIS,
+    /** Something was saved but could not be read back, so a missing field may not be a choice. */
+    val unreadable: Boolean = false,
 ) {
     /** Contacts are optional: arming with no one to call is valid. */
     val isConfigured: Boolean get() = secret != null
