@@ -26,6 +26,8 @@ class BreachCoordinator(private val context: Context) : Breaches {
         alarms.schedule(deadlineElapsedRealtime, BreachReason.DEADLINE_PASSED)
     }
 
+    override fun holdLeased(untilElapsedRealtime: Long) = challengeOpened(untilElapsedRealtime)
+
     override fun openDeadline(): Long = tokens.openToken()
 
     override fun handledDeadline(): Long = tokens.handledToken()

@@ -96,6 +96,8 @@ fun StandbyScreen(
         }
     }
 
+    HoldLease(session, state, breaches)
+
     // Done here, not in the effect above: the activity may be on its way out, and the deadline
     // must reach the system before it goes.
     fun interrupt() {
@@ -207,6 +209,18 @@ fun StandbyScreen(
                     },
                 )
             }
+        }
+    }
+}
+
+/** Keeps the system holding a deadline while the hold is unbroken, renewed until it ends. */
+@Composable
+private fun HoldLease(session: StandbySession, state: StandbyState, breaches: Breaches) {
+    val holding = state is StandbyState.Armed && state.deadlineMillis == null
+    LaunchedEffect(holding, session) {
+        while (holding) {
+            session.holdLeaseMillis(SystemClock.elapsedRealtime())?.let(breaches::holdLeased)
+            delay(StandbySession.HOLD_LEASE_RENEW_MILLIS)
         }
     }
 }

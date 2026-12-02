@@ -15,6 +15,12 @@ interface Breaches {
      */
     fun challengeOpened(deadlineElapsedRealtime: Long)
 
+    /**
+     * The hold is unbroken: if this app stops without renewing the lease, breach at
+     * [untilElapsedRealtime]. Replaced by [challengeOpened], or ended by [standDown].
+     */
+    fun holdLeased(untilElapsedRealtime: Long)
+
     /** The deadline last handed to [challengeOpened] and not stood down, or zero. */
     fun openDeadline(): Long
 

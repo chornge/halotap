@@ -266,6 +266,32 @@ class StandbyScreenTest {
         assertTrue(breaches.calls.none { it.startsWith("breachNow") }, breaches.calls.toString())
     }
 
+    /** A crash mid-hold has no deadline to fall back on, only the lease. */
+    @Test
+    fun anUnbrokenHoldLeasesTheSystemADeadlineAndRenewsIt() {
+        startScreen()
+
+        hold()
+        val expected = SystemClock.elapsedRealtime() + StandbySession.DEFAULT_INTERRUPTED_GRACE_MILLIS
+        val first = breaches.leases.single()
+        assertTrue(first in expected - 5_000..expected, "lease $first, expected about $expected")
+
+        advance(StandbySession.HOLD_LEASE_RENEW_MILLIS)
+        assertEquals(2, breaches.leases.size, breaches.leases.toString())
+    }
+
+    @Test
+    fun releasingEndsTheLeaseWithTheChallengeDeadline() {
+        startScreen()
+        hold()
+
+        release()
+        advance(StandbySession.HOLD_LEASE_RENEW_MILLIS)
+
+        assertEquals(1, breaches.leases.size, breaches.leases.toString())
+        assertEquals("challengeOpened", breaches.calls.last())
+    }
+
     private fun reloadSecrets(pin: String) {
         compose.runOnUiThread {
             secret.value = DisarmSecret.ofPin(pin)
@@ -353,6 +379,7 @@ private class RecordingBreaches : Breaches {
 
     val calls = mutableListOf<String>()
     val deadlines = mutableListOf<Long>()
+    val leases = mutableListOf<Long>()
     var openDeadline = 0L
     private val summary = MutableStateFlow<String?>(null)
 
@@ -366,6 +393,10 @@ private class RecordingBreaches : Breaches {
             calls += "challengeOpened"
             deadlines += deadlineElapsedRealtime
         }
+    }
+
+    override fun holdLeased(untilElapsedRealtime: Long) {
+        leases += untilElapsedRealtime
     }
 
     override fun openDeadline(): Long = openDeadline

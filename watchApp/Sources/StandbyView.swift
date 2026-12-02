@@ -51,6 +51,8 @@ struct StandbyView: View {
     @State private var standDownWait = 0
     /// Time left to resume a hold the system interrupted. Zero while the hold is unbroken.
     @State private var interruptedFor: Int64 = 0
+    /// When the unbroken hold's lease was last handed over; zero when none is held.
+    @State private var leaseRenewedAt: Int64 = 0
 
     // Drives the challenge deadline, so that waiting in silence still escalates.
     private let heartbeat = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -217,6 +219,7 @@ struct StandbyView: View {
                 state = session.tick(nowMillis: now)
             }
             interruptedFor = session.interruptedRemainingMillis(nowMillis: now)
+            renewHoldLease(now: now)
         }
         // The backstop for a teardown, such as an incoming call, that ends the gesture late.
         .onChange(of: scenePhase) { _, phase in
@@ -419,6 +422,20 @@ struct StandbyView: View {
         scheduler.challengeOpened(
             deadline: Date().addingTimeInterval(Double(deadline - AppClock.nowMillis()) / 1000)
         )
+    }
+
+    /// An unbroken hold has no deadline, so the system gets a lease instead: if the app stops
+    /// without warning, such as a crash, the breach comes when the lease runs out.
+    private func renewHoldLease(now: Int64) {
+        guard let lease = session.holdLeaseMillis(nowMillis: now)?.int64Value else {
+            leaseRenewedAt = 0
+            return
+        }
+        guard leaseRenewedAt == 0
+            || now - leaseRenewedAt >= StandbySession.companion.HOLD_LEASE_RENEW_MILLIS else { return }
+        leaseRenewedAt = now
+        tokens.open(token: lease)
+        scheduler.challengeOpened(deadline: Date().addingTimeInterval(Double(lease - now) / 1000))
     }
 
     private static func minutes(_ millis: Int64) -> String {
