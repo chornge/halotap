@@ -96,6 +96,7 @@ class EscalationWorker internal constructor(
                 occurredAtMillis = occurredAtMillis,
                 contacts = configured.contacts,
                 message = BreachMessages.forBreach(reason, configured.alertMessage),
+                settingsUnreadable = configured.unreadable,
             ),
             progressStore.loadProgress(token),
         )

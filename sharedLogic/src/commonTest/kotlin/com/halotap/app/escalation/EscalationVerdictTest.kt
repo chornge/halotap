@@ -77,6 +77,14 @@ class EscalationVerdictTest {
     }
 
     @Test
+    fun settingsThatCouldNotBeReadAreRetried() {
+        assertEquals(
+            EscalationVerdict.RETRY,
+            verdict(outcomeGiven(EscalationOutcome.NotConfigured, settingsUnreadable = true)),
+        )
+    }
+
+    @Test
     fun eachRetryWaitsTwiceAsLongAsTheOneBefore() {
         assertEquals(
             listOf(30_000L, 60_000L, 120_000L, 240_000L, 480_000L),

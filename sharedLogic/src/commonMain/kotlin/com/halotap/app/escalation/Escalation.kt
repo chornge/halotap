@@ -68,6 +68,11 @@ data class BreachContext(
     val occurredAtMillis: Long,
     val contacts: List<EmergencyContact>,
     val message: String,
+    /**
+     * Something was stored but could not be read back, so an empty [contacts] or a missing
+     * channel may be a storage fault rather than a choice. Nothing configured then counts as failed.
+     */
+    val settingsUnreadable: Boolean = false,
 )
 
 sealed interface EscalationOutcome {
@@ -91,7 +96,21 @@ sealed interface EscalationOutcome {
      */
     data class Partial(val reached: Set<String>, val reason: String) : EscalationOutcome
 
+    companion object {
+        const val UNREADABLE_SETTINGS: String = "the saved settings could not be read"
+    }
 }
+
+/**
+ * [outcome], except that nothing configured is a failure when the settings could not be read:
+ * contacts lost to a storage fault must not pass for contacts never added.
+ */
+fun outcomeGiven(outcome: EscalationOutcome, settingsUnreadable: Boolean): EscalationOutcome =
+    if (settingsUnreadable && outcome is EscalationOutcome.NotConfigured) {
+        EscalationOutcome.Failed(EscalationOutcome.UNREADABLE_SETTINGS)
+    } else {
+        outcome
+    }
 
 interface EscalationChannel {
     /** Stable identifier, used in reporting. */
@@ -160,10 +179,11 @@ class Escalator(
             EscalationOutcome.Failed(failure.message ?: failure::class.simpleName ?: "unknown")
         }
 
-        if (earlier.isEmpty()) return outcome
-        return when (outcome) {
-            is EscalationOutcome.Failed -> EscalationOutcome.Partial(earlier, outcome.reason)
-            is EscalationOutcome.Partial -> outcome.copy(reached = earlier + outcome.reached)
+        val settled = outcomeGiven(outcome, context.settingsUnreadable)
+        if (earlier.isEmpty()) return settled
+        return when (settled) {
+            is EscalationOutcome.Failed -> EscalationOutcome.Partial(earlier, settled.reason)
+            is EscalationOutcome.Partial -> settled.copy(reached = earlier + settled.reached)
             // The rest were reached now, or nobody is left to send to.
             else -> EscalationOutcome.Delivered
         }

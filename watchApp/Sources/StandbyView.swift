@@ -366,7 +366,8 @@ struct StandbyView: View {
             message: BreachMessages.shared.forBreach(
                 reason: breached.reason,
                 custom: configured.alertMessage
-            )
+            ),
+            settingsUnreadable: configured.unreadable
         )
         markers.save(sinceMillis: nil)
         scheduler.standDown()

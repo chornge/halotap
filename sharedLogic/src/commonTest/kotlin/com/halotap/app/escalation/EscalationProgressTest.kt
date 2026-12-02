@@ -10,12 +10,16 @@ import kotlin.test.assertTrue
 private val ada = EmergencyContact(name = "Ada", phoneNumber = "+15550001")
 private val grace = EmergencyContact(name = "Grace", phoneNumber = "+15550002")
 
-private fun breach() =
+private fun breach(
+    settingsUnreadable: Boolean = false,
+    contacts: List<EmergencyContact> = listOf(ada, grace),
+) =
     BreachContext(
         reason = BreachReason.DEADLINE_PASSED,
         occurredAtMillis = 1_700_000_000_000,
-        contacts = listOf(ada, grace),
+        contacts = contacts,
         message = "Halotap alert",
+        settingsUnreadable = settingsUnreadable,
     )
 
 /** Answers each run with the next outcome, and records who it was asked to reach. */
@@ -89,6 +93,24 @@ class EscalationProgressTest {
 
         assertIs<EscalationOutcome.Partial>(outcome)
         assertEquals(setOf(ada.phoneNumber), outcome.reached)
+    }
+
+    @Test
+    fun nothingConfiguredIsAFailureWhenTheSettingsCouldNotBeRead() = runTest {
+        val sms = ScriptedChannel("sms", EscalationOutcome.NotConfigured)
+
+        val outcome = Escalator(listOf(sms)).escalate(breach(settingsUnreadable = true)).single().outcome
+
+        assertEquals(EscalationOutcome.Failed(EscalationOutcome.UNREADABLE_SETTINGS), outcome)
+    }
+
+    @Test
+    fun nothingConfiguredIsNotAFailureWhenTheSettingsWereRead() = runTest {
+        val sms = ScriptedChannel("sms", EscalationOutcome.NotConfigured)
+
+        val outcome = Escalator(listOf(sms)).escalate(breach(contacts = emptyList())).single().outcome
+
+        assertEquals(EscalationOutcome.NotConfigured, outcome)
     }
 
     @Test

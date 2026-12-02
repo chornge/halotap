@@ -17,6 +17,13 @@ final class KeychainSettingsStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testSettingsThatWereNeverSavedAreAbsentNotUnreadable() {
+        XCTAssertFalse(store.load().unreadable)
+
+        store.saveContacts(contacts: [EmergencyContact(name: "Ada", phoneNumber: "+15550001")])
+        XCTAssertFalse(store.load().unreadable)
+    }
+
     func testTheAlertMessageRoundTripsAndClears() {
         XCTAssertNil(store.load().alertMessage, "a fresh store has no custom wording")
 

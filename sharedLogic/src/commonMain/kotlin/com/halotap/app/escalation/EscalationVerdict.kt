@@ -47,7 +47,8 @@ object EscalationVerdicts {
      * still owed, given the run's [EscalationProgress].
      *
      * [EscalationOutcome.Unconfirmed] counts as finished: the send will likely complete on its
-     * own, and retrying would alert the same person twice. Nothing configured is not a failure.
+     * own, and retrying would alert the same person twice. Nothing configured is not a failure,
+     * unless the settings could not be read, in which case the channel reports it as failed.
      *
      * [runAttemptCount] is zero on the first run, matching Android's `ListenableWorker`.
      */

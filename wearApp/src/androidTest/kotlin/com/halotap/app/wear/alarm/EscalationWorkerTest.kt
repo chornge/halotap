@@ -216,6 +216,16 @@ class EscalationWorkerTest {
     }
 
     @Test
+    fun settingsThatCouldNotBeReadAreRetriedNotTakenAsNothingConfigured() {
+        settings = InMemorySettingsStore(HalotapSettings(unreadable = true))
+
+        val result = runWorker(token = 16_000, store = settings)
+
+        assertTrue(result is ListenableWorker.Result.Retry, "expected a retry, got $result")
+        assertEquals(0L, tokens().handledToken())
+    }
+
+    @Test
     fun aRetryRemembersWhatFinishedAndTheLastRunForgetsIt() {
         settings = InMemorySettingsStore(HalotapSettings(http = deadWebhook))
 
