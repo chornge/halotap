@@ -31,7 +31,7 @@ TEXT = (0xE6, 0xEA, 0xF0)
 BOLD = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
 REGULAR = "/System/Library/Fonts/Supplemental/Arial.ttf"
 
-NAME = "HaloTap"
+NAME = "Halotap"
 
 # Releasing starts the challenge; the PIN is what disarms.
 TAGLINE = [
