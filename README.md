@@ -71,6 +71,11 @@ relaunch comes back on watch with the same deadline, because the armed moment is
 marker is dropped after an hour or a reboot, so a walk that ended days ago cannot arm the app
 behind your back.
 
+An unbroken hold is covered the same way. While you hold, the app keeps handing the system a
+deadline five minutes out and renews it every minute, so if the app stops without warning, from
+a crash or the system ending it, the alert goes out once that deadline passes. Reopen Halotap
+before then and it comes back on watch with that deadline; hold again to carry on.
+
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself: `WKApplication` exposes no such call, and Apple's guidelines tell apps never
 to quit themselves. So both platforms return to `Idle` instead. Identical behavior is worth more
@@ -165,6 +170,13 @@ always registered and a user-supplied one is **added, never substituted**: a mis
 should cost a redundant alert, not the alarm. A channel that throws is recorded as a failure
 and the rest still run.
 
+A failed send is retried up to five more times, waiting 30 seconds and doubling each time, and
+only for what is still owed: a channel that got through is not run again, and contacts already
+texted are not texted twice. One channel or one contact getting through does not end the
+retries for the rest. On Wear OS the retries run in a background worker that outlives the app.
+On Apple Watch they run inside the app, and watchOS does not let a suspended app wake itself,
+so a retry waits until the app runs again.
+
 | Platform | Built-in channel | Why |
 | --- | --- | --- |
 | Wear OS | SMS to every contact, no tap: from the watch's own radio, or through the phone | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
@@ -188,7 +200,8 @@ why configuring a bring-your-own channel matters much more on Apple Watch.
 **Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
 credentials. Twilio texts every contact; a webhook receives the breach and the contact list, and
 reaching them is up to the server behind it. Unconfigured, it reports `NotConfigured`, which is
-treated as a non-event rather than a failure. It is written against a small `HttpPoster`
+treated as a non-event rather than a failure, unless the saved settings could not be read: a
+storage fault that hides the contacts or the channel is a failure, and is retried. It is written against a small `HttpPoster`
 interface, so `:sharedLogic` still has **no third-party dependencies at all**, which is worth
 something in an app asked to carry an emergency path.
 
