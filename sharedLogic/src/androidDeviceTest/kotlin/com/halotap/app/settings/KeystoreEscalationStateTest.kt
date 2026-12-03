@@ -74,8 +74,8 @@ class KeystoreEscalationStateTest {
 
     @Test
     fun clearingEscalationProgressForgetsIt() {
-        val delivered = listOf(EscalationAttempt("sms", EscalationOutcome.Delivered))
-        store().saveProgress(token = 7_000, EscalationProgress().after(delivered))
+        val sent = listOf(EscalationAttempt("sms", EscalationOutcome.Sent))
+        store().saveProgress(token = 7_000, EscalationProgress().after(sent))
 
         store().clearProgress()
 

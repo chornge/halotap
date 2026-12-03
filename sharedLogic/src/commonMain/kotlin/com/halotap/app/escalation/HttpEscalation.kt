@@ -83,7 +83,7 @@ class HttpEscalationChannel(
             "Authorization" to "Basic " + base64("${config.accountSid}:${config.authToken}"),
         )
         val failures = mutableListOf<String>()
-        val delivered = mutableSetOf<String>()
+        val sent = mutableSetOf<String>()
 
         for (contact in context.contacts) {
             val body = listOf(
@@ -93,7 +93,7 @@ class HttpEscalationChannel(
             ).joinToString("&") { (key, value) -> "$key=${formEncode(value)}" }
 
             when (val outcome = poster.post(config.messagesUrl, headers, body).toOutcome()) {
-                is EscalationOutcome.Delivered -> delivered += contact.phoneNumber
+                is EscalationOutcome.Sent -> sent += contact.phoneNumber
                 is EscalationOutcome.Failed -> failures += "${contact.name}: ${outcome.reason}"
                 // Unreachable from an HTTP response; listed for exhaustiveness.
                 is EscalationOutcome.NotConfigured,
@@ -104,8 +104,8 @@ class HttpEscalationChannel(
         }
 
         return when {
-            failures.isEmpty() -> EscalationOutcome.Delivered
-            delivered.isNotEmpty() -> EscalationOutcome.Partial(delivered, failures.joinToString("; "))
+            failures.isEmpty() -> EscalationOutcome.Sent
+            sent.isNotEmpty() -> EscalationOutcome.Partial(sent, failures.joinToString("; "))
             else -> EscalationOutcome.Failed(failures.joinToString("; "))
         }
     }
@@ -114,7 +114,7 @@ class HttpEscalationChannel(
         is HttpPostResult.TransportFailure -> EscalationOutcome.Failed(reason)
         is HttpPostResult.Response ->
             if (statusCode in HTTP_SUCCESS) {
-                EscalationOutcome.Delivered
+                EscalationOutcome.Sent
             } else {
                 EscalationOutcome.Failed("HTTP $statusCode: ${body.take(n = 200)}")
             }

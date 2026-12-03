@@ -24,7 +24,7 @@ class PhoneRelayChannel(
             message = context.message,
         )
         link.publish(PhoneRelay.BREACH_PATH, PhoneRelay.encodeBreach(breach))
-        // Never Delivered: the Data Layer taking it says nothing about the phone having texted.
+        // Never Sent: the Data Layer taking it says nothing about the phone having texted.
         return EscalationOutcome.Unconfirmed("handed to the phone to text")
     }
 
@@ -34,7 +34,7 @@ class PhoneRelayChannel(
         /** [summary] once the phone has reported what it did with the breach. */
         fun settle(summary: String, outcome: RelayOutcome): String {
             val label = when (outcome) {
-                RelayOutcome.TEXTED -> "delivered"
+                RelayOutcome.TEXTED -> "sent"
                 RelayOutcome.UNCONFIRMED -> "sent-unconfirmed"
                 RelayOutcome.FAILED -> "failed"
                 RelayOutcome.NO_CONTACTS -> "not-configured"

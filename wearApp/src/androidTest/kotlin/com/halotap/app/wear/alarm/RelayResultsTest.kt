@@ -44,12 +44,17 @@ class RelayResultsTest {
     }
 
     @Test
-    fun aTextedReportReadsAsContactsAlerted() {
+    fun aTextedReportReadsAsSent() {
         assertEquals("Handed to your phone to text", handedOver.describe())
         assertEquals(
-            "Contacts alerted",
+            "Alert sent",
             PhoneRelayChannel.settle(handedOver, RelayOutcome.TEXTED).describe(),
         )
+    }
+
+    @Test
+    fun anAlertSavedWhenSentWasCalledDeliveredStillReadsAsSent() {
+        assertEquals("Alert sent", "sms=delivered, http=not-configured".describe())
     }
 
     @Test
@@ -63,14 +68,14 @@ class RelayResultsTest {
     @Test
     fun anUnconfirmedReportNoLongerSaysItIsWaitingOnThePhone() {
         assertEquals(
-            "Alert sent, delivery unconfirmed",
+            "Alert handed off, not confirmed",
             PhoneRelayChannel.settle(handedOver, RelayOutcome.UNCONFIRMED).describe(),
         )
     }
 
     @Test
     fun aBreachTheWatchTextedItselfIsLeftAlone() {
-        val texted = "sms=delivered, http=not-configured"
+        val texted = "sms=sent, http=not-configured"
 
         assertEquals(texted, PhoneRelayChannel.settle(texted, RelayOutcome.FAILED))
     }
@@ -85,7 +90,7 @@ class RelayResultsTest {
         )
         val later = reported.copy(occurredAtMillis = 2_000)
 
-        assertEquals("phone=delivered, http=not-configured", results().settle(reported).detail)
+        assertEquals("phone=sent, http=not-configured", results().settle(reported).detail)
         assertEquals(handedOver, results().settle(later).detail)
     }
 }

@@ -120,12 +120,16 @@ not surprises:
   unmeasured; see `docs/hardware-test-plan.md`.
 - **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at
   all, so the built-in channel places a call to the first contact, and `openSystemURL`
-  reports nothing back, so even that is recorded as unconfirmed rather than delivered. The
+  reports nothing back, so even that is recorded as unconfirmed rather than sent. The
   bring-your-own channel that reaches everybody is set in the iPhone app and sent to the watch
   over WatchConnectivity; a user without the iPhone app, or who never sets it, has the single
   call only, and the watch's settings say so. Wear OS texts every contact and runs the user's
   own channel alongside it. The iPhone-to-watch delivery is proven between paired simulators,
   not yet between real devices; see README.md.
+- **"Alert sent" means a channel took the alert, not that a contact received it.** A text counts
+  as sent once the network accepts it, since Halotap requests no delivery report; Twilio's
+  answer means the message was queued, and a webhook's 2xx means the endpoint accepted it.
+  Nothing tells Halotap that a contact's phone received the alert.
 - **The channel's credentials travel and rest on two devices.** A Twilio auth token or webhook
   URL set on the iPhone is stored in that iPhone's Keychain (this-device-only, after first
   unlock) and sent over WatchConnectivity, which Apple encrypts between paired devices, into

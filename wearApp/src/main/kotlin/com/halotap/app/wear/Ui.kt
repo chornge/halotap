@@ -153,11 +153,15 @@ internal fun Banner(
 internal fun String?.describe(): String = when {
     this == null -> "Alerting contacts\u2026"
     contains("partial") -> "Some contacts not reached"
-    contains("delivered") -> "Contacts alerted"
+    // "delivered" is what alert records saved before "sent" call it.
+    hasOutcome("sent") || hasOutcome("delivered") -> "Alert sent"
     contains("phone=unconfirmed") -> "Handed to your phone to text"
-    contains("unconfirmed") -> "Alert sent, delivery unconfirmed"
+    contains("unconfirmed") -> "Alert handed off, not confirmed"
     all { it.isWhitespace() } || !contains("=") -> "Alerting contacts\u2026"
     none { it == '=' } -> "Could not reach contacts"
     split(", ").all { it.endsWith("not-configured") } -> "No alert channel set up"
     else -> "Could not reach contacts"
 }
+
+private fun String.hasOutcome(label: String): Boolean =
+    split(", ").any { it.substringAfter('=') == label }

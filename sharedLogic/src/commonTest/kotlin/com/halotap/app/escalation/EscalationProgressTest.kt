@@ -54,15 +54,15 @@ class EscalationProgressTest {
 
     @Test
     fun aChannelThatFinishedIsNotRunAgainAndKeepsItsOutcome() = runTest {
-        val sms = ScriptedChannel("sms", EscalationOutcome.Delivered)
-        val http = ScriptedChannel("http", EscalationOutcome.Failed("timeout"), EscalationOutcome.Delivered)
+        val sms = ScriptedChannel("sms", EscalationOutcome.Sent)
+        val http = ScriptedChannel("http", EscalationOutcome.Failed("timeout"), EscalationOutcome.Sent)
 
         val retry = Escalator(listOf(sms, http)).runTwice()
 
         assertEquals(1, sms.askedToReach.size)
         assertEquals(2, http.askedToReach.size)
         assertEquals(
-            listOf(EscalationOutcome.Delivered, EscalationOutcome.Delivered),
+            listOf(EscalationOutcome.Sent, EscalationOutcome.Sent),
             retry.map { it.outcome },
         )
     }
@@ -72,13 +72,13 @@ class EscalationProgressTest {
         val sms = ScriptedChannel(
             "sms",
             EscalationOutcome.Partial(setOf(ada.phoneNumber), "Grace: no service"),
-            EscalationOutcome.Delivered,
+            EscalationOutcome.Sent,
         )
 
         val retry = Escalator(listOf(sms)).runTwice()
 
         assertEquals(listOf(grace.phoneNumber), sms.askedToReach[1])
-        assertEquals(EscalationOutcome.Delivered, retry.single().outcome)
+        assertEquals(EscalationOutcome.Sent, retry.single().outcome)
     }
 
     @Test
@@ -131,7 +131,7 @@ class EscalationProgressTest {
     fun progressSurvivesBeingSavedAndLoaded() {
         val progress = EscalationProgress().after(
             listOf(
-                EscalationAttempt("http", EscalationOutcome.Delivered),
+                EscalationAttempt("http", EscalationOutcome.Sent),
                 EscalationAttempt("phone", EscalationOutcome.Unconfirmed("handed to the phone to text")),
                 EscalationAttempt("call", EscalationOutcome.NotConfigured),
                 EscalationAttempt(
@@ -153,10 +153,17 @@ class EscalationProgressTest {
     }
 
     @Test
+    fun progressSavedWhenSentWasCalledDeliveredStillReadsAsSent() {
+        val decoded = EscalationProgress.decode("done\tsms\tdelivered")
+
+        assertEquals(EscalationOutcome.Sent, decoded.finished("sms"))
+    }
+
+    @Test
     fun anotherBreachsProgressIsNotLoaded() {
         val store = InMemoryEscalationProgressStore()
-        val delivered = listOf(EscalationAttempt("sms", EscalationOutcome.Delivered))
-        store.saveProgress(token = 1, EscalationProgress().after(delivered))
+        val sent = listOf(EscalationAttempt("sms", EscalationOutcome.Sent))
+        store.saveProgress(token = 1, EscalationProgress().after(sent))
 
         assertEquals(EscalationProgress(), store.loadProgress(token = 2))
     }

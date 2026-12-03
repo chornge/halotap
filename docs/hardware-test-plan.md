@@ -198,7 +198,7 @@ line of `clock-measurement.md`.
 ### A8. Does the dial actually go through?
 
 watchOS cannot text, so the built-in channel dials the first contact, and `openSystemURL`
-reports nothing back. That is why the alert record says "delivery unconfirmed".
+reports nothing back. That is why the alert record says "Alert handed off, not confirmed".
 
 **Changes:** README, the channel table; SECURITY.md, "An Apple Watch breach reaches one
 contact".
@@ -282,7 +282,8 @@ LTE watch with an active line only.
 
 **Changes:** README, the channel table.
 
-1. One contact, built-in message. **Write down:** delivered, and the alert record text.
+1. One contact, built-in message. **Write down:** whether the contact's phone received it, and
+   the alert record text.
 2. Several contacts, and a custom message close to 280 characters, sent with the duress code so
    the warning is appended. **Write down:** did every recipient get it, and as one message or
    several?
@@ -301,7 +302,7 @@ wear-pair-check` shows the handover between emulators; this checks it with a rea
    **Write down:** whether it was texted late, and with the time it was raised.
 4. **Write down:** what the alert screen said before and after the phone texted, in both
    steps. It must read "Handed to your phone to text" until the phone has texted, then
-   "Contacts alerted", or "Could not reach contacts" if the phone could not send.
+   "Alert sent", or "Could not reach contacts" if the phone could not send.
 
 ### W4. Notification permission and the boot notice
 

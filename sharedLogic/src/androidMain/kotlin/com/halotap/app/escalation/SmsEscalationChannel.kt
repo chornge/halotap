@@ -23,7 +23,7 @@ import kotlin.coroutines.suspendCoroutine
  * Needs [Manifest.permission.SEND_SMS]; an ACTION_SENDTO intent would make the user tap send.
  *
  * Waits for each `sentIntent` result: `sendTextMessage` returns normally with no signal, SIM or
- * service, so not throwing is not a delivery.
+ * service, so not throwing does not mean the text was sent.
  */
 class SmsEscalationChannel(
     private val appContext: Context,
@@ -106,7 +106,7 @@ class SmsEscalationChannel(
 
     /**
      * A contact is reached only when every part of their message reported [Activity.RESULT_OK].
-     * One still outstanding is not sent to again: the radio may yet deliver it. Some contacts
+     * One still outstanding is not sent to again: the radio may yet send it. Some contacts
      * failing while others did not is [EscalationOutcome.Partial], so the failed ones are retried.
      */
     private fun verdict(
@@ -116,7 +116,7 @@ class SmsEscalationChannel(
         failures: MutableList<String>,
         settled: Boolean,
     ): EscalationOutcome {
-        val delivered = mutableSetOf<String>()
+        val sent = mutableSetOf<String>()
         val pending = mutableSetOf<String>()
 
         ticketsByContact.forEach { (index, tickets) ->
@@ -124,7 +124,7 @@ class SmsEscalationChannel(
             val codes = tickets.map { results[it] }
             when {
                 codes.any { it == null } -> pending += contact.phoneNumber
-                codes.all { it == Activity.RESULT_OK } -> delivered += contact.phoneNumber
+                codes.all { it == Activity.RESULT_OK } -> sent += contact.phoneNumber
                 else -> {
                     val error = codes.filterNotNull().first { it != Activity.RESULT_OK }
                     failures += "${contact.name}: ${error.describe()}"
@@ -132,11 +132,11 @@ class SmsEscalationChannel(
             }
         }
 
-        val reached = delivered + pending
+        val reached = sent + pending
         return when {
             failures.isNotEmpty() && reached.isNotEmpty() ->
                 EscalationOutcome.Partial(reached, failures.joinToString("; "))
-            delivered.isNotEmpty() -> EscalationOutcome.Delivered
+            sent.isNotEmpty() -> EscalationOutcome.Sent
             pending.isNotEmpty() || !settled -> EscalationOutcome.Unconfirmed(
                 "handed to the radio; no confirmation within ${resultTimeoutMillis}ms",
             )

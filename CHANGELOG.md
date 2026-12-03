@@ -17,6 +17,11 @@ refuses a tag that disagrees with the catalog.
   the Android phone, each part of a save was queued to be written later, so the app being
   killed straight after could lose the change, or keep a contact count without the contacts.
   Each save is now a single write that finishes before the save returns
+- **An alert is reported as sent, not as reaching contacts.** The watch said "Contacts alerted"
+  once the network accepted a text, Twilio queued it or a webhook answered 2xx, and none of
+  those shows that a contact received it. It now says "Alert sent". An alert handed off with no
+  answer at all, such as the Apple Watch's call, says "Alert handed off, not confirmed" rather
+  than "Alert sent, delivery unconfirmed"
 
 ## [0.4.5] - 2026-12-03
 

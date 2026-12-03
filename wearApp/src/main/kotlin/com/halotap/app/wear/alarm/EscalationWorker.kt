@@ -123,7 +123,7 @@ class EscalationWorker internal constructor(
         Log.i(TAG, "escalation finished: reason=$reason, $summary")
         val output = workDataOf(
             KEY_SUMMARY to summary,
-            KEY_DELIVERED to escalator.succeeded(attempts),
+            KEY_SUCCEEDED to escalator.succeeded(attempts),
             KEY_TOKEN to token,
         )
 
@@ -135,7 +135,7 @@ class EscalationWorker internal constructor(
     }
 
     private fun EscalationOutcome.label(): String = when (this) {
-        is EscalationOutcome.Delivered -> "delivered"
+        is EscalationOutcome.Sent -> "sent"
         is EscalationOutcome.Unconfirmed -> "unconfirmed"
         is EscalationOutcome.NotConfigured -> "not-configured"
         is EscalationOutcome.Failed -> "failed"
@@ -149,7 +149,7 @@ class EscalationWorker internal constructor(
         const val KEY_REASON = "reason"
         const val KEY_TOKEN = "token"
         const val KEY_SUMMARY = "summary"
-        const val KEY_DELIVERED = "delivered"
+        const val KEY_SUCCEEDED = "succeeded"
 
         /**
          * One unique name per breach, with KEEP rather than REPLACE: the running app and a fired

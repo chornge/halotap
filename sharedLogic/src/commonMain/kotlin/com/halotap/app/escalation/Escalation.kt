@@ -76,12 +76,15 @@ data class BreachContext(
 )
 
 sealed interface EscalationOutcome {
-    /** The channel confirmed the alert went out. */
-    data object Delivered : EscalationOutcome
+    /**
+     * The channel confirmed it sent the alert: the network accepted the text, Twilio queued it, or
+     * the webhook answered 2xx. No channel confirms that a contact's phone received it.
+     */
+    data object Sent : EscalationOutcome
 
     /**
-     * Handed to the system, which reported no result. Deliberately distinct from [Delivered]:
-     * contacts must never be reported as alerted when that is unknown.
+     * Handed to the system, which reported no result. Deliberately distinct from [Sent]: an
+     * alert must never be reported as sent when that is unknown.
      */
     data class Unconfirmed(val detail: String) : EscalationOutcome
 
@@ -128,7 +131,7 @@ enum class EscalationPolicy {
     /** Run every channel, even after one succeeds: a breach is when redundancy matters most. */
     ALL_CHANNELS,
 
-    /** Stop at the first confirmed delivery. */
+    /** Stop at the first channel that confirms it sent the alert. */
     FIRST_SUCCESS,
 }
 
@@ -154,7 +157,7 @@ class Escalator(
         for (channel in channels) {
             val outcome = progress.finished(channel.id) ?: run(channel, context, progress)
             attempts += EscalationAttempt(channel.id, outcome)
-            if (policy == EscalationPolicy.FIRST_SUCCESS && outcome is EscalationOutcome.Delivered) {
+            if (policy == EscalationPolicy.FIRST_SUCCESS && outcome is EscalationOutcome.Sent) {
                 break
             }
         }
@@ -185,18 +188,18 @@ class Escalator(
             is EscalationOutcome.Failed -> EscalationOutcome.Partial(earlier, settled.reason)
             is EscalationOutcome.Partial -> settled.copy(reached = earlier + settled.reached)
             // The rest were reached now, or nobody is left to send to.
-            else -> EscalationOutcome.Delivered
+            else -> EscalationOutcome.Sent
         }
     }
 
-    /** True only when a channel *confirmed* delivery. [EscalationOutcome.Unconfirmed] does not count. */
+    /** True only when a channel *confirmed* sending. [EscalationOutcome.Unconfirmed] does not count. */
     fun succeeded(attempts: List<EscalationAttempt>): Boolean =
-        attempts.any { it.outcome is EscalationOutcome.Delivered || it.outcome is EscalationOutcome.Partial }
+        attempts.any { it.outcome is EscalationOutcome.Sent || it.outcome is EscalationOutcome.Partial }
 
     /** True when something was handed off, confirmed or not. Weaker than [succeeded]. */
     fun attempted(attempts: List<EscalationAttempt>): Boolean =
         attempts.any {
-            it.outcome is EscalationOutcome.Delivered ||
+            it.outcome is EscalationOutcome.Sent ||
                 it.outcome is EscalationOutcome.Unconfirmed ||
                 it.outcome is EscalationOutcome.Partial
         }

@@ -36,7 +36,7 @@ class EscalationProgress private constructor(
     fun encode(): String = buildList {
         done.forEach { (channelId, outcome) ->
             when (outcome) {
-                is EscalationOutcome.Delivered -> add("$DONE\t$channelId\t$DELIVERED")
+                is EscalationOutcome.Sent -> add("$DONE\t$channelId\t$SENT")
                 is EscalationOutcome.NotConfigured -> add("$DONE\t$channelId\t$NOT_CONFIGURED")
                 is EscalationOutcome.Unconfirmed -> add("$DONE\t$channelId\t$UNCONFIRMED\t${outcome.detail}")
                 is EscalationOutcome.Failed, is EscalationOutcome.Partial -> Unit
@@ -55,7 +55,10 @@ class EscalationProgress private constructor(
     companion object {
         private const val DONE = "done"
         private const val REACHED = "reached"
-        private const val DELIVERED = "delivered"
+        private const val SENT = "sent"
+
+        /** What progress saved before [EscalationOutcome.Sent] had that name calls it. */
+        private const val SENT_FORMERLY = "delivered"
         private const val NOT_CONFIGURED = "not-configured"
         private const val UNCONFIRMED = "unconfirmed"
 
@@ -76,7 +79,7 @@ class EscalationProgress private constructor(
         }
 
         private fun outcomeFor(value: String): EscalationOutcome? = when (value.substringBefore('\t')) {
-            DELIVERED -> EscalationOutcome.Delivered
+            SENT, SENT_FORMERLY -> EscalationOutcome.Sent
             NOT_CONFIGURED -> EscalationOutcome.NotConfigured
             UNCONFIRMED -> EscalationOutcome.Unconfirmed(value.afterTab())
             else -> null

@@ -57,7 +57,7 @@ class SmsEscalationChannelTest {
     }
 
     @Test
-    fun aSendWithNoConfirmationIsUnconfirmedNotDelivered() {
+    fun aSendWithNoConfirmationIsUnconfirmedNotSent() {
         // sendTextMessage never throws on no signal, so a call that returned is not a delivery.
         // A 1 ms window guarantees no radio result arrives in time.
         val channel = SmsEscalationChannel(context, resultTimeoutMillis = 1)
@@ -74,7 +74,7 @@ class SmsEscalationChannelTest {
         val outcome = escalate(channel, breach(EmergencyContact("Test", "+15555551234")))
 
         assertTrue(
-            outcome is EscalationOutcome.Delivered ||
+            outcome is EscalationOutcome.Sent ||
                 outcome is EscalationOutcome.Unconfirmed ||
                 outcome is EscalationOutcome.Failed,
             "unexpected outcome: $outcome",

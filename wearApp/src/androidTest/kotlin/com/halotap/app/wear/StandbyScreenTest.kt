@@ -147,9 +147,9 @@ class StandbyScreenTest {
         compose.onNodeWithText("Alerting contacts…").assertIsDisplayed()
         assertContains(breaches.calls, "breachNow:${BreachReason.WRONG_SECRET}")
 
-        breaches.report("sms=delivered")
+        breaches.report("sms=sent")
         settle()
-        compose.onNodeWithText("Contacts alerted").assertIsDisplayed()
+        compose.onNodeWithText("Alert sent").assertIsDisplayed()
     }
 
     @Test
