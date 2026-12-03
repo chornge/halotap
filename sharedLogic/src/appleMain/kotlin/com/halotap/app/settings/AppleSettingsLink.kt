@@ -55,10 +55,10 @@ object AppleSettingsLink {
      */
     @Throws(PeerLinkException::class, IllegalStateException::class, CancellationException::class)
     suspend fun catchUp(store: SettingsStore): Boolean {
-        val applied = link.received(SettingsSync.PATH).filter { SettingsSync.apply(it, store) }
-        if (applied.isEmpty()) return false
+        val newest = SettingsSync.newest(link.received(SettingsSync.PATH)) ?: return false
+        if (!SettingsSync.apply(newest, store)) return false
         NSLog("HalotapSync: caught up on the iPhone's channel")
-        applied.forEach(::confirm)
+        confirm(newest)
         return true
     }
 
