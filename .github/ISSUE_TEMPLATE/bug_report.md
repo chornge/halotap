@@ -4,7 +4,7 @@ about: Something does not work
 labels: bug
 ---
 
-**Do not use this for security issues.** See [SECURITY.md](../../SECURITY.md) — anything that
+**Do not use this for security issues.** See [SECURITY.md](../../SECURITY.md): anything that
 lets someone defeat the alarm should be reported privately.
 
 **What happened**

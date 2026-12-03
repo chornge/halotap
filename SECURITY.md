@@ -1,6 +1,6 @@
 # Security
 
-Halotap is a personal-safety app. A security bug here is not an inconvenience — it is
+Halotap is a personal-safety app. A security bug here is not an inconvenience: it is
 somebody's alarm not going off. Please report anything you find.
 
 ## Reporting
@@ -25,7 +25,7 @@ In scope, and worth reporting:
 
 - Anything that lets a breach be suppressed without the correct code
 - Anything that erases or forges the stored record of an alert that was sent
-- Anything that distinguishes a duress entry from a real disarm, from the outside — a
+- Anything that distinguishes a duress entry from a real disarm, from the outside: a
   different screen, a different delay, a different counter, a buzz on one and not the other.
   The list is open on purpose: the test for this compares what the two draw, so anything the
   watch does through a channel other than its screen is outside what that test can see
@@ -89,7 +89,7 @@ not surprises:
   tested; see `docs/hardware-test-plan.md`, W5. A watch that never
   receives its contacts has nobody to alert, and says so on its own settings screen.
 - **Clearing the alert screen is cosmetic, and a force-quit does it for free.** Standing down
-  needs the disarm PIN — the duress code is refused — and wrong codes buy a doubling delay, up
+  needs the disarm PIN, not the duress code, and wrong codes buy a doubling delay, up
   to a minute. The delay is persisted, so killing the app does not hand back a fresh set of
   attempts; a deadline written before a *reboot* is discarded, because it is a monotonic
   reading and honoring it would lock the user out of their own watch, but the failure count
@@ -99,7 +99,7 @@ not surprises:
   evidence, the record is.
 - **Letting the watch sleep does not extend the deadline, but this is unconfirmed on
   hardware.** Before 0.2.0 the Apple Watch measured every deadline on `mach_absolute_time`, which
-  stops while a Darwin device is suspended -- and a watch suspends seconds after the wrist
+  stops while a Darwin device is suspended, and a watch suspends seconds after the wrist
   drops, which is exactly what happens when it is taken. The ten-second challenge was ten
   seconds of *awake* time, and a breach whose deadline had long passed was read as still live,
   so the relaunch escalated nothing at all. Since 0.2.0 the Apple Watch reads
@@ -110,7 +110,7 @@ not surprises:
   produce it.
 - **Apple Watch durability is weaker than Wear OS, and cannot be made equal.** There is no
   `AlarmManager` equivalent. Halotap schedules a `WKExtendedRuntimeSession` at the deadline,
-  which relaunches the app — but only if the user has made Halotap the default responder for
+  which relaunches the app, but only if the user has made Halotap the default responder for
   its session type; otherwise it fails with `notApprovedToSchedule`. A local notification
   fires regardless, but it cannot run code, so it buzzes the wrist rather than sending the
   alert. On relaunch the app escalates a breach whose deadline passed within the last two

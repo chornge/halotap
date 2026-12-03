@@ -22,7 +22,7 @@ every doc comment that before 0.2.0 said only "monotonic", which was true of bot
 therefore distinguished nothing.
 
 A watch suspends the moment the wrist drops. That is precisely what happens when the watch is
-taken, or when someone drops it — the case the whole app is built for. If the clock stops
+taken, or when someone drops it, which is the case the whole app is built for. If the clock stops
 there, the ten-second challenge takes ten seconds *of awake time*, which may be minutes or
 hours of real time.
 
@@ -32,7 +32,7 @@ The host measurement below settles the *direction*. Only the *magnitude* on a wr
 open, and the swap is correct under either outcome:
 
 - If the watch suspends mid-challenge, the swap is required, for the reason in the next section.
-- If it does not — the `alarm` background mode may hold it awake — the swap changes nothing for
+- If it does not (the `alarm` background mode may hold it awake), the swap changes nothing for
   the challenge but still fixes `isArmedMarkerUsable`, whose hour-long staleness bound spans
   periods the watch certainly sleeps through.
 
@@ -71,8 +71,8 @@ is worth escalating, comparing the **stored monotonic deadline** against a **fre
 reading**. With a clock that stopped:
 
 - The user releases, the wrist drops, the watch suspends ~2 s into the challenge.
-- 100 s of real time pass. The notification fires — it is scheduled on the wall clock, so it is
-  on time — and the user raises their wrist.
+- 100 s of real time pass. The notification fires on time, since it is scheduled on the wall
+  clock, and the user raises their wrist.
 - The clock reports 2 s elapsed. The deadline still looks to be in the future.
 - `actionFor` returns `NOTHING`. The app decides there is nothing to report. **Nobody is
   alerted.**
@@ -89,21 +89,21 @@ the function whose contract depends on them.
 The confirmation cannot be done in a simulator or under XCTest: neither suspends the way a watch
 on a wrist does. It needs a real watch, worn.
 
-`ClockProbe` samples the app's own clock — through `AppClock.nowMillis()`, not a copy of it —
-alongside every raw clock watchOS offers, on every scene-phase change, and keeps the samples in
-`UserDefaults` so they survive the suspension being measured. Debug builds only; the Release
+`ClockProbe` samples the app's own clock, through `AppClock.nowMillis()` rather than a copy of
+it, alongside every raw clock watchOS offers, on every scene-phase change, and keeps the samples
+in `UserDefaults` so they survive the suspension being measured. Debug builds only; the Release
 binary contains none of it.
 
 1. Build and run the Debug configuration on a **real Apple Watch** (not the simulator).
 2. Open **Settings → Debug → Clock probe**, tap **Clear samples**, then **Take a sample now**.
-3. Put the watch on and lower your wrist. Leave it alone for **five minutes or more** — do not
+3. Put the watch on and lower your wrist. Leave it alone for **five minutes or more**. Do not
    raise your wrist, and do not keep the screen on.
 4. Raise your wrist, reopen **Settings → Debug → Clock probe**.
 5. Read the **Verdict** line.
 
 For the case that actually matters, repeat steps 2–4 but **arm and release the app first**, so
 a challenge is live when the wrist drops. That measures the suspension behavior during the
-exact ten seconds in question, which may differ from an idle watch — `WKExtendedRuntimeSession`
+exact ten seconds in question, which may differ from an idle watch: `WKExtendedRuntimeSession`
 and the `alarm` background mode may hold the app awake.
 
 ## Reading the result
@@ -126,7 +126,7 @@ clean one over a gap it slept through, and only the second is evidence.
 
 **`FAIL: the app clock lost 4m 58s of 5m 2s. A 10s deadline really took 5m 8s.`**
 
-The fix did not hold — `CLOCK_MONOTONIC_RAW` is not behaving as the host measurement predicts on
+The fix did not hold: `CLOCK_MONOTONIC_RAW` is not behaving as the host measurement predicts on
 watchOS. Record the full per-clock table from the screen, because it says which clock *does*
 count sleep there, and that is the one to move to.
 
@@ -140,7 +140,7 @@ Worth knowing before reading a live-challenge result as a regression. Before 0.2
 Halotap **lenient**: time the watch spent asleep did not count against the user. Corrected, the
 challenge is a true ten seconds of real time, so the app fires more readily than before 0.2.0.
 
-That is the documented intent — "silence counts as a breach on purpose" — but ten real seconds
+That is the documented intent ("silence counts as a breach on purpose"), but ten real seconds
 is short if the wrist drops before the user starts typing, so the false-alarm rate should be
 expected to rise relative to the buggy behavior. `DEFAULT_GRACE_MILLIS` is deliberately left at
 10 s until the on-wrist reading is recorded: changing the clock and the window at the same time
