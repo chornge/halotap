@@ -18,7 +18,8 @@ class SettingsCatchUp(context: Context) {
 
     /** True if anything from the phone was applied, so the caller knows to reload. */
     suspend fun refresh(store: SettingsStore): Boolean = try {
-        val applied = link.received(SettingsSync.PATH).any { SettingsSync.apply(it, store) }
+        val newest = SettingsSync.newest(link.received(SettingsSync.PATH))
+        val applied = newest != null && SettingsSync.apply(newest, store)
         if (applied) Log.i(TAG, "settings caught up from the phone")
         applied
     } catch (failure: PeerLinkException) {

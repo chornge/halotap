@@ -300,6 +300,31 @@ class SettingsSyncTest {
     }
 
     @Test
+    fun catchingUpTakesTheNewestPayloadWhateverTheOrder() {
+        val earlierPhone = SettingsSync.encode(phoneSettings, stampMillis = 100)
+        val currentPhone = SettingsSync.encode(
+            phoneSettings.copy(contacts = listOf(EmergencyContact("Grace", "+15550002"))),
+            stampMillis = 200,
+        )
+
+        assertEquals(currentPhone, SettingsSync.newest(listOf(earlierPhone, currentPhone)))
+        assertEquals(currentPhone, SettingsSync.newest(listOf(currentPhone, earlierPhone)))
+    }
+
+    @Test
+    fun aPayloadWithoutAStampLosesToOneWithIt() {
+        val stamped = SettingsSync.encode(phoneSettings, stampMillis = 1)
+        val unstamped = stamped - SettingsSync.KEY_STAMP
+
+        assertEquals(stamped, SettingsSync.newest(listOf(unstamped, stamped)))
+    }
+
+    @Test
+    fun thereIsNothingToCatchUpOnWhenNothingIsHeld() {
+        assertNull(SettingsSync.newest(emptyList()))
+    }
+
+    @Test
     fun aConfirmationFromANewerWatchIsNotGuessedAt() {
         val newer = SettingsSync.encodeApplied(stampMillis = 5) + ("version" to SettingsSync.VERSION + 1)
 

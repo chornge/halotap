@@ -49,6 +49,13 @@ object SettingsSync {
 
     fun stampOf(values: Map<String, Any?>): Long? = (values[KEY_STAMP] as? Number)?.toLong()
 
+    /**
+     * The most recently sent of [payloads], for catching up on launch. A Wear OS watch can hold
+     * one per phone that ever published, and an earlier phone's must not win over the current one.
+     */
+    fun newest(payloads: List<Map<String, Any?>>): Map<String, Any?>? =
+        payloads.maxByOrNull { stampOf(it) ?: Long.MIN_VALUE }
+
     fun encodeApplied(stampMillis: Long): Map<String, Any?> =
         mapOf(KEY_VERSION to VERSION, KEY_STAMP to stampMillis)
 
@@ -141,10 +148,10 @@ object SettingsSync {
 
             else -> null
         }
+}
 
-    private fun Any?.asStrings(): List<String>? = when (this) {
-        is Array<*> -> mapNotNull { it as? String }
-        is List<*> -> mapNotNull { it as? String }
-        else -> null
-    }
+private fun Any?.asStrings(): List<String>? = when (this) {
+    is Array<*> -> mapNotNull { it as? String }
+    is List<*> -> mapNotNull { it as? String }
+    else -> null
 }
