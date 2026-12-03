@@ -26,9 +26,9 @@ refuses a tag that disagrees with the catalog.
   watch connection on CI could outlast its wait. Typing now waits for the keyboard, and that
   test checks the typed URL before saving
 - **A watch catching up at launch takes the newest settings.** It applied the first payload it
-  held that it could read, and a Wear OS watch can hold one from every phone that ever
-  published, so an earlier phone's contacts could replace the current phone's. It now applies
-  only the one sent most recently
+  held that it could read. A Wear OS watch holds one payload per phone that has published
+  settings to it, in no set order, so contacts from a phone the watch was paired with earlier
+  could replace the current phone's. It now applies only the one sent most recently
 - **The phone app no longer logs contact names.** When a text relayed for the watch failed, the
   log line carried the failure reason, which names each contact the text did not reach. It now
   logs only that the relay failed, as the watch already did
