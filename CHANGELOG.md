@@ -16,6 +16,15 @@ refuses a tag that disagrees with the catalog.
 - **A channel saved while the iPhone switches watches is sent right away.** kmpeer 0.1.0 refused
   a publish made during the switch, so the app showed the channel as not yet sent until its next
   launch resent it. kmpeer 0.1.1 waits for the session to come back instead
+- **The iPhone app says "Saved" only once a channel has been saved.** At every launch it resends
+  the saved channel to the watch, and that resend ended in "Saved." even on a fresh install with
+  nothing saved. Without a saved channel it now says "No channel saved.", and a save shows
+  "Saved." at once instead of after the watch connection answers
+- **The iPhone UI tests no longer fail at random.** They typed before the field had the
+  keyboard, so the URL could arrive as a single character and the save was refused. The test
+  for a saved webhook also took the launch resend's "Saved" as proof of its own save, and a slow
+  watch connection on CI could outlast its wait. Typing now waits for the keyboard, and that
+  test checks the typed URL before saving
 
 ## [0.4.4] - 2026-12-02
 
