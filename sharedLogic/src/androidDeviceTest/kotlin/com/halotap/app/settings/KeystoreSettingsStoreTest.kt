@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.halotap.app.DisarmSecret
 import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.HttpEscalationConfig
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -103,6 +104,14 @@ class KeystoreSettingsStoreTest {
         store.saveContacts(listOf(EmergencyContact("Ada", "+1")))
 
         assertEquals(listOf("Ada"), store().load().contacts.map { it.name })
+    }
+
+    @Test
+    fun aSaveIsOnDiskWhenItReturns() {
+        store().saveContacts(listOf(EmergencyContact("Ada", "+1")))
+
+        val onDisk = File(context.dataDir, "shared_prefs/$preferencesName.xml").readText()
+        assertTrue("contact.count" in onDisk && "contact.0.phone" in onDisk)
     }
 
     @Test

@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings are on disk as soon as they are saved, and saved whole.** On the Wear OS watch and
+  the Android phone, each part of a save was queued to be written later, so the app being
+  killed straight after could lose the change, or keep a contact count without the contacts.
+  Each save is now a single write that finishes before the save returns
+
 ## [0.4.5] - 2026-12-03
 
 A watch catching up at launch applies the newest settings, not whichever it read first, and the
