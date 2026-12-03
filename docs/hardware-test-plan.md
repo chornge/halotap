@@ -8,8 +8,8 @@ rediscovered.
 Ordered by what the answer unblocks, not by how long it takes. A1 and W1 are the two that decide
 whether each platform's central promise is real.
 
-Some tests need a small Debug-only hook that does not exist yet. They are marked **Needs:** and
-are worth building before the hardware arrives, so the first evening is spent measuring.
+Some tests need a small Debug-only hook that is not in the code. They are marked **Needs:** and
+are worth building before testing on a watch, so the time with the watch is spent measuring.
 
 ## Which watches
 
@@ -129,7 +129,7 @@ the default interruption level, which a Focus is allowed to hold back.
 `interruptionLevel = .timeSensitive` exists to get through a Focus, but it needs the
 `com.apple.developer.usernotifications.time-sensitive` entitlement. Whether a free Apple ID can
 sign that is unclear, and so is what happens to a time-sensitive notification sent *without*
-the entitlement. One report has it not appearing at all, which is why it is not in the code yet.
+the entitlement. It may not appear at all, which is why the code does not set it.
 
 **Changes:** whether `BreachScheduler.scheduleNotification` sets the level, and the entitlements
 file.
@@ -142,7 +142,7 @@ file.
 
 ### A4. Refused notifications, and where the switch lives
 
-Settings now says so when notifications are refused, and tells the user to "turn them on in
+Settings says so when notifications are refused, and tells the user to "turn them on in
 notification settings". That wording is deliberately vague, because where a watch-only app's
 switch lives (the watch's own Settings, or the Watch app on the iPhone) was not checkable on the
 simulator.
@@ -156,8 +156,8 @@ simulator.
 
 ### A5. Does a scheduled session relaunch an app the system evicted?
 
-**Needs:** a Debug button that schedules a session a chosen number of minutes ahead. The spike
-that measured on-time firing used one, and it is not in the tree.
+**Needs:** a Debug button that schedules a session a chosen number of minutes ahead. The
+simulator run that measured on-time firing used one, which was not kept in the code.
 
 The simulator showed sessions firing on time while the app was alive. It could not show a
 relaunch from dead, because a harness terminating an app is a force-quit, and Apple documents
@@ -176,7 +176,7 @@ platform asymmetry paragraph.
 ### A6. What does `requestAutoLaunchAuthorizationStatus` really say?
 
 **Needs:** a Debug readout of the status and error. `scheduledSessionsAvailable` is dead code,
-so nothing shows it today.
+so nothing shows it.
 
 On the simulator it returns `UnsupportedSessionType` for the `alarm` type, which would mean the
 "default responder" condition the docs describe does not apply to this app at all.
@@ -192,7 +192,7 @@ The procedure, and how to read the result, are in
 [clock-measurement.md](clock-measurement.md). One idle reading and one with a live challenge
 close it out.
 
-**Changes:** SECURITY.md, "Letting the watch sleep no longer extends the deadline"; the status
+**Changes:** SECURITY.md, "Letting the watch sleep does not extend the deadline"; the status
 line of `clock-measurement.md`.
 
 ### A8. Does the dial actually go through?

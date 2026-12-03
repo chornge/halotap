@@ -44,7 +44,7 @@ Worth knowing before they bite you too:
 
 - **Kotlin default arguments do not cross into Swift.** A constructor parameter with a
   default is still required on the Apple side, spelled out at the call site. This has silently
-  split behavior between the two watches twice: the watch once ran three disarm attempts
+  split behavior between the two watches twice: the Apple Watch once ran three disarm attempts
   while Wear ran two. Read values from shared constants rather than retyping them.
 - **A canceled gesture is not a release.** If the system takes the screen, by a call or a wrist
   dropping, the user has not let go. Treating that as a release starts a silent challenge
@@ -63,7 +63,7 @@ Worth knowing before they bite you too:
   once kept the old PIN after a change in Settings until the app relaunched.
 - **A library does not bring the permissions its feature needs.** The Wear app shipped without
   `INTERNET`, so its webhook and Twilio channel could never open a socket, and every test that
-  used a fake `HttpPoster` passed. `NetworkAccessTest` now opens one.
+  used a fake `HttpPoster` passed. `NetworkAccessTest` opens one.
 - **Testing a hold with `adb shell input swipe` is misleading**: the swipe ends on its own,
   and that end is a genuine release. To test an interruption, kill the process mid-hold.
 

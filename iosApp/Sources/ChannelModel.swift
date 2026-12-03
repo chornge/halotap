@@ -1,7 +1,7 @@
 import Foundation
 import SharedLogic
 
-/// The channel form's state, and getting a saved channel to the watch. Also kept in this phone's
+/// The channel form's state, and getting a saved channel to the watch. Also kept in the iPhone's
 /// Keychain, so the form shows what was saved and it can be resent.
 @MainActor
 final class ChannelModel: ObservableObject {

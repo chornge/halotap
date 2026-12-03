@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# W5 on emulators: settings the phone app saves cross the real Data Layer to a watch app that
-# is not running, and changes made while the watch is unreachable arrive once it is back. Then
-# the other way: a breach on this radio-less watch is handed to the phone, which texts it.
+# W5 of docs/hardware-test-plan.md, on emulators: settings the phone app saves cross the real
+# Data Layer to a watch app that is not running, and changes made while the watch is unreachable
+# arrive once it is back. Then the other way: a breach on a watch that cannot text is handed to
+# the phone, which texts it.
 # Needs a pair bridged by wear-pair.sh, and the debug build of both apps (the test receivers
 # exist only there).
 #
@@ -137,7 +138,8 @@ reconnect
 await_link true || exit 1
 await_applied 1
 
-# The stamp exists for this case: without it, a payload that only removed was never delivered.
+# SettingsSync.KEY_STAMP exists for this case: without it, a payload whose only change is a
+# removal would not be delivered.
 echo "--- connected: the last contact removed"
 watch_app_down
 send --ei contacts 0

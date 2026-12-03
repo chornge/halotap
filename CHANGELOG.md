@@ -35,7 +35,7 @@ refuses a tag that disagrees with the catalog.
 
 ## [0.4.4] - 2026-12-02
 
-Fixes for five gaps in the alert path that an audit turned up. The right PIN can no longer send
+Fixes for five gaps in the alert path. The right PIN can no longer send
 an alert on Wear OS after the settings reload, a crash in the middle of a hold still raises the
 alert, a storage fault no longer passes for nothing set up, and a failed send is retried until
 every channel and contact is reached, on Apple Watch too.
@@ -73,7 +73,7 @@ every channel and contact is reached, on Apple Watch too.
 
 ## [0.4.3] - 2026-12-01
 
-Fixes for three safety gaps an audit turned up. An interrupted hold now gets five minutes to
+Fixes for three safety gaps. An interrupted hold now gets five minutes to
 resume or disarm instead of staying armed with nothing scheduled, the last alert and the
 duress code are behind the PIN, and a wrong PIN on Apple Watch no longer leaves the old
 wake-up set to raise a false alarm.
@@ -102,7 +102,7 @@ wake-up set to raise a false alarm.
 
 ## [0.4.2] - 2026-11-30
 
-Fixes for three bugs an audit of the docs turned up. The Wear OS webhook and Twilio channel
+Fixes for three bugs found while checking the docs. The Wear OS webhook and Twilio channel
 works, a code changed on Apple Watch applies at once, and the duress code stays discreet on
 Apple Watch whenever an alert channel is set. Both phone apps now have tests, kmpeer can share
 WatchConnectivity with an app's own delegate, and the docs match the code.
@@ -366,8 +366,8 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
 
   **Not done: the time-sensitive interruption level.** A Focus can hold the notification back,
   and `.timeSensitive` exists to get past that, but it needs an entitlement. Whether a free
-  Apple ID can sign it is unclear, and so is what happens without it: one report has the
-  notification not appearing at all, which is the worst outcome on offer. Both are questions for
+  Apple ID can sign it is unclear, and so is what happens without it: the notification may
+  not appear at all, which is the worst outcome on offer. Both are questions for
   a real watch and are in `docs/hardware-test-plan.md`.
 
 - **Wear OS asked for notification permission nowhere, so the one notice that admits the app
@@ -702,8 +702,8 @@ after the first public CI run exposed it.
 - **A low-battery warning** below 15%, stating the consequence rather than just the number.
   It does not refuse to arm: someone walking to their car at 8% needs the app more than
   someone at 80%
-- The phone app no longer compiles `:sharedUI` into its APK. It went with the template's
-  sample screen and had no call sites left
+- The phone app no longer compiles `:sharedUI` into its APK. It went with the Kotlin
+  Multiplatform project template's sample screen and had no call sites left
 - **The Apple Watch keeps its own settings.** A Keychain-backed store, on-watch PIN setup
   and an on-watch duress code, so the build no longer ships a compiled-in `1234` and a fake
   contact. Setup is entirely on-device: unlike Wear OS, watchOS needs no companion for it

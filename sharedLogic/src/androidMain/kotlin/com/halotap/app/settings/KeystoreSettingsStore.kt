@@ -152,7 +152,7 @@ class KeystoreSettingsStore(
                 return decryptOrNote { decrypt(body = stored.removePrefix(BOUND_PREFIX), aad = key) }
             }
 
-            // An unbound value from before key binding: read it, then rewrite it bound.
+            // An unbound value, as written before 0.2.0: read it, then rewrite it bound.
             val legacy = decryptOrNote { decrypt(body = stored, aad = null) } ?: return null
             write(key, legacy)
             return legacy
