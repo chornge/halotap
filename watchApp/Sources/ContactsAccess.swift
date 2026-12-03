@@ -12,7 +12,7 @@ enum ContactsAccess {
         case failed(String)
     }
 
-    /// Current authorisation, without prompting.
+    /// Current authorization, without prompting.
     static func status() -> CNAuthorizationStatus {
         CNContactStore.authorizationStatus(for: .contacts)
     }
