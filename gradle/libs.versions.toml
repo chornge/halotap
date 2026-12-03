@@ -1,7 +1,7 @@
 [versions]
 # The app's only version; every platform's version name and code derive from it. The leading
 # "v" must equal the release tag and is stripped wherever a bare number is required.
-appVersion = "v0.4.3"
+appVersion = "v0.4.4"
 agp = "9.1.1"
 androidxWork = "2.12.0"
 playServicesWearable = "19.0.0"

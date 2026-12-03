@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-02
+
+Fixes for five gaps in the alert path that an audit turned up. The right PIN can no longer send
+an alert on Wear OS after the settings reload, a crash in the middle of a hold still raises the
+alert, a storage fault no longer passes for nothing set up, and a failed send is retried until
+every channel and contact is reached, on Apple Watch too.
+
 ### Fixed
 
 - **The right PIN disarms on Wear OS even after the settings reload.** Launching reloads the
