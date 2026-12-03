@@ -74,6 +74,7 @@ struct StandbyView: View {
 
         let markerStore = UserDefaultsArmedMarkerStore(defaults: .standard)
         let breachTokens = UserDefaultsBreachTokens(defaults: .standard)
+        BootSession.clearIfRestarted(defaults: .standard, markers: markerStore, tokens: breachTokens)
         let newSession = Self.makeSession(secret: secret, duressSecret: duressSecret)
 
         var initial: any StandbyState = newSession.state

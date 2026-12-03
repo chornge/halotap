@@ -18,7 +18,7 @@ each other: a Series 10, 11 and 12 run the same watchOS, and Halotap uses the sa
 
 | Watch | What only it covers | Tests |
 |---|---|---|
-| A current Apple Watch (Series 12) | The newest watchOS, with the iPhone app | A1 to A13 |
+| A current Apple Watch (Series 12) | The newest watchOS, with the iPhone app | A1 to A14 |
 | An older Apple Watch, cellular if the current one is GPS | A worn battery; the call with the iPhone switched off | A12, A8 step 2 |
 | A Pixel Watch 5 with LTE | Wear OS as Google ships it, at its newest; texting from the watch's own radio | W1 to W10 |
 | An older Samsung Galaxy Watch | Samsung's power management; a worn battery; maybe a Wear OS older than 5 | W1, W6, W9 |
@@ -256,6 +256,22 @@ SECURITY.md, and kmpeer's README "Status" (github.com/chornge/kmpeer).
    iPhone. Open the watch app an hour later. **Write down:** whether Settings already shows
    Twilio, or only after a few seconds.
 4. Uninstall the iPhone app only. **Expect:** the watch app still opens, arms and breaches.
+
+### A14. A restart mid-hold
+
+The app recognizes a restart by the boot identifier watchOS gives each boot
+(`kern.bootsessionuuid`). A simulator reads the Mac's, so only a real watch shows that an app
+can read it.
+
+**Changes:** SECURITY.md ("Powering the watch off") and the README's "dropped after an hour or
+a reboot".
+
+1. Restart the watch, open Halotap within two minutes of it starting, and arm. While holding,
+   restart the watch again. Wait until it has been on for five minutes, then open Halotap.
+   **Expect:** HOLD, not ON WATCH, and no alert.
+2. Restart the watch, open Halotap within two minutes of it starting, arm, and let go. During
+   the challenge, restart the watch again. Open Halotap once it has been on for three minutes.
+   **Expect:** HOLD, and no alert.
 
 ## Wear OS
 

@@ -41,9 +41,11 @@ not surprises:
 
 - **Powering the watch off.** Scheduled alarms do not survive a reboot, so an attacker who
   turns the watch off before the deadline stops the alert. There is no fix for this: nothing
-  runs while the device is off. What Halotap does instead is **admit it** — on the next boot
-  it tells the user it stopped watching and that no alert was sent. It deliberately does not
-  escalate on boot, which could be hours later and would train people to ignore it.
+  runs while the device is off. What Halotap does instead on Wear OS is **admit it**: on the
+  next boot it tells the user it stopped watching and that no alert was sent. It deliberately
+  does not escalate on boot, which could be hours later and would train people to ignore it.
+  watchOS tells apps nothing about a boot, so on Apple Watch the first launch after a restart
+  only clears the hold and any open breach the previous boot left behind.
 - **The battery running out** has the same effect, and is far more likely than an attacker.
   Halotap warns below 15% rather than refusing to arm: someone walking to their car at 8%
   needs it more than someone at 80%, and locking them out would be the worse failure.

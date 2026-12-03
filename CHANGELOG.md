@@ -22,6 +22,12 @@ refuses a tag that disagrees with the catalog.
   those shows that a contact received it. It now says "Alert sent". An alert handed off with no
   answer at all, such as the Apple Watch's call, says "Alert handed off, not confirmed" rather
   than "Alert sent, delivery unconfirmed"
+- **On Apple Watch, a restart ends a hold, as it does on Wear OS.** The app told a hold from
+  before a restart apart only by its clock reading, and that clock restarts at zero. So a hold
+  armed early in the previous boot could come back as ON WATCH when the app was opened after
+  the restart, and a challenge left open could raise an alert for a walk that ended with it.
+  The first launch after a restart now clears both, recognizing the restart by the boot
+  identifier watchOS gives each boot
 
 ## [0.4.5] - 2026-12-03
 
