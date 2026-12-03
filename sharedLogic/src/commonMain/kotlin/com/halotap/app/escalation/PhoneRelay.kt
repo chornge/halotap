@@ -95,7 +95,7 @@ enum class RelayOutcome(internal val wire: String) {
 
     companion object {
         fun of(outcome: EscalationOutcome): RelayOutcome = when (outcome) {
-            is EscalationOutcome.Delivered -> TEXTED
+            is EscalationOutcome.Sent -> TEXTED
             is EscalationOutcome.Unconfirmed -> UNCONFIRMED
             is EscalationOutcome.Failed -> FAILED
             is EscalationOutcome.NotConfigured -> NO_CONTACTS

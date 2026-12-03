@@ -62,7 +62,7 @@ object EscalationVerdicts {
         runAttemptCount < maxRetries -> EscalationVerdict.RETRY
 
         attempts.any {
-            it.outcome is EscalationOutcome.Delivered ||
+            it.outcome is EscalationOutcome.Sent ||
                 it.outcome is EscalationOutcome.Unconfirmed ||
                 it.outcome is EscalationOutcome.Partial
         } -> EscalationVerdict.DONE

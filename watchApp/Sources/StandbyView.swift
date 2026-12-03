@@ -74,6 +74,7 @@ struct StandbyView: View {
 
         let markerStore = UserDefaultsArmedMarkerStore(defaults: .standard)
         let breachTokens = UserDefaultsBreachTokens(defaults: .standard)
+        BootSession.clearIfRestarted(defaults: .standard, markers: markerStore, tokens: breachTokens)
         let newSession = Self.makeSession(secret: secret, duressSecret: duressSecret)
 
         var initial: any StandbyState = newSession.state
@@ -418,13 +419,13 @@ struct StandbyView: View {
         if attempts.contains(where: { $0.outcome is EscalationOutcomePartial }) {
             return "Some contacts not reached"
         }
-        let delivered = attempts.filter { $0.outcome is EscalationOutcomeDelivered }
-        if !delivered.isEmpty {
-            return "Contacts alerted via " + delivered.map(\.channelId).joined(separator: ", ")
+        let sent = attempts.filter { $0.outcome is EscalationOutcomeSent }
+        if !sent.isEmpty {
+            return "Alert sent via " + sent.map(\.channelId).joined(separator: ", ")
         }
-        // Below Delivered: openSystemURL reports nothing back, so a call is never claimed reached.
+        // Below Sent: openSystemURL reports nothing back, so a call is never claimed reached.
         if attempts.contains(where: { $0.outcome is EscalationOutcomeUnconfirmed }) {
-            return "Alert sent, delivery unconfirmed"
+            return "Alert handed off, not confirmed"
         }
         if attempts.allSatisfy({ $0.outcome is EscalationOutcomeNotConfigured }) {
             return "No alert channel set up"

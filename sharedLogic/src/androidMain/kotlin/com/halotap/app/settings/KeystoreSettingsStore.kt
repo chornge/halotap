@@ -63,43 +63,43 @@ class KeystoreSettingsStore(
         preferences.edit().remove(KEY_PROGRESS_TOKEN).remove(KEY_PROGRESS).commit()
     }
 
-    override fun saveSecret(secret: DisarmSecret?) = write(KEY_SECRET, secret?.encoded)
+    override fun saveSecret(secret: DisarmSecret?) = edit { put(KEY_SECRET, secret?.encoded) }
 
-    override fun saveDuressSecret(secret: DisarmSecret?) = write(KEY_DURESS, secret?.encoded)
+    override fun saveDuressSecret(secret: DisarmSecret?) = edit { put(KEY_DURESS, secret?.encoded) }
 
-    override fun saveContacts(contacts: List<EmergencyContact>) {
+    override fun saveContacts(contacts: List<EmergencyContact>) = edit {
         // Rewrite wholesale: a shorter list must not leave the tail of a longer one behind.
-        clearIndexed(PREFIX_CONTACT)
-        preferences.edit().putInt(KEY_CONTACT_COUNT, contacts.size).apply()
+        removeAll(PREFIX_CONTACT)
+        putInt(KEY_CONTACT_COUNT, contacts.size)
         contacts.forEachIndexed { index, contact ->
-            write("$PREFIX_CONTACT$index.name", contact.name)
-            write("$PREFIX_CONTACT$index.phone", contact.phoneNumber)
+            put("$PREFIX_CONTACT$index.name", contact.name)
+            put("$PREFIX_CONTACT$index.phone", contact.phoneNumber)
         }
     }
 
-    override fun saveHttpConfig(config: HttpEscalationConfig?) {
-        clearIndexed(PREFIX_HTTP)
+    override fun saveHttpConfig(config: HttpEscalationConfig?) = edit {
+        removeAll(PREFIX_HTTP)
         when (config) {
             null -> Unit
             is HttpEscalationConfig.Webhook -> {
-                write("${PREFIX_HTTP}kind", KIND_WEBHOOK)
-                write("${PREFIX_HTTP}url", config.url)
+                put("${PREFIX_HTTP}kind", KIND_WEBHOOK)
+                put("${PREFIX_HTTP}url", config.url)
             }
             is HttpEscalationConfig.Twilio -> {
-                write("${PREFIX_HTTP}kind", KIND_TWILIO)
-                write("${PREFIX_HTTP}sid", config.accountSid)
-                write("${PREFIX_HTTP}token", config.authToken)
-                write("${PREFIX_HTTP}from", config.fromNumber)
+                put("${PREFIX_HTTP}kind", KIND_TWILIO)
+                put("${PREFIX_HTTP}sid", config.accountSid)
+                put("${PREFIX_HTTP}token", config.authToken)
+                put("${PREFIX_HTTP}from", config.fromNumber)
             }
         }
     }
 
-    override fun saveAlertMessage(message: String?) = write(KEY_ALERT_MESSAGE, message)
+    override fun saveAlertMessage(message: String?) = edit { put(KEY_ALERT_MESSAGE, message) }
 
     override fun loadLastAlert(): AlertRecord? = Reader().read(KEY_ALERT)?.let(AlertRecords::decode)
 
     override fun saveLastAlert(record: AlertRecord) =
-        write(KEY_ALERT, AlertRecords.encode(record))
+        edit { put(KEY_ALERT, AlertRecords.encode(record)) }
 
     private fun loadContacts(reader: Reader): List<EmergencyContact> {
         val count = preferences.getInt(KEY_CONTACT_COUNT, 0)
@@ -126,16 +126,20 @@ class KeystoreSettingsStore(
             else -> null
         }
 
-    private fun clearIndexed(prefix: String) {
+    // One commit per save, not apply: the process can be killed as soon as a save returns, and a
+    // save cut short would leave a contact count without its contacts.
+    private fun edit(changes: SharedPreferences.Editor.() -> Unit) {
         val editor = preferences.edit()
-        preferences.all.keys.filter { it.startsWith(prefix) }.forEach(editor::remove)
-        editor.apply()
+        editor.changes()
+        editor.commit()
     }
 
-    private fun write(key: String, value: String?) {
-        val editor = preferences.edit()
-        if (value == null) editor.remove(key) else editor.putString(key, encrypt(key, value))
-        editor.apply()
+    private fun SharedPreferences.Editor.put(key: String, value: String?) {
+        if (value == null) remove(key) else putString(key, encrypt(key, value))
+    }
+
+    private fun SharedPreferences.Editor.removeAll(prefix: String) {
+        preferences.all.keys.filter { it.startsWith(prefix) }.forEach { remove(it) }
     }
 
     /** Reads values for one load, noting whether any stored value failed to decrypt. */
@@ -154,7 +158,7 @@ class KeystoreSettingsStore(
 
             // An unbound value, as written before 0.2.0: read it, then rewrite it bound.
             val legacy = decryptOrNote { decrypt(body = stored, aad = null) } ?: return null
-            write(key, legacy)
+            edit { put(key, legacy) }
             return legacy
         }
 

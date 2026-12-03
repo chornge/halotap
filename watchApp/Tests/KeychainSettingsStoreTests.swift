@@ -160,13 +160,13 @@ final class KeychainSettingsStoreTests: XCTestCase {
         store.saveLastAlert(record: AlertRecord(
             occurredAtMillis: 1_761_800_000_000,
             reason: .duress,
-            detail: "Contacts alerted via call"
+            detail: "Alert sent via webhook"
         ))
 
         let recorded = try XCTUnwrap(KeychainSettingsStore().loadLastAlert())
         XCTAssertEqual(recorded.occurredAtMillis, 1_761_800_000_000)
         XCTAssertEqual(recorded.reason, .duress)
-        XCTAssertEqual(recorded.detail, "Contacts alerted via call")
+        XCTAssertEqual(recorded.detail, "Alert sent via webhook")
     }
 
     func testChangingOtherSettingsLeavesTheAlertRecordAlone() {

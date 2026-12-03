@@ -33,7 +33,7 @@ class CallEscalationChannel(
         @Suppress("TooGenericExceptionCaught") // Dialing must not crash the breach path.
         return try {
             WKApplication.sharedApplication().openSystemURL(url)
-            // Unconfirmed, not Delivered: openSystemURL reports neither success nor failure.
+            // Unconfirmed, not Sent: openSystemURL reports neither success nor failure.
             EscalationOutcome.Unconfirmed("dialing ${contact.name}")
         } catch (failure: Throwable) {
             EscalationOutcome.Failed(failure.message ?: "could not place the call")

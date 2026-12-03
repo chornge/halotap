@@ -83,7 +83,7 @@ class SettingsScreenTest {
         openSecurity("1234")
 
         compose.onNodeWithText("Last alert", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Contacts alerted").assertIsDisplayed()
+        compose.onNodeWithText("Alert sent").assertIsDisplayed()
         compose.onNodeWithText("Change duress").assertIsDisplayed()
         compose.onNodeWithText("Remove duress").assertIsDisplayed()
     }
@@ -204,7 +204,7 @@ class SettingsScreenTest {
         val ALERT = AlertRecord(
             occurredAtMillis = 1_700_000_000_000,
             reason = BreachReason.DURESS,
-            detail = "sms=delivered",
+            detail = "sms=sent",
         )
     }
 }

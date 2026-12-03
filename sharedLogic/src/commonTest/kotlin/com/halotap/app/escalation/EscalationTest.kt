@@ -22,7 +22,7 @@ private val breach = BreachContext(
 
 private class FakeChannel(
     override val id: String,
-    private val outcome: EscalationOutcome? = EscalationOutcome.Delivered,
+    private val outcome: EscalationOutcome? = EscalationOutcome.Sent,
 ) : EscalationChannel {
     var calls = 0
         private set
@@ -80,7 +80,7 @@ class EscalatorTest {
 
         assertEquals(1, platform.calls)
         assertTrue(attempts.first().outcome is EscalationOutcome.Failed)
-        assertEquals(EscalationOutcome.Delivered, attempts.last().outcome)
+        assertEquals(EscalationOutcome.Sent, attempts.last().outcome)
     }
 
     @Test
@@ -119,7 +119,7 @@ class HttpEscalationChannelTest {
             HttpEscalationConfig.Webhook("https://example.test/hook", mapOf("X-Token" to "abc")),
         )
 
-        assertEquals(EscalationOutcome.Delivered, channel.escalate(breach))
+        assertEquals(EscalationOutcome.Sent, channel.escalate(breach))
 
         val (url, headers, body) = poster.requests.single()
         assertEquals("https://example.test/hook", url)
@@ -139,7 +139,7 @@ class HttpEscalationChannelTest {
             HttpEscalationConfig.Twilio("AC123", "secret", "+15559999"),
         )
 
-        assertEquals(EscalationOutcome.Delivered, channel.escalate(breach))
+        assertEquals(EscalationOutcome.Sent, channel.escalate(breach))
         assertEquals(2, poster.requests.size)
 
         val (url, headers, body) = poster.requests.first()

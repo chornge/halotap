@@ -11,6 +11,24 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings are on disk as soon as they are saved, and saved whole.** On the Wear OS watch and
+  the Android phone, each part of a save was queued to be written later, so the app being
+  killed straight after could lose the change, or keep a contact count without the contacts.
+  Each save is now a single write that finishes before the save returns
+- **An alert is reported as sent, not as reaching contacts.** The watch said "Contacts alerted"
+  once the network accepted a text, Twilio queued it or a webhook answered 2xx, and none of
+  those shows that a contact received it. It now says "Alert sent". An alert handed off with no
+  answer at all, such as the Apple Watch's call, says "Alert handed off, not confirmed" rather
+  than "Alert sent, delivery unconfirmed"
+- **On Apple Watch, a restart ends a hold, as it does on Wear OS.** The app told a hold from
+  before a restart apart only by its clock reading, and that clock restarts at zero. So a hold
+  armed early in the previous boot could come back as ON WATCH when the app was opened after
+  the restart, and a challenge left open could raise an alert for a walk that ended with it.
+  The first launch after a restart now clears both, recognizing the restart by the boot
+  identifier watchOS gives each boot
+
 ## [0.4.5] - 2026-12-03
 
 A watch catching up at launch applies the newest settings, not whichever it read first, and the
@@ -331,15 +349,15 @@ alert message the user writes, and on Wear OS a disarm can no longer recall or d
   Wear OS uses Compose UI tests with the clock frozen, which is what lets the duress invariant
   be asserted as an equality rather than a resemblance: the rendered tree after a duress code
   and after a real disarm must match exactly, position for position. watchOS uses XCUITest,
-  which does now run on the watch -- `XCUIAutomation` ships for the watch simulator -- and
+  which does now run on the watch (`XCUIAutomation` ships for the watch simulator), and
   asserts the same invariant through what another process can see: the same banner, a return
   to idle rather than an alert, and an alert record in settings afterwards proving the alarm
   was raised anyway.
 
   Twelve tests on Wear OS, eight on watchOS, covering first-run setup, arming, the challenge,
   both disarm codes, running out of attempts and the way back out of an alert. Each claim they
-  exist to defend was checked by breaking the app three ways -- drawing duress differently,
-  letting duress alert nothing, moving the interrupted-hold restore into an effect -- and
+  exist to defend was checked by breaking the app three ways (drawing duress differently,
+  letting duress alert nothing, moving the interrupted-hold restore into an effect) and
   confirming exactly one test failed each time.
 
 ### Fixed
@@ -473,7 +491,7 @@ Still the build; the app is unchanged. This one unblocks ever shipping the watch
 ### Fixed
 
 - **No Apple Watch build for real hardware could link, signed or not.** A device build targets
-  arm64 and arm64_32 together — Series 9 and later alongside everything from Series 4 — and
+  arm64 and arm64_32 together (Series 9 and later alongside everything from Series 4), and
   the pre-build script staged exactly one Kotlin slice, so the linker discarded it with
   `ignoring file SharedLogic... found architecture 'arm64_32', required architecture 'arm64'`
   and the whole app failed to link. That blocked the release's device build and would have
@@ -482,7 +500,7 @@ Still the build; the app is unchanged. This one unblocks ever shipping the watch
   simulator path still builds the single slice it needs: linking four to use one would make
   the inner loop several times slower for nothing
 - **The unsigned release build used a signing mode the device SDK refuses.** It passed
-  `CODE_SIGN_IDENTITY=-`, which is fine on the simulator and rejected on device hardware —
+  `CODE_SIGN_IDENTITY=-`, which is fine on the simulator and rejected on device hardware:
   Xcode 26 says "Ad Hoc code signing is not allowed with SDK 'watchOS 26.5'" and Xcode 16
   fails the same build on entitlements wanting a development certificate, so that branch had
   never worked on any toolchain. It now builds with signing off, which is sound because
@@ -507,7 +525,7 @@ The release pipeline again; the app itself is untouched.
 
 - **Release notes are the headlines, not the whole changelog entry.** The entries here explain
   what broke and why each fix has the shape it does, which is worth keeping and far too long
-  for a release page — 0.2.1 alone ran to 2,600 characters. `scripts/release-notes.py` derives
+  for a release page: 0.2.1 alone ran to 2,600 characters. `scripts/release-notes.py` derives
   the notes instead: the section's own summary, one line per change taken from the bolded lead
   each bullet already opens with, and a link to the full entry. Nothing new to write and no
   second copy to drift, because the short form is generated from the long one
@@ -523,7 +541,7 @@ after the first public CI run exposed it.
   asked for `Apple Watch SE (40mm) (2nd generation)` on watchOS 11.5; the CI runner ships
   Xcode 26.6 with `Apple Watch SE 3` on watchOS 26.x, so every Apple job failed before
   building anything. The destination is now resolved at run time from
-  `xcodebuild -showdestinations`, taking the newest watchOS runtime — asked of the tool that
+  `xcodebuild -showdestinations`, taking the newest watchOS runtime: asked of the tool that
   owns the answer rather than parsed out of `simctl list devices`, whose runtime-grouped text
   has to be section-tracked to tell a watch from a phone. Getting that wrong handed xcodebuild
   an id it did not recognize, and it silently fell back to an **iPhone** destination
@@ -534,11 +552,11 @@ after the first public CI run exposed it.
   the link agree whatever destination resolution does
 - **The check that the shared framework is linked in had never passed.** It looked for
   `Halotap.app` under `watchApp/build`, where `xcodebuild` was not writing it, and then ran
-  `nm` against the app's main binary — which from Xcode 15 on is a ~44KB launcher stub holding
+  `nm` against the app's main binary, which from Xcode 15 on is a ~44KB launcher stub holding
   none of the symbols. Output is now pinned with `-derivedDataPath`, and the check scans
   `Halotap.debug.dylib` too. As a side effect `make clean` finally removes the build
 - **A documentation-only pull request could never merge.** `build` is a required status check,
-  and the `pull_request` trigger carried a `paths-ignore` for `**.md` — a workflow a path
+  and the `pull_request` trigger carried a `paths-ignore` for `**.md`, and a workflow a path
   filter skips never reports its check at all, so it sat "Expected" forever. The trigger now
   always runs and a `changes` job decides whether the expensive jobs are worth starting, so a
   README edit still skips the macOS runner and the Android emulator while `build` reports
@@ -556,7 +574,7 @@ after the first public CI run exposed it.
 ### Fixed
 
 - **A phone sync silently deleted a duress code set on the watch.** The duress code traveled
-  in the sync payload, and the watch applied it unconditionally — so every push rewrote the
+  in the sync payload, and the watch applied it unconditionally, so every push rewrote the
   field from the phone's copy, which for most users is nothing. Set a duress code on the watch,
   add a contact on the phone, and the code was gone with nothing said, leaving the user
   believing they had one that would quietly raise the alarm under coercion. The field had two
@@ -564,31 +582,31 @@ after the first public CI run exposed it.
   could clobber a newer watch-local change as well. Each watch now owns its duress code
   outright, exactly as it already owned its PIN and as Apple Watch always did, having no phone
   companion. The phone's duress control is gone and any copy it still holds is dropped on next
-  launch — a secret at rest on the one device that never checks it. The payload version is
+  launch: a secret at rest on the one device that never checks it. The payload version is
   bumped to 2 so a not-yet-updated watch *refuses* a new phone's payload rather than reading
   the missing key as "cleared": stale contacts are visible on the watch's own settings screen,
   a deleted duress code is not
 - **Letting the watch sleep extended the challenge deadline indefinitely, and suppressed the
   alert entirely.** Apple Watch measured every deadline on `DispatchTime.now().uptimeNanoseconds`
-  — `mach_absolute_time` — which does not advance while a Darwin system is suspended. A watch
+  (`mach_absolute_time`), which does not advance while a Darwin system is suspended. A watch
   suspends seconds after the wrist drops, which is exactly what happens when it is taken or
   dropped, so the ten-second challenge was ten seconds of *awake* time. Measured on an ordinary
   host, that clock had lost 24.6 of the 25 hours since boot: 96% of elapsed real time.
   The worse half was not the stretched countdown. `escalateMissedBreach` compares the stored
   deadline against a fresh reading of the same clock, so when the scheduled session relaunched
   the app at the real deadline, the clock reported two seconds elapsed, the deadline still
-  looked to be in the future, and nothing was escalated — the wrist buzzed and the app reported
+  looked to be in the future, and nothing was escalated: the wrist buzzed and the app reported
   there was nothing to report. The two-minute "too old to send" guard was misread the same way,
   in the opposite direction. The clock is now `CLOCK_MONOTONIC_RAW` (equivalently
   `mach_continuous_time()`), which counts sleep and still resets on boot, so the armed-marker
   staleness bound and the stand-down penalty guard keep working unchanged. Wear OS was never
   affected: `SystemClock.elapsedRealtime()` counts sleep. **This makes the app fire more
-  readily than it did** — a true ten seconds of real time rather than ten seconds of screen-on
-  time — which is the documented intent, but expect false alarms to rise relative to the buggy
+  readily than it did**: a true ten seconds of real time rather than ten seconds of screen-on
+  time, which is the documented intent, but expect false alarms to rise relative to the buggy
   behavior. `DEFAULT_GRACE_MILLIS` is left at 10 s deliberately, so the clock change can be
   measured on its own. See `docs/clock-measurement.md`
 - **The duress code raised no alarm at all on Apple Watch.** Escalation was started from the
-  red alert branch of the standby view — and a duress breach is drawn as an ordinary
+  red alert branch of the standby view, and a duress breach is drawn as an ordinary
   "Disarmed" screen, which is the entire point of it, so that branch never rendered and
   nothing was ever sent. Entering the duress code under coercion showed a convincing disarm
   and told nobody. The escalation now hangs off the session state rather than off a view
@@ -596,13 +614,13 @@ after the first public CI run exposed it.
 - **One breach could escalate twice on Apple Watch.** A breach missed while the app was closed
   started an escalation directly *and* set the state that made the alert screen start another.
   The second found a call already in progress, recorded "Could not reach contacts", and
-  overwrote the alert record of the call that had actually gone through — so a user who was
+  overwrote the alert record of the call that had actually gone through, so a user who was
   reached was told they were not. There is now a single trigger, and it dedupes on the breach
   token exactly as the Wear OS worker does, using shared code so the two cannot drift
 - **The escalation retry ladder could never run.** The Wear worker recorded a breach as handled
   before returning `Result.retry()`, so the retry hit its own deduplication check, reported
-  success and sent nothing. A breach that failed because there was no signal — the case the
-  worker exists for — was dropped after one attempt. The token is now recorded only once no
+  success and sent nothing. A breach that failed because there was no signal (the case the
+  worker exists for) was dropped after one attempt. The token is now recorded only once no
   further attempt is coming
 - **Re-arming could abandon an alert that had not got out.** Opening a challenge canceled the
   escalation work, which with the retry ladder working means discarding a pending retry for an
@@ -610,20 +628,20 @@ after the first public CI run exposed it.
   work, and the alert screen now matches the worker's result on the breach token instead of
   taking whichever run finished last
 - **`occurredAtMillis` was not a timestamp on Apple Watch.** Wear OS sent milliseconds since
-  the Unix epoch; the watch sent milliseconds since it last booted — a number in the thousands
-  — in the same field, to the same webhook, for the same event. Every deadline in the app is
+  the Unix epoch; the watch sent milliseconds since it last booted (a number in the thousands)
+  in the same field, to the same webhook, for the same event. Every deadline in the app is
   monotonic on purpose, and this one value is the exception because it leaves the device. It is
   now the wall clock on both platforms, and the contract is written on the field
 - **The stand-down delay reset when the app was killed.** The doubling wait between wrong
   stand-down codes lived in fields on the session, so force-quitting and reopening handed back
-  a fresh set of attempts — and on watchOS the Digital Crown suspends rather than quits, so
+  a fresh set of attempts, and on watchOS the Digital Crown suspends rather than quits, so
   relaunching is the ordinary way to leave the app. The wait and the failure count now persist
   (SharedPreferences on Wear OS, `NSUserDefaults` on watchOS). A deadline written before a
   reboot is discarded rather than honored, since it is a monotonic reading and would otherwise
   lock the user out of their own alert screen; the failure count survives, so a reboot buys one
   immediate attempt rather than a fresh ladder
 - **An unconfirmed hand-off was retried.** A text sitting in the radio queue with no signal, or
-  a watchOS call placed through `openSystemURL`, reported `Unconfirmed` — which fell through to
+  a watchOS call placed through `openSystemURL`, reported `Unconfirmed`, which fell through to
   the retry branch. Retrying cannot rescue a send already on its way; it queues a second text
   to the same person and dials them again. Only `Failed` is retried now
 - **A canceled escalation was recorded as a channel failure.** `Escalator` caught `Throwable`,
@@ -639,7 +657,7 @@ after the first public CI run exposed it.
   disarm and has nothing left to fake
 - **A scheduled extended runtime session could lose its background privileges.** The haptic it
   played used `notifyUser(hapticType:)`, which watchOS ignores while the app is in the
-  foreground — the usual case, since the deadline runs out while the user is at the keypad.
+  foreground. That is the usual case, since the deadline runs out while the user is at the keypad.
   The system read that as an alarm that never played and offered the user a prompt to disable
   the app's background tasks, which would have taken watchOS durability with it
 
@@ -663,23 +681,23 @@ after the first public CI run exposed it.
   uptime clock, and that it is not the wall clock. Reverting the wiring fails the first with a
   42-hour discrepancy
 - **`StandbySession.CLOCK_CONTRACT`**, stating what every `nowMillis` parameter requires of its
-  clock — monotonic, not user-settable, counts time spent asleep, resets on boot — and referred
+  clock (monotonic, not user-settable, counts time spent asleep, resets on boot) and referred
   to from the doc comments that previously said only "monotonic", which was true of both
   candidate clocks and therefore distinguished nothing
 - **A Debug-only clock probe**, reachable from Settings on the watch, sampling the app's own
   clock against every raw clock watchOS offers on each scene-phase change and persisting the
-  samples so they survive the suspension being measured. It reports PASS, FAIL or INCONCLUSIVE
-  — the last because a clean reading over a gap the watch stayed awake for proves nothing, and
+  samples so they survive the suspension being measured. It reports PASS, FAIL or INCONCLUSIVE,
+  the last because a clean reading over a gap the watch stayed awake for proves nothing, and
   reporting that as a pass would retire the question wrongly. Compiled out of Release entirely,
   which is asserted by checking the shipped binary for its strings
 
 - **A record of the last alert, which standing down cannot erase.** Written when the alert
-  goes out, shown in Settings, and stored the same way the PIN is — encrypted under a Keystore
+  goes out, shown in Settings, and stored the same way the PIN is: encrypted under a Keystore
   key on Wear OS, in the Keychain on watchOS. The alert screen was previously the only sign an
   alert had ever happened, and that screen can be cleared with the PIN or simply by
   force-quitting; afterwards the user had no way to tell whether their contacts were told.
   There is deliberately no API to erase it. It holds the time, the reason and the delivery
-  outcome — no phone numbers, no message body, nothing about who was contacted
+  outcome, never phone numbers, the message body or anything about who was contacted
 - **A growing delay between wrong stand-down codes.** Two seconds after the first, doubling to
   a minute. Four digits is only ten thousand guesses, and what they would buy is clearing the
   record above. Deliberately a delay rather than an attempt limit: nothing worse remains to
@@ -706,8 +724,8 @@ after the first public CI run exposed it.
   challenge schedules an exact alarm; a receiver hands the sending to WorkManager, which
   retries and outlives the process. Previously the alert was sent from inside the UI, so
   powering the watch off during the challenge meant no alert was ever sent
-- **A notice after power loss.** If the watch dies with a session open — the battery running
-  out mid-walk being far likelier than any attacker — the next boot tells the user it stopped
+- **A notice after power loss.** If the watch dies with a session open (the battery running
+  out mid-walk being far likelier than any attacker), the next boot tells the user it stopped
   watching and that no alert was sent. Previously this failed silently: no alert, and the app
   came back to Idle with nothing to say it had stopped covering them. It deliberately does
   not escalate on boot, which could be hours later
@@ -721,21 +739,21 @@ after the first public CI run exposed it.
   contact. Setup is entirely on-device: unlike Wear OS, watchOS needs no companion for it
 - **Partial durability on Apple Watch.** A breach now schedules a `WKExtendedRuntimeSession`
   at the deadline, which relaunches the app, plus a local notification that fires whether or
-  not the app is running. On relaunch — by the session, a notification tap, or the user —
+  not the app is running. On relaunch (by the session, a notification tap or the user),
   the app escalates a breach whose deadline passed in the last two minutes, and otherwise
   reports that one was missed. This cannot match Wear OS: watchOS has no `AlarmManager`,
   scheduled sessions need the user to make Halotap their default responder, and a
   notification cannot run code. A breach is guaranteed to be noticed, not sent
 - **An on-watch contact picker.** watchOS ships no `ContactsUI`, but `Contacts.framework`
   itself is fully available, so Halotap reads the address book and draws its own list. That
-  means the Apple Watch needs no companion app for setup at all — something Wear OS cannot
+  means the Apple Watch needs no companion app for setup at all, something Wear OS cannot
   do, since it has no contacts access on the watch. A watch that has never been paired has
   no contacts to offer, and the picker says exactly that rather than spinning
-- **A shared `PinSetupFlow`**, so the two watches cannot disagree about what setup does —
+- **A shared `PinSetupFlow`**, so the two watches cannot disagree about what setup does. That is
   the same class of drift that once left them on different attempt counts
 - Deleted the template's leftovers: the `sharedUI` module (no dependents), the `iosApp`
   sample, `Greeting`, `GreetingUtil` and the unused `Platform` expect/actual. The iOS targets
-  went with them — nothing consumed the framework they produced
+  went with them, since nothing consumed the framework they produced
 - **detekt** across every module, with no baseline, covering the Kotlin that Android lint
   never sees. Instrumented tests for the Android Keystore storage, the armed marker and the
   sync payload, none of which could be tested on the JVM
@@ -747,7 +765,7 @@ after the first public CI run exposed it.
 - **CI built the watch app in the one configuration that breaks it.** It still passed
   `CODE_SIGNING_ALLOWED=NO` after that was found to strip the keychain entitlement, so it
   would have gone green while producing an app that silently cannot save a PIN. It now builds
-  exactly as the Makefile does, and runs the watch and Android device suites — 142 tests that
+  exactly as the Makefile does, and runs the watch and Android device suites: 142 tests that
   previously only ran when somebody typed `make`
 - **The PIN could never be changed.** Neither platform had a way to edit it after first run,
   short of clearing app data. A duress code skipped at setup could never be added, and one
@@ -756,12 +774,12 @@ after the first public CI run exposed it.
 
 - The watchOS tests could take down their own runner. A force-unwrap of a nil secret and an
   unguarded `contacts[1]` both raise fatal errors rather than failing, so a single regression
-  crashed the process and hid every test after it — which is how the keychain bug below
+  crashed the process and hid every test after it, which is how the keychain bug below
   initially read as "Executed 1 test". Verified by simulating the regression: the suite now
   reports all 20 results with clean failures instead of dying at the first one
 - **The Apple Watch could not save anything at all.** Builds passed
   `CODE_SIGNING_ALLOWED=NO`, which strips entitlements, so the app had no keychain access
-  group and every `SecItemAdd` failed with `errSecMissingEntitlement` — silently, because the
+  group and every `SecItemAdd` failed with `errSecMissingEntitlement`, silently, because the
   store ignored the status. Setup would have appeared to succeed and the app would have
   reopened unconfigured, forever. Simulator builds are now signed ad-hoc, the app carries a
   keychain entitlement, and failures are logged rather than swallowed
@@ -774,7 +792,7 @@ after the first public CI run exposed it.
   asynchronous and returns void: it throws only on malformed arguments, never when there is
   no signal, no SIM or no service. Counting a call that did not throw as success meant
   telling someone their emergency contacts had been alerted from a basement car park with no
-  bars — exactly the place this app is for. It now supplies the `sentIntent` the platform
+  bars, exactly the place this app is for. It now supplies the `sentIntent` the platform
   provides for this and waits for the radio's verdict, reporting `Delivered` only on
   `RESULT_OK`, `Failed` with the reason ("no service", "radio off") when the radio says so,
   and `Unconfirmed` when nothing comes back in time. The send path also has its first tests
@@ -784,8 +802,8 @@ after the first public CI run exposed it.
   and `ExistingWorkPolicy.KEEP` deduplicates against pending work only, not completed work.
   Each breach now carries its deadline as a token the worker records once handled
 
-- An interruption while armed no longer fires a false alarm. A canceled press — an incoming
-  call, the screen going off as a wrist drops — was treated as the user letting go, which
+- An interruption while armed no longer fires a false alarm. A canceled press (an incoming
+  call, the screen going off as a wrist drops) was treated as the user letting go, which
   started a silent challenge behind whatever had taken the screen and breached ten seconds
   later, texting the user's emergency contacts while they were simply answering their phone.
   A canceled gesture now keeps the session armed; only a genuine lift releases. An app that
@@ -797,11 +815,11 @@ after the first public CI run exposed it.
   may be depending on
 - An interrupted hold is no longer lost when the app is torn down. An incoming call recreates
   the activity on Wear OS and kills the app outright on watchOS, which left the user silently
-  out of standby — no false alarm, but no protection either, and nothing telling them. The
+  out of standby: no false alarm, but no protection either, and nothing telling them. The
   armed moment is now persisted and restored on launch. It is discarded after an hour, and
   after a reboot, which a monotonic clock reading detects for free: a saved value ahead of the
   current one can only mean the device restarted
-- The Apple Watch was running two attempts behind the shared default — it passed a literal
+- The Apple Watch was running two attempts behind the shared default: it passed a literal
   `maxAttempts: 3` while Wear OS read the shared constant, because Kotlin default arguments
   do not cross into Swift. Both now read the same constants
 
@@ -813,7 +831,7 @@ First working build on both watches. Not published to either store yet.
 
 - **Hold-to-arm, release-to-challenge.** Press and hold the watch face to arm, release when
   safe, then enter a PIN to disarm. Two attempts, ten seconds each, with the deadline
-  restarting after a wrong first entry — fumbling the first try is exactly what someone
+  restarting after a wrong first entry, because fumbling the first try is exactly what someone
   rattled would do. Silence past the deadline also breaches, so a watch that is taken or
   dropped escalates without anyone having to guess wrong
 - **Shared state machine** (`StandbySession`) in `commonMain`, driving both watches. It takes
@@ -824,7 +842,7 @@ First working build on both watches. Not published to either store yet.
 - **Apple Watch app** in SwiftUI, standalone (`WKWatchOnly`), driving the same shared logic.
   The UI is native rather than shared because Compose Multiplatform cannot render on watchOS
 - **Escalation on breach**, with the platform's own channel always registered and a
-  user-supplied one appended rather than substituted — a mistyped webhook costs a redundant
+  user-supplied one appended rather than substituted, so a mistyped webhook costs a redundant
   alert, never the alarm. Wear OS texts every contact with no tap required, under Play's
   published *Physical safety/emergency alerts* exception. Apple Watch can only place a call,
   to one contact, because watchOS ships no `MessageUI` and cannot send a text at all
@@ -832,7 +850,7 @@ First working build on both watches. Not published to either store yet.
   credentials, which reaches everyone on both platforms. It is written against a small
   `HttpPoster` interface, so `:sharedLogic` keeps no third-party dependencies
 - **Phone companion** for onboarding: emergency contacts and the optional alert endpoint.
-  This lives on the phone because neither watch can pick contacts — Wear OS has no picker and
+  This lives on the phone because neither watch can pick contacts: Wear OS has no picker and
   watchOS ships no `ContactsUI`. It uses the system picker intent rather than `READ_CONTACTS`,
   so the app never holds a permission over the whole address book
 - **Encrypted settings at rest.** Every stored value is sealed with AES-GCM under a

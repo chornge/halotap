@@ -36,14 +36,14 @@ class EscalationVerdictTest {
 
     @Test
     fun aConfirmedDeliveryIsDone() {
-        assertEquals(EscalationVerdict.DONE, verdict(EscalationOutcome.Delivered))
+        assertEquals(EscalationVerdict.DONE, verdict(EscalationOutcome.Sent))
     }
 
     @Test
     fun oneChannelGettingThroughDoesNotEndTheRetriesOfAnother() {
         assertEquals(
             EscalationVerdict.RETRY,
-            verdict(EscalationOutcome.Failed("no service"), EscalationOutcome.Delivered),
+            verdict(EscalationOutcome.Failed("no service"), EscalationOutcome.Sent),
         )
     }
 
@@ -61,7 +61,7 @@ class EscalationVerdictTest {
             EscalationVerdict.DONE,
             verdict(
                 EscalationOutcome.Failed("no service"),
-                EscalationOutcome.Delivered,
+                EscalationOutcome.Sent,
                 runAttemptCount = 5,
                 maxRetries = 5,
             ),
@@ -147,7 +147,7 @@ class EscalationVerdictTest {
     fun aDeliveryIsNeverOverriddenByAnExhaustedLadder() {
         assertEquals(
             EscalationVerdict.DONE,
-            verdict(EscalationOutcome.Delivered, runAttemptCount = 99, maxRetries = 5),
+            verdict(EscalationOutcome.Sent, runAttemptCount = 99, maxRetries = 5),
         )
     }
 }

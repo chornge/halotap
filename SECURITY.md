@@ -1,6 +1,6 @@
 # Security
 
-Halotap is a personal-safety app. A security bug here is not an inconvenience — it is
+Halotap is a personal-safety app. A security bug here is not an inconvenience: it is
 somebody's alarm not going off. Please report anything you find.
 
 ## Reporting
@@ -25,7 +25,7 @@ In scope, and worth reporting:
 
 - Anything that lets a breach be suppressed without the correct code
 - Anything that erases or forges the stored record of an alert that was sent
-- Anything that distinguishes a duress entry from a real disarm, from the outside — a
+- Anything that distinguishes a duress entry from a real disarm, from the outside: a
   different screen, a different delay, a different counter, a buzz on one and not the other.
   The list is open on purpose: the test for this compares what the two draw, so anything the
   watch does through a channel other than its screen is outside what that test can see
@@ -41,9 +41,11 @@ not surprises:
 
 - **Powering the watch off.** Scheduled alarms do not survive a reboot, so an attacker who
   turns the watch off before the deadline stops the alert. There is no fix for this: nothing
-  runs while the device is off. What Halotap does instead is **admit it** — on the next boot
-  it tells the user it stopped watching and that no alert was sent. It deliberately does not
-  escalate on boot, which could be hours later and would train people to ignore it.
+  runs while the device is off. What Halotap does instead on Wear OS is **admit it**: on the
+  next boot it tells the user it stopped watching and that no alert was sent. It deliberately
+  does not escalate on boot, which could be hours later and would train people to ignore it.
+  watchOS tells apps nothing about a boot, so on Apple Watch the first launch after a restart
+  only clears the hold and any open breach the previous boot left behind.
 - **The battery running out** has the same effect, and is far more likely than an attacker.
   Halotap warns below 15% rather than refusing to arm: someone walking to their car at 8%
   needs it more than someone at 80%, and locking them out would be the worse failure.
@@ -87,7 +89,7 @@ not surprises:
   tested; see `docs/hardware-test-plan.md`, W5. A watch that never
   receives its contacts has nobody to alert, and says so on its own settings screen.
 - **Clearing the alert screen is cosmetic, and a force-quit does it for free.** Standing down
-  needs the disarm PIN — the duress code is refused — and wrong codes buy a doubling delay, up
+  needs the disarm PIN, not the duress code, and wrong codes buy a doubling delay, up
   to a minute. The delay is persisted, so killing the app does not hand back a fresh set of
   attempts; a deadline written before a *reboot* is discarded, because it is a monotonic
   reading and honoring it would lock the user out of their own watch, but the failure count
@@ -97,7 +99,7 @@ not surprises:
   evidence, the record is.
 - **Letting the watch sleep does not extend the deadline, but this is unconfirmed on
   hardware.** Before 0.2.0 the Apple Watch measured every deadline on `mach_absolute_time`, which
-  stops while a Darwin device is suspended -- and a watch suspends seconds after the wrist
+  stops while a Darwin device is suspended, and a watch suspends seconds after the wrist
   drops, which is exactly what happens when it is taken. The ten-second challenge was ten
   seconds of *awake* time, and a breach whose deadline had long passed was read as still live,
   so the relaunch escalated nothing at all. Since 0.2.0 the Apple Watch reads
@@ -108,7 +110,7 @@ not surprises:
   produce it.
 - **Apple Watch durability is weaker than Wear OS, and cannot be made equal.** There is no
   `AlarmManager` equivalent. Halotap schedules a `WKExtendedRuntimeSession` at the deadline,
-  which relaunches the app — but only if the user has made Halotap the default responder for
+  which relaunches the app, but only if the user has made Halotap the default responder for
   its session type; otherwise it fails with `notApprovedToSchedule`. A local notification
   fires regardless, but it cannot run code, so it buzzes the wrist rather than sending the
   alert. On relaunch the app escalates a breach whose deadline passed within the last two
@@ -120,12 +122,16 @@ not surprises:
   unmeasured; see `docs/hardware-test-plan.md`.
 - **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at
   all, so the built-in channel places a call to the first contact, and `openSystemURL`
-  reports nothing back, so even that is recorded as unconfirmed rather than delivered. The
+  reports nothing back, so even that is recorded as unconfirmed rather than sent. The
   bring-your-own channel that reaches everybody is set in the iPhone app and sent to the watch
   over WatchConnectivity; a user without the iPhone app, or who never sets it, has the single
   call only, and the watch's settings say so. Wear OS texts every contact and runs the user's
   own channel alongside it. The iPhone-to-watch delivery is proven between paired simulators,
   not yet between real devices; see README.md.
+- **"Alert sent" means a channel took the alert, not that a contact received it.** A text counts
+  as sent once the network accepts it, since Halotap requests no delivery report; Twilio's
+  answer means the message was queued, and a webhook's 2xx means the endpoint accepted it.
+  Nothing tells Halotap that a contact's phone received the alert.
 - **The channel's credentials travel and rest on two devices.** A Twilio auth token or webhook
   URL set on the iPhone is stored in that iPhone's Keychain (this-device-only, after first
   unlock) and sent over WatchConnectivity, which Apple encrypts between paired devices, into

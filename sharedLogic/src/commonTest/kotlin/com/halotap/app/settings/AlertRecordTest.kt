@@ -10,7 +10,7 @@ class AlertRecordTest {
     private val record = AlertRecord(
         occurredAtMillis = 1_761_800_000_000,
         reason = BreachReason.DURESS,
-        detail = "Contacts alerted via sms",
+        detail = "Alert sent via sms",
     )
 
     @Test
@@ -20,7 +20,7 @@ class AlertRecordTest {
 
     @Test
     fun aDetailContainingTheSeparatorSurvives() {
-        val awkward = record.copy(detail = "sms=delivered|http=failed|retrying")
+        val awkward = record.copy(detail = "sms=sent|http=failed|retrying")
 
         assertEquals(awkward, AlertRecords.decode(AlertRecords.encode(awkward)))
     }

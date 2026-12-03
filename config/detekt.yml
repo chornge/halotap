@@ -10,6 +10,7 @@ complexity:
     functionThreshold: 8
     constructorThreshold: 8
   TooManyFunctions:
+    excludes: ['**/commonTest/**', '**/appleTest/**', '**/androidDeviceTest/**', '**/androidHostTest/**', '**/androidTest/**']
     thresholdInClasses: 20
     thresholdInFiles: 25
 

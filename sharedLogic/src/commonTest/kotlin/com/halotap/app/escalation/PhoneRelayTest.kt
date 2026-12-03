@@ -96,7 +96,7 @@ class PhoneRelayTest {
 
     @Test
     fun onlyAConfirmedSendCountsAsTexted() {
-        assertEquals(RelayOutcome.TEXTED, RelayOutcome.of(EscalationOutcome.Delivered))
+        assertEquals(RelayOutcome.TEXTED, RelayOutcome.of(EscalationOutcome.Sent))
         assertEquals(RelayOutcome.UNCONFIRMED, RelayOutcome.of(EscalationOutcome.Unconfirmed("no report")))
         assertEquals(RelayOutcome.FAILED, RelayOutcome.of(EscalationOutcome.Failed("no signal")))
         assertEquals(RelayOutcome.NO_CONTACTS, RelayOutcome.of(EscalationOutcome.NotConfigured))

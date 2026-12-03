@@ -74,7 +74,7 @@ class BreachRelay(private val context: Context) {
     }
 
     private fun EscalationOutcome.label(): String = when (this) {
-        is EscalationOutcome.Delivered -> "delivered"
+        is EscalationOutcome.Sent -> "sent"
         is EscalationOutcome.Unconfirmed -> "unconfirmed"
         is EscalationOutcome.NotConfigured -> "no contacts"
         is EscalationOutcome.Failed -> "failed"
