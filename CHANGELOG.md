@@ -32,6 +32,11 @@ refuses a tag that disagrees with the catalog.
 - **The phone app no longer logs contact names.** When a text relayed for the watch failed, the
   log line carried the failure reason, which names each contact the text did not reach. It now
   logs only that the relay failed, as the watch already did
+- **The iPhone app stops waiting for a watch connection that never starts.** If
+  WatchConnectivity never finished activating, sending a channel waited forever and the status
+  stayed at "Connecting to your Apple Watch…" or "Saved. Sending it to your Apple Watch…".
+  kmpeer 0.1.2 gives up after 30 seconds, so the status says the channel is saved on the iPhone
+  but not yet sent, and why. The next launch sends it again
 
 ## [0.4.4] - 2026-12-02
 
