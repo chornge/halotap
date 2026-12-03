@@ -11,6 +11,12 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A channel saved while the iPhone switches watches is sent right away.** kmpeer 0.1.0 refused
+  a publish made during the switch, so the app showed the channel as not yet sent until its next
+  launch resent it. kmpeer 0.1.1 waits for the session to come back instead
+
 ## [0.4.4] - 2026-12-02
 
 Fixes for five gaps in the alert path that an audit turned up. The right PIN can no longer send
