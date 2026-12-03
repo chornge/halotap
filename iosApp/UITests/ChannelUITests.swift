@@ -15,6 +15,7 @@ final class ChannelUITests: XCTestCase {
         launch(reset: true)
 
         XCTAssertTrue(segment("None").isSelected, "a fresh install already had a channel")
+        expect("No channel saved.")
     }
 
     func testAWebhookThatIsNotHttpsIsRefused() {
