@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-03
+
+A watch catching up at launch applies the newest settings, not whichever it read first, and the
+phone app no longer writes contact names to its log. The iPhone app's status is accurate: it
+says "Saved" only once a channel has been saved, sends a channel saved during a watch switch
+right away, and reports a send that cannot start instead of waiting forever.
+
 ### Fixed
 
 - **A channel saved while the iPhone switches watches is sent right away.** kmpeer 0.1.0 refused
@@ -32,6 +39,11 @@ refuses a tag that disagrees with the catalog.
 - **The phone app no longer logs contact names.** When a text relayed for the watch failed, the
   log line carried the failure reason, which names each contact the text did not reach. It now
   logs only that the relay failed, as the watch already did
+- **The iPhone app stops waiting for a watch connection that never starts.** If
+  WatchConnectivity never finished activating, sending a channel waited forever and the status
+  stayed at "Connecting to your Apple Watch…" or "Saved. Sending it to your Apple Watch…".
+  kmpeer 0.1.2 gives up after 30 seconds, so the status says the channel is saved on the iPhone
+  but not yet sent, and why. The next launch sends it again
 
 ## [0.4.4] - 2026-12-02
 
