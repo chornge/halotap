@@ -15,6 +15,7 @@ final class ChannelUITests: XCTestCase {
         launch(reset: true)
 
         XCTAssertTrue(segment("None").isSelected, "a fresh install already had a channel")
+        expect("No channel saved.")
     }
 
     func testAWebhookThatIsNotHttpsIsRefused() {
@@ -41,7 +42,9 @@ final class ChannelUITests: XCTestCase {
         launch(reset: true)
         segment("Webhook").tap()
         let url = "https://example.test/hook"
-        type(url, into: app.textFields["https://"])
+        let field = app.textFields["https://"]
+        type(url, into: field)
+        XCTAssertEqual(field.value as? String, url, "the URL was not typed in full")
 
         app.buttons["Save and send to watch"].tap()
 
@@ -74,6 +77,15 @@ final class ChannelUITests: XCTestCase {
     private func type(_ text: String, into field: XCUIElement) {
         XCTAssertTrue(field.waitForExistence(timeout: timeout), "no \(field) on screen")
         field.tap()
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"),
+            object: field
+        )
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [focused], timeout: timeout),
+            .completed,
+            "\(field) never took the keyboard"
+        )
         field.typeText(text)
     }
 

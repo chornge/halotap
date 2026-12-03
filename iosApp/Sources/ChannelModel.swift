@@ -28,9 +28,10 @@ final class ChannelModel: ObservableObject {
     @Published var authToken: String
     @Published var fromNumber: String
     @Published private(set) var problem: String?
-    @Published private(set) var status: String = "Connecting to your Apple Watch…"
+    @Published private(set) var status: String
 
     private let store: KeychainSettingsStore
+    private var hasSaved: Bool
     private var lastSent: Int64 = 0
     private var lastConfirmed: Int64 = 0
 
@@ -44,6 +45,8 @@ final class ChannelModel: ObservableObject {
         accountSid = twilio?.accountSid ?? ""
         authToken = twilio?.authToken ?? ""
         fromNumber = twilio?.fromNumber ?? ""
+        hasSaved = saved != nil
+        status = saved == nil ? "No channel saved." : "Connecting to your Apple Watch…"
 
         AppleSettingsLink.shared.startOnPhone { [weak self] stamp in
             self?.confirmed(stamp.int64Value)
@@ -72,6 +75,8 @@ final class ChannelModel: ObservableObject {
         case let valid as ChannelFormResultValid:
             problem = nil
             store.saveHttpConfig(config: valid.config)
+            hasSaved = true
+            status = "Saved. Sending it to your Apple Watch…"
             Task { await send(valid.config) }
         case let invalid as ChannelFormResultInvalid:
             problem = invalid.reason
@@ -84,19 +89,21 @@ final class ChannelModel: ObservableObject {
         do {
             lastSent = try await AppleSettingsLink.shared.publishChannel(http: config).int64Value
             NSLog("HalotapSync: channel accepted for delivery to the watch")
+            guard hasSaved else { return }
             status = lastConfirmed >= lastSent ? "On your Apple Watch."
                 : SessionLink().isCounterpartInstalled
                 ? "Saved. Your Apple Watch gets it the next time Halotap runs there."
                 : "Saved. Install Halotap on your Apple Watch and it will be sent there."
         } catch {
             NSLog("HalotapSync: channel not sent: %@", error.localizedDescription)
+            guard hasSaved else { return }
             status = "Saved on this iPhone, not yet sent: \(error.localizedDescription)"
         }
     }
 
     private func confirmed(_ stamp: Int64) {
         lastConfirmed = max(lastConfirmed, stamp)
-        guard lastSent != 0, stamp >= lastSent else { return }
+        guard hasSaved, lastSent != 0, stamp >= lastSent else { return }
         NSLog("HalotapSync: the watch has the latest channel")
         status = "On your Apple Watch."
     }
