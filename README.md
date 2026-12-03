@@ -1,4 +1,4 @@
-[![Build](https://github.com/chornge/halotap/actions/workflows/build.yml/badge.svg?event=pull_request)](https://github.com/chornge/halotap/actions/workflows/build.yml)
+[![Build](https://github.com/chornge/halotap/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/chornge/halotap/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/chornge/halotap)](https://github.com/chornge/halotap/releases/latest)
 
 <!-- Store badges go here once the listings exist:
