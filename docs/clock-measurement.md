@@ -1,24 +1,24 @@
 # Does the challenge deadline stretch on Apple Watch?
 
-**Status: cause found and fixed; on-wrist confirmation outstanding.** `AppClock.nowMillis()` now
-reads `CLOCK_MONOTONIC_RAW`, which counts time the watch spends asleep. The probe below has
-become the harness that confirms the fix on real hardware rather than the measurement that
-decides whether to make it.
+**Status: cause found and fixed in 0.2.0; on-wrist confirmation outstanding.**
+`AppClock.nowMillis()` reads `CLOCK_MONOTONIC_RAW`, which counts time the watch spends asleep.
+The probe below is the harness that confirms the fix on real hardware, not the measurement that
+decided whether to make it.
 
 ## The question
 
 Every deadline in Halotap is measured on a monotonic clock, deliberately, so that changing the
-watch's time cannot move it. But "monotonic" names two different things, and this codebase used
-to call both of them the same:
+watch's time cannot move it. But "monotonic" names two different things, and before 0.2.0 this
+codebase called both of them the same:
 
 | Platform | Clock read | Counts time spent asleep? |
 | --- | --- | --- |
 | Wear OS | `SystemClock.elapsedRealtime()` | **Yes** |
-| Apple Watch, before | `DispatchTime.now().uptimeNanoseconds` (`mach_absolute_time`) | **No** |
-| Apple Watch, now | `CLOCK_MONOTONIC_RAW` (= `mach_continuous_time()`) | **Yes** |
+| Apple Watch, before 0.2.0 | `DispatchTime.now().uptimeNanoseconds` (`mach_absolute_time`) | **No** |
+| Apple Watch, 0.2.0 and later | `CLOCK_MONOTONIC_RAW` (= `mach_continuous_time()`) | **Yes** |
 
-The requirement is now stated once, as `StandbySession.CLOCK_CONTRACT`, and referred to from
-every doc comment that used to say only "monotonic" — which was true of both clocks and
+The requirement is stated once, as `StandbySession.CLOCK_CONTRACT`, and referred to from
+every doc comment that before 0.2.0 said only "monotonic", which was true of both clocks and
 therefore distinguished nothing.
 
 A watch suspends the moment the wrist drops. That is precisely what happens when the watch is
@@ -59,8 +59,8 @@ pairings are settled: `DispatchTime`/`CLOCK_UPTIME_RAW` exclude sleep,
 on every run, so the equivalence is checked rather than taken on trust.
 
 What this does **not** establish is how aggressively a watch on a wrist suspends during the few
-seconds of a live challenge — only that *if* it suspends, the old clock stopped. That is what
-the on-device harness below confirms.
+seconds of a live challenge, only that *if* it suspends, `mach_absolute_time` stopped. That is
+what the on-device harness below confirms.
 
 ## Why it matters more than a stretched countdown
 
@@ -136,19 +136,20 @@ is not. Treat it as `FAIL`.
 
 ## The behavior change this brings
 
-Worth knowing before reading a live-challenge result as a regression. The old bug made Halotap
-**lenient**: time the watch spent asleep did not count against the user. Corrected, the
-challenge is a true ten seconds of real time, so the app fires more readily than it used to.
+Worth knowing before reading a live-challenge result as a regression. Before 0.2.0 the bug made
+Halotap **lenient**: time the watch spent asleep did not count against the user. Corrected, the
+challenge is a true ten seconds of real time, so the app fires more readily than before 0.2.0.
 
 That is the documented intent — "silence counts as a breach on purpose" — but ten real seconds
 is short if the wrist drops before the user starts typing, so the false-alarm rate should be
 expected to rise relative to the buggy behavior. `DEFAULT_GRACE_MILLIS` is deliberately left at
-10 s for now: changing the clock and the window at the same time would make neither measurable.
+10 s until the on-wrist reading is recorded: changing the clock and the window at the same time
+would make neither measurable.
 
 One consequence in the other direction: with correct elapsed time, a breach only discovered much
-later now falls outside `MissedBreach.MAX_LATE_ESCALATION_MILLIS` and becomes `NOTIFY_ONLY`
-rather than escalating. That is the policy working as written, and still better than before —
-previously that case returned `NOTHING` and said nothing at all.
+later falls outside `MissedBreach.MAX_LATE_ESCALATION_MILLIS` and becomes `NOTIFY_ONLY`
+rather than escalating. That is the policy working as written, and still better than under
+`mach_absolute_time`, when that case returned `NOTHING` and said nothing at all.
 
 ## What to record
 

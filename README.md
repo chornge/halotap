@@ -32,7 +32,7 @@ time, it alerts your contacts.
   alert channel are set. The watch has no browser, so install `halotap-wear-<version>.apk` from
   a computer: turn on wireless debugging on the watch, then `adb pair`, `adb connect` and
   `adb install`.
-- **Apple Watch**: there is no public build yet. TestFlight builds go to internal testers only,
+- **Apple Watch**: there is no public build. TestFlight builds go to internal testers only,
   so build it from source; see [Building](#building).
 
 ## How it behaves
@@ -59,7 +59,7 @@ alert and no duress code and saves nothing, because "Wrong PIN" would give the d
 
 If the watch dies while on watch, no alert is sent: nothing runs on a powered-off device. On
 Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
-watching rather than letting you assume it had you covered. Apple Watch does neither yet.
+watching rather than letting you assume it had you covered. Apple Watch does neither.
 
 An interruption is not a release. If the screen is taken, by an incoming call or a wrist
 dropping, the session stays armed rather than starting a challenge nobody can see. It is not a
@@ -102,7 +102,7 @@ still installs and runs with no iPhone app at all. There is no shared-UI module.
 
 **[kmpeer](https://github.com/chornge/kmpeer)** carries the settings on both platforms: one
 Kotlin API over the Wearable Data Layer and WatchConnectivity, with the Apple side written in
-Kotlin/Native. It started in this repository and is now its own library,
+Kotlin/Native. It started in this repository and since 0.4.4 is its own library,
 `io.github.chornge:kmpeer` on Maven Central, which Halotap depends on like any other app.
 
 **Why the UI is not shared.** Compose Multiplatform cannot render on watchOS. So `sharedLogic`
@@ -137,7 +137,7 @@ connected phone or emulator.
 
 Targets that depend on the host architecture (which Kotlin/Native target the tests run on,
 which arch xcodebuild gets, which emulator images are installed) are derived from `uname -m`, so
-the same commands work unchanged on Apple Silicon.
+the same commands work unchanged on Apple Silicon and on Intel Macs.
 
 The watch and iPhone apps build `sharedLogic` themselves: a pre-build script picks the Kotlin
 target for the SDK and architecture being built, links it, and stages it where
@@ -159,9 +159,9 @@ entitlements, and with no keychain access group every settings save fails silent
 
 ### On Intel Macs
 
-The Apple side works here but is on borrowed time: Kotlin/Native has deprecated the `macos_x64`
-host and the `watchosX64` target. Wear OS is unaffected. CI already builds and tests the Apple
-side on Apple Silicon runners.
+The Apple side builds and tests on an Intel Mac, but Kotlin/Native has deprecated the `macos_x64`
+host and the `watchosX64` target, so a later Kotlin release can remove them. Wear OS is
+unaffected. CI builds and tests the Apple side on Apple Silicon runners.
 
 ## Escalation
 
@@ -275,12 +275,11 @@ flow instead of arming: a compiled-in fallback is exactly the thing that ends up
   alert channel.
 
 **Neither code is synced.** The watch checks the PIN and the duress code, and no other device
-has any use for either, so neither leaves the watch it was set on. The duress code used to
-travel from the phone, which gave one field two writers with no way to order them, and the
-watch always lost, because every phone push rewrote the field from the phone's copy. A duress
-code set on the watch was silently deleted the next time the user added a contact. Each watch
-now owns it outright, which is what Apple Watch always did; its iPhone app never touches either
-code.
+has any use for either, so neither leaves the watch it was set on. A duress code sent from the
+phone would give one field two writers with no way to order them, and the watch would always
+lose: every phone push rewrites the settings from the phone's copy, so a duress code set on the
+watch would be deleted the next time the user added a contact. Each watch owns both codes
+outright, and the iPhone app never touches either.
 
 Settings are stored through `SettingsStore`. On Android every value is encrypted with
 AES-GCM under a non-exportable Android Keystore key, so the PIN and contacts are ciphertext at
@@ -348,15 +347,15 @@ and the claim each answer would change, in
   Also unverified, and pulling the other way: `requestAutoLaunchAuthorizationStatus` returns
   `UnsupportedSessionType` for the `alarm` type, which would mean the default-responder
   condition above does not apply to this app at all, and that
-  `BreachScheduler.scheduledSessionsAvailable` can never return true. It is dead code today,
-  so nothing depends on the answer yet.
+  `BreachScheduler.scheduledSessionsAvailable` can never return true. Nothing calls it, so
+  nothing depends on the answer.
 - **The UI tests cover only part of the app.** Both watches drive their real screens in UI
   tests: setup, arming, the challenge, duress, the alert and the way back out. An interrupted
   hold is UI-tested on Wear OS only; on Apple Watch only the shared rules for it are tested.
   Wear OS's settings screen is tested for what a breach will do, the PIN gate to Security, its
   decoy, its wait and the way back. The Apple Watch's settings are tested for changing the PIN
-  and for Security's decoy; its editors for contacts and the alert message have no UI tests
-  yet. The Android phone app's setup screen is tested for its warning, contacts, message
+  and for Security's decoy; its editors for contacts and the alert message have no UI tests.
+  The Android phone app's setup screen is tested for its warning, contacts, message
   preview, alert channel and texting permission, and the iPhone app's channel screen for
   refusing an invalid channel and keeping a saved one. The message's own rules are covered in
   `:sharedLogic`.
@@ -365,7 +364,7 @@ and the claim each answer would change, in
 - **Launching fast is done; a Wear OS watch-face complication is not.** Wear OS has a tile one
   swipe from the face, and Apple Watch a WidgetKit complication one tap from it. What is still
   missing is a Wear OS *complication*, which would be one tap there too. The tile is a swipe
-  plus a tap, and the gap is small enough that it has not been worth a second surface yet.
+  plus a tap, and the gap is small enough that it has not been worth a second surface.
 - **An expected-return timer, for activities where a finger cannot stay on the screen.**
   Hold-to-arm works because the alarm fires when the user *stops* affirming, which covers being
   grabbed, dropping the watch, or going unconscious with no presence of mind required. Running
@@ -376,7 +375,7 @@ and the claim each answer would change, in
 
   Most of it is already built. The expiry simply *is* the release, so it opens the same
   challenge and runs the same escalation path, and a long deadline is only correct because the
-  clock already counts time the watch spent asleep. What is new: the armed marker has to persist
+  clock already counts time the watch spent asleep. What is left: the armed marker has to persist
   an until-time on both platforms, and Wear OS needs a second alarm kind, which means its own
   request code because `BreachAlarms` deliberately uses a constant one so `cancel` addresses
   what `schedule` set. It also needs exact alarms, which the ten-second deadline does not: a
@@ -390,8 +389,8 @@ and the claim each answer would change, in
     with the app dead, so the buzz at T does not depend on any of this.
   - **The grace at expiry must not be ten seconds.** That number is right for someone standing
     still with a finger on the screen, not for someone whose watch is on a charger across the
-    room. A minute or two, which is the job `HalotapSettings.graceMillis` was declared for and
-    does not currently do.
+    room. A minute or two, which is the job `HalotapSettings.graceMillis` was declared for;
+    nothing reads it.
   - **Presets, not a dial.** Four taps beats a crown-driven picker on that screen in the dark,
     and nobody needs 37 minutes.
   - **Extending must cost the PIN.** A "+15 min" action on the T notification is the obvious
@@ -402,7 +401,7 @@ and the claim each answer would change, in
   unattended alarm. On Apple Watch the app will certainly have been evicted forty minutes in, so
   the feature is only as good as the relaunch question in the durability note above; until that
   is answered on hardware, assume it buzzes at T and sends nothing by itself.
-- **Telling the contacts it is over.** The alert screen can now be stood down with the disarm
+- **Telling the contacts it is over.** The alert screen can be stood down with the disarm
   PIN, but that only clears the watch. Nobody has told the people who were texted, and doing
   that is the same delivery problem as sending the alert in the first place.
 - **Wear OS never buzzes; Apple Watch does at the deadline, and not by choice.** There is no
@@ -416,7 +415,7 @@ and the claim each answer would change, in
   wrist and an ordinary disarm does not, an onlooker who sees it twice has learned the tell. The
   duress UI test compares rendered trees and cannot see this.
 - **The alert screen does not survive a force-quit.** Killing the app returns it to standby
-  with the red screen gone, and no in-app gate can prevent that. The *delay* is no longer
+  with the red screen gone, and no in-app gate can prevent that. The *delay* is not
   skippable with it: the wrong-code count and its doubling wait are persisted, so relaunching
   does not hand back a fresh set of attempts. Clearing the screen is cosmetic either way.
   This is why the alert record exists and why it is the part that is actually defended.
@@ -436,7 +435,7 @@ appVersion = "v0.2.4"
 ```
 
 Patch versions are spaced ten apart (`0.2.4` is 2040, not 204), so the wear `+1` can never land
-on the next patch's phone code. Under the old spacing it did: wear 0.2.0 and phone 0.2.1
+on the next patch's phone code. Under the spacing before 0.2.1 it did: wear 0.2.0 and phone 0.2.1
 were both 201, which Play rejects as a duplicate versionCode for one `applicationId`. A
 TestFlight upload takes the next number after the latest TestFlight build when that is higher.
 

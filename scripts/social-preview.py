@@ -71,12 +71,12 @@ def main() -> None:
     card.paste(apple, (pair_left + wear.width + WATCH_GAP, pair_top))
 
     caption_y = pair_top + WATCH_HEIGHT + 12
-    for label, centre_x in (
+    for label, center_x in (
         ("Wear OS (Android)", pair_left + wear.width // 2),
         ("watchOS (Apple)", pair_left + wear.width + WATCH_GAP + apple.width // 2),
     ):
         width = draw.textbbox((0, 0), label, font=caption_font)[2]
-        draw.text((centre_x - width // 2, caption_y), label, font=caption_font, fill=DIM)
+        draw.text((center_x - width // 2, caption_y), label, font=caption_font, fill=DIM)
 
     title_font = ImageFont.truetype(BOLD, 74)
     body_font = ImageFont.truetype(REGULAR, 32)

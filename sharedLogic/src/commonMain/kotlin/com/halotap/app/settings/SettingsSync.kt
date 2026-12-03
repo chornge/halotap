@@ -50,8 +50,9 @@ object SettingsSync {
     fun stampOf(values: Map<String, Any?>): Long? = (values[KEY_STAMP] as? Number)?.toLong()
 
     /**
-     * The most recently sent of [payloads], for catching up on launch. A Wear OS watch can hold
-     * one per phone that ever published, and an earlier phone's must not win over the current one.
+     * The most recently sent of [payloads], for catching up on launch. On Wear OS the watch holds
+     * one payload per phone that has published settings to it, in no set order, and a payload
+     * from a phone the watch was paired with earlier must not win over the current phone's.
      */
     fun newest(payloads: List<Map<String, Any?>>): Map<String, Any?>? =
         payloads.maxByOrNull { stampOf(it) ?: Long.MIN_VALUE }

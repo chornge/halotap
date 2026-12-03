@@ -34,7 +34,7 @@ In scope, and worth reporting:
 - The deadline being extendable by changing the device clock, or by any other means --
   including letting the watch sleep through it
 
-## What it does not protect against, today
+## What it does not protect against
 
 These are known and documented rather than hidden. Reporting them is welcome, but they are
 not surprises:
@@ -53,17 +53,17 @@ not surprises:
   side button or a palm over the screen takes the hold away without a release. Treating that as
   a release would raise a false alarm behind every incoming call, so the hold stays on watch on
   a five-minute deadline instead, handed to the system at once. Someone who covers the screen
-  therefore delays the alert by up to five minutes; before this, an interrupted hold had no
+  therefore delays the alert by up to five minutes; in 0.2.0 to 0.4.2, an interrupted hold had no
   deadline at all. On Apple Watch the deadline has the same limits as any other (see below).
 - **A hold the app stops watching breaches after five minutes.** If the app stops while the
   hold is unbroken, from a crash or the system ending it without warning, nothing on screen can
   report a release. So while the hold lasts, the app keeps a five-minute deadline with the
   system and renews it every minute; once the app stops renewing it, the alert goes out when it
-  passes. Before this, a hold that ended that way had no deadline at all and sent nothing. On
+  passes. Before 0.4.4, a hold that ended that way had no deadline at all and sent nothing. On
   Apple Watch the lease has the same limits as any other deadline (see below).
 - **A failed send is retried, but on Apple Watch only while the app runs.** A channel that
   fails is retried up to five more times, from 30 seconds apart and doubling, and only to what
-  is still owed, so nobody is alerted twice. One channel getting through no longer ends the
+  is still owed, so nobody is alerted twice. One channel getting through does not end the
   retries of another, nor one contact reached those of the rest. On Wear OS a background worker
   retries, so it outlives the app. watchOS gives a suspended app no way to wake itself, so on
   Apple Watch a retry waits until the app runs again.
@@ -84,27 +84,28 @@ not surprises:
   `DataMap` round trip and the watch applying it are covered by tests on a device, and delivery
   over the real Data Layer between paired emulators by `make wear-pair-check`, including to a
   closed watch app and after a disconnect; between a real phone and a real watch it is not yet
-  tested. A watch that never
+  tested; see `docs/hardware-test-plan.md`, W5. A watch that never
   receives its contacts has nobody to alert, and says so on its own settings screen.
 - **Clearing the alert screen is cosmetic, and a force-quit does it for free.** Standing down
   needs the disarm PIN — the duress code is refused — and wrong codes buy a doubling delay, up
-  to a minute. The delay is persisted, so killing the app no longer hands back a fresh set of
+  to a minute. The delay is persisted, so killing the app does not hand back a fresh set of
   attempts; a deadline written before a *reboot* is discarded, because it is a monotonic
   reading and honoring it would lock the user out of their own watch, but the failure count
   survives the reboot so the ladder keeps its place. Killing the app still returns it to
   standby with the red screen gone, which no in-app gate can prevent. This is why the alert
   itself is recorded in settings storage with no API to erase it: the screen is not the
   evidence, the record is.
-- **Letting the watch sleep no longer extends the deadline, but this is unconfirmed on
-  hardware.** Until recently the watch measured every deadline on `mach_absolute_time`, which
+- **Letting the watch sleep does not extend the deadline, but this is unconfirmed on
+  hardware.** Before 0.2.0 the Apple Watch measured every deadline on `mach_absolute_time`, which
   stops while a Darwin device is suspended -- and a watch suspends seconds after the wrist
   drops, which is exactly what happens when it is taken. The ten-second challenge was ten
   seconds of *awake* time, and a breach whose deadline had long passed was read as still live,
-  so the relaunch escalated nothing at all. It now reads `CLOCK_MONOTONIC_RAW`, which counts
-  sleep, matching what Wear OS always did. The reasoning and a host measurement showing the old
-  clock losing 96% of elapsed real time are in `docs/clock-measurement.md`; what is still
-  outstanding is a reading from a real watch, worn, confirming the new clock holds there. The
-  Debug-only clock probe in the app exists to produce it.
+  so the relaunch escalated nothing at all. Since 0.2.0 the Apple Watch reads
+  `CLOCK_MONOTONIC_RAW`, which counts sleep, matching what Wear OS always did. The reasoning and
+  a host measurement showing `mach_absolute_time` losing 96% of elapsed real time are in
+  `docs/clock-measurement.md`; what is outstanding is a reading from a real watch, worn,
+  confirming `CLOCK_MONOTONIC_RAW` holds there. The Debug-only clock probe in the app exists to
+  produce it.
 - **Apple Watch durability is weaker than Wear OS, and cannot be made equal.** There is no
   `AlarmManager` equivalent. Halotap schedules a `WKExtendedRuntimeSession` at the deadline,
   which relaunches the app — but only if the user has made Halotap the default responder for
@@ -115,7 +116,7 @@ not surprises:
   walk that is over. **So on Apple Watch a breach is guaranteed to be noticed, not sent.**
   That guarantee needs notification permission. Refused at setup, a breach with the app closed
   tells nobody, the user included; Settings says so in red rather than letting it lapse
-  silently, which until recently it did. A Focus may also hold the notification back, which is
+  silently, which before 0.3.0 it did. A Focus may also hold the notification back, which is
   unmeasured; see `docs/hardware-test-plan.md`.
 - **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at
   all, so the built-in channel places a call to the first contact, and `openSystemURL`
