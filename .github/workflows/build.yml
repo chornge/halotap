@@ -21,6 +21,7 @@ jobs:
   changes:
     name: Changes
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
@@ -58,6 +59,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -93,6 +95,7 @@ jobs:
     name: Android
     needs: test
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -149,6 +152,7 @@ jobs:
     name: Android device tests
     needs: test
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -193,6 +197,7 @@ jobs:
     name: Apple Watch
     needs: test
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -275,6 +280,7 @@ jobs:
     name: iPhone
     needs: test
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -347,6 +353,7 @@ jobs:
     name: Paired iPhone and Apple Watch
     needs: test
     runs-on: macos-latest
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -401,6 +408,7 @@ jobs:
     # Without always() an upstream failure skips this, and a skipped required check blocks merging.
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Require every job to have succeeded or been skipped
         run: |
