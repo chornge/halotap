@@ -46,7 +46,7 @@ class BreachRelay(private val context: Context) {
         // After the attempt: texting twice on a redelivery beats never texting.
         relayed.edit().putLong(KEY_LAST_TOKEN, breach.token).apply()
 
-        // Counts and outcomes only: never log the numbers or the message.
+        // Counts and outcomes only: never log names, numbers or the message.
         Log.i(TAG, "breach relayed: ${outcome.label()} to ${contacts.size} contact(s)")
 
         val result = RelayResult(breach.token, breach.occurredAtMillis, RelayOutcome.of(outcome))
@@ -77,7 +77,7 @@ class BreachRelay(private val context: Context) {
         is EscalationOutcome.Delivered -> "delivered"
         is EscalationOutcome.Unconfirmed -> "unconfirmed"
         is EscalationOutcome.NotConfigured -> "no contacts"
-        is EscalationOutcome.Failed -> "failed ($reason)"
+        is EscalationOutcome.Failed -> "failed"
         is EscalationOutcome.Partial -> "partial"
     }
 
