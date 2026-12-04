@@ -12,6 +12,7 @@ struct SecurityView: View {
     @State private var settings: HalotapSettings
     @State private var lastAlert: AlertRecord?
     @State private var editing: CodeEditorView.Mode?
+    @State private var saveFailed = false
     private let penalties = UserDefaultsStandDownPenaltyStore(defaults: .standard)
 
     private static let whenFormatter: DateFormatter = {
@@ -46,6 +47,11 @@ struct SecurityView: View {
         let shownSecret = decoy ? settings.duressSecret : settings.secret
 
         return List {
+            if saveFailed {
+                Text("Could not save the code. Nothing was changed.")
+                    .font(.system(size: 11))
+                    .foregroundColor(.red)
+            }
             Section {
                 if let alert = lastAlert, !decoy {
                     Text(Self.whenFormatter.string(
@@ -88,7 +94,7 @@ struct SecurityView: View {
                 }
                 if duressSet {
                     Button("Remove duress code", role: .destructive) {
-                        store.saveDuressSecret(secret: nil)
+                        saveFailed = !store.saveDuressSecret(secret: nil)
                         reload()
                     }
                     .font(.system(size: 13))
@@ -103,9 +109,9 @@ struct SecurityView: View {
                 switch mode {
                 case .changePin:
                     // Only the PIN: a duress code already set must survive a PIN change.
-                    store.saveSecret(secret: done.secret)
+                    saveFailed = !store.saveSecret(secret: done.secret)
                 case .setDuress:
-                    store.saveDuressSecret(secret: done.duress)
+                    saveFailed = !store.saveDuressSecret(secret: done.duress)
                 }
                 reload()
             }

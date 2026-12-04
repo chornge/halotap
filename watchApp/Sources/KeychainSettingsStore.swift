@@ -51,17 +51,22 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         )
     }
 
-    func saveSecret(secret: DisarmSecret?) {
+    @discardableResult
+    func saveSecret(secret: DisarmSecret?) -> Bool {
         write(Key.secret, secret?.encoded)
     }
 
-    func saveDuressSecret(secret: DisarmSecret?) {
+    @discardableResult
+    func saveDuressSecret(secret: DisarmSecret?) -> Bool {
         write(Key.duress, secret?.encoded)
     }
 
     /// One JSON array, not indexed keys, so a shorter list cannot leave a removed contact behind.
     func saveContacts(contacts: [EmergencyContact]) {
-        guard !contacts.isEmpty else { return write(Key.contacts, nil) }
+        guard !contacts.isEmpty else {
+            write(Key.contacts, nil)
+            return
+        }
         let rows = contacts.map { ["name": $0.name, "phone": $0.phoneNumber] }
         write(Key.contacts, json(from: rows))
     }
@@ -141,21 +146,34 @@ final class KeychainSettingsStore: NSObject, SettingsStore {
         ]
     }
 
-    private func write(_ key: Key, _ value: String?) {
-        // Delete first: the Keychain has no upsert, and SecItemAdd on an existing item fails.
-        SecItemDelete(baseQuery(key) as CFDictionary)
+    /// Updated in place rather than deleted and added again, so a failed save keeps the old value.
+    @discardableResult
+    private func write(_ key: Key, _ value: String?) -> Bool {
+        let status: OSStatus
+        if let value {
+            let data = Data(value.utf8)
+            let updated = SecItemUpdate(
+                baseQuery(key) as CFDictionary,
+                [kSecValueData as String: data] as CFDictionary
+            )
+            if updated == errSecItemNotFound {
+                var item = baseQuery(key)
+                item[kSecValueData as String] = data
+                item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                status = SecItemAdd(item as CFDictionary, nil)
+            } else {
+                status = updated
+            }
+        } else {
+            let deleted = SecItemDelete(baseQuery(key) as CFDictionary)
+            status = deleted == errSecItemNotFound ? errSecSuccess : deleted
+        }
 
-        guard let value else { return }
-        var item = baseQuery(key)
-        item[kSecValueData as String] = Data(value.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-
-        // Checked: a silent failure would leave the user believing a PIN was saved.
-        let status = SecItemAdd(item as CFDictionary, nil)
         if status != errSecSuccess {
             Logger(subsystem: "com.halotap.app", category: "keychain")
                 .error("could not store \(key.rawValue, privacy: .public): OSStatus \(status)")
         }
+        return status == errSecSuccess
     }
 
     private enum Read {

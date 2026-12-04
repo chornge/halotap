@@ -75,6 +75,20 @@ final class KeychainSettingsStoreTests: XCTestCase {
         XCTAssertFalse(duress.matches(entry: "4821"))
     }
 
+    func testChangingTheSecretReportsItWasStoredAndReplacesTheOldOne() throws {
+        XCTAssertTrue(store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821")))
+        XCTAssertTrue(store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "1357")))
+
+        let secret = try XCTUnwrap(store.load().secret)
+        XCTAssertTrue(secret.matches(entry: "1357"))
+        XCTAssertFalse(secret.matches(entry: "4821"))
+    }
+
+    func testRemovingADuressCodeThatWasNeverSetReportsSuccess() {
+        XCTAssertTrue(store.saveDuressSecret(secret: nil))
+        XCTAssertNil(store.load().duressSecret)
+    }
+
     func testClearingTheSecretReturnsTheAppToSetup() {
         store.saveSecret(secret: DisarmSecret.companion.ofPin(digits: "4821"))
         store.saveSecret(secret: nil)

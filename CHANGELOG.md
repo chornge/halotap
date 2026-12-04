@@ -43,6 +43,12 @@ refuses a tag that disagrees with the catalog.
   reached some contacts and failed the rest, and the retry handed the rest to the radio without
   a confirmation, the alert was reported as sent. It now stays "Alert handed off, not
   confirmed"
+- **On Apple Watch, a PIN or duress code that could not be saved is reported.** A Keychain
+  write that failed was only logged, so setup finished and the watch returned to setup with no
+  explanation, and a changed PIN or duress code could disappear: the old one was deleted before
+  the new one was added. The Keychain item is now updated in place, so a failed save keeps the
+  old code, and setup and the Security screen say "Could not save" instead of carrying on.
+  Setup saves the PIN and the duress code together or not at all
 
 ### Changed
 
