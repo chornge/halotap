@@ -11,6 +11,16 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.6] - 2026-12-03
+
+Settings saved on the Wear OS watch or the Android phone are written in one step before the save
+returns, and the watch says "Alert sent" rather than "Contacts alerted". A disarm that races the
+alarm stops the texts and webhook calls not yet made, and a retry that hands texts to the radio
+without a confirmation is no longer reported as sent. On Wear OS, the phone reports a relayed
+breach's result again if the first report was lost. On Apple Watch, a restart ends a hold and any
+open challenge, and a PIN or duress code the Keychain refuses is reported instead of lost.
+`:sharedLogic` now depends on kotlinx-coroutines, and Halotap uses kmpeer 0.1.3.
+
 ### Fixed
 
 - **Settings are on disk as soon as they are saved, and saved whole.** On the Wear OS watch and
