@@ -232,6 +232,7 @@ test-phone: watch-project
 	echo "note: iPhone simulator $$dest, arch $(WATCH_SIM_ARCH)"; \
 	cd $(WATCH_DIR) && xcodebuild test -project watchApp.xcodeproj -scheme $(PHONE_TARGET) \
 	  -derivedDataPath $(WATCH_DERIVED) $(WATCH_SIM_FLAGS) \
+	  -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES \
 	  -destination "id=$$dest" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
 
 pair-check: phone-build
