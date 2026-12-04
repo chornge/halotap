@@ -1,54 +1,70 @@
 package com.halotap.app.escalation
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.Executors
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
-/** HttpURLConnection on a background thread, keeping this module free of third-party dependencies. */
+/** HttpURLConnection on [Dispatchers.IO], so this module needs no HTTP library. */
 class AndroidHttpPoster(
     private val timeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS,
 ) : HttpPoster {
-
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "halotap-escalation").apply { isDaemon = true }
-    }
 
     override suspend fun post(
         url: String,
         headers: Map<String, String>,
         body: String,
-    ): HttpPostResult = suspendCoroutine { continuation ->
-        executor.execute {
-            continuation.resume(send(url, headers, body))
-        }
+    ): HttpPostResult = suspendCancellableCoroutine { continuation ->
+        val request = Request(url, headers, body)
+        // Blocking I/O never sees cancellation, so a stand-down closes the connection under it.
+        continuation.invokeOnCancellation { request.cancel() }
+        Dispatchers.IO.asExecutor().execute { continuation.resume(request.send()) }
     }
 
-    // Any transport failure is a reportable outcome rather than a crash.
-    @Suppress("TooGenericExceptionCaught")
-    private fun send(url: String, headers: Map<String, String>, body: String): HttpPostResult {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = timeoutMillis
-                readTimeout = timeoutMillis
-                doOutput = true
-                headers.forEach { (name, value) -> setRequestProperty(name, value) }
-            }
-            connection.outputStream.use { it.write(body.encodeToByteArray()) }
+    private inner class Request(
+        private val url: String,
+        private val headers: Map<String, String>,
+        private val body: String,
+    ) {
+        @Volatile
+        private var connection: HttpURLConnection? = null
 
-            val status = connection.responseCode
-            // Error responses come from errorStream; reading inputStream for one throws.
-            val stream =
-                if (status in HTTP_SUCCESS) connection.inputStream else connection.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            HttpPostResult.Response(status, text)
-        } catch (failure: Exception) {
-            HttpPostResult.TransportFailure(failure.message ?: "request failed")
-        } finally {
+        @Volatile
+        private var canceled = false
+
+        fun cancel() {
+            canceled = true
             connection?.disconnect()
+        }
+
+        // Any transport failure is a reportable outcome rather than a crash.
+        @Suppress("TooGenericExceptionCaught")
+        fun send(): HttpPostResult {
+            var opened: HttpURLConnection? = null
+            return try {
+                opened = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = timeoutMillis
+                    readTimeout = timeoutMillis
+                    doOutput = true
+                    headers.forEach { (name, value) -> setRequestProperty(name, value) }
+                }
+                connection = opened
+                if (canceled) return HttpPostResult.TransportFailure("canceled")
+                opened.outputStream.use { it.write(body.encodeToByteArray()) }
+
+                val status = opened.responseCode
+                // Error responses come from errorStream; reading inputStream for one throws.
+                val stream = if (status in HTTP_SUCCESS) opened.inputStream else opened.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                HttpPostResult.Response(status, text)
+            } catch (failure: Exception) {
+                HttpPostResult.TransportFailure(failure.message ?: "request failed")
+            } finally {
+                opened?.disconnect()
+            }
         }
     }
 

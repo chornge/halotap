@@ -28,6 +28,11 @@ refuses a tag that disagrees with the catalog.
   the restart, and a challenge left open could raise an alert for a walk that ended with it.
   The first launch after a restart now clears both, recognizing the restart by the boot
   identifier watchOS gives each boot
+- **A disarm that races the alarm stops the texts and webhook calls not yet made.** On Wear OS,
+  disarming in time cancels an escalation the alarm had already started, but the texts and
+  HTTP requests it had queued ran to the end anyway. Canceling now stops every text not yet
+  handed to the radio and closes an HTTP request in flight. Each send also started a thread
+  that was never shut down; sends now share one pool
 
 ### Changed
 

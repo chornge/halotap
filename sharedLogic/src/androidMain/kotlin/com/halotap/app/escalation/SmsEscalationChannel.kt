@@ -10,12 +10,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.SmsManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 /**
  * The Android and Wear OS default: text every emergency contact, with no tap required.
@@ -31,20 +32,22 @@ class SmsEscalationChannel(
     override val id: String = ID,
 ) : EscalationChannel {
 
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "halotap-sms").apply { isDaemon = true }
-    }
-
     override suspend fun escalate(context: BreachContext): EscalationOutcome =
         text(context.contacts, context.message)
 
+    /** Canceling it stops the texts not yet handed to the radio; those already handed over still go. */
     suspend fun text(contacts: List<EmergencyContact>, message: String): EscalationOutcome =
-        suspendCoroutine { continuation ->
+        suspendCancellableCoroutine { continuation ->
+            val outgoing = Outgoing(contacts, message)
+            continuation.invokeOnCancellation { outgoing.canceled = true }
             // Off the caller's thread: this blocks waiting on the radio.
-            executor.execute { continuation.resume(send(Outgoing(contacts, message))) }
+            Dispatchers.IO.asExecutor().execute { continuation.resume(send(outgoing)) }
         }
 
-    private class Outgoing(val contacts: List<EmergencyContact>, val message: String)
+    private class Outgoing(val contacts: List<EmergencyContact>, val message: String) {
+        @Volatile
+        var canceled = false
+    }
 
     private fun send(breach: Outgoing): EscalationOutcome {
         if (breach.contacts.isEmpty()) return EscalationOutcome.NotConfigured
@@ -72,6 +75,7 @@ class SmsEscalationChannel(
 
         try {
             breach.contacts.forEachIndexed { index, contact ->
+                if (breach.canceled) return EscalationOutcome.Failed("canceled")
                 val messageParts = parts[index]
                 val intents = ArrayList<PendingIntent>(messageParts.size)
                 repeat(messageParts.size) {
