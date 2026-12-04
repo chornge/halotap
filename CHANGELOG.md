@@ -39,6 +39,10 @@ refuses a tag that disagrees with the catalog.
   watch kept showing "Handed to your phone to text" although the texts had gone out. The phone
   now keeps each breach's result and reports it again on a repeat delivery, without texting
   anyone twice. It also stores the result with a write that finishes before it reports
+- **A retry whose remaining texts are unconfirmed is no longer reported as sent.** If one run
+  reached some contacts and failed the rest, and the retry handed the rest to the radio without
+  a confirmation, the alert was reported as sent. It now stays "Alert handed off, not
+  confirmed"
 
 ### Changed
 

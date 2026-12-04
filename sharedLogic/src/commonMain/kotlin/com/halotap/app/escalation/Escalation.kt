@@ -187,6 +187,7 @@ class Escalator(
         return when (settled) {
             is EscalationOutcome.Failed -> EscalationOutcome.Partial(earlier, settled.reason)
             is EscalationOutcome.Partial -> settled.copy(reached = earlier + settled.reached)
+            is EscalationOutcome.Unconfirmed -> settled
             // The rest were reached now, or nobody is left to send to.
             else -> EscalationOutcome.Sent
         }
