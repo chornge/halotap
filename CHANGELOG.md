@@ -52,6 +52,8 @@ refuses a tag that disagrees with the catalog.
 
 ### Changed
 
+- **kmpeer 0.1.3, whose calls can be canceled.** When a disarm cancels an escalation on Wear
+  OS, a handoff to the phone that is still waiting for Play services to answer now ends at once
 - **`:sharedLogic` depends on kotlinx-coroutines.** Cancellation is what stops a send during a
   disarm, and the standard library alone cannot see it. The module still has no HTTP or JSON
   library
