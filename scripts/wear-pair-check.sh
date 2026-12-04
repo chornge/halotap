@@ -163,7 +163,7 @@ while [ -z "$relayed" ] && [ "$SECONDS" -lt "$((start + TIMEOUT))" ]; do
   [ -n "$relayed" ] || sleep 2
 done
 case "$relayed" in
-  *"breach relayed: delivered"*|*"breach relayed: unconfirmed"*)
+  *"breach relayed: sent"*|*"breach relayed: unconfirmed"*)
     echo "ok:   phone ${relayed#*HalotapRelay: } after $((SECONDS - start))s" ;;
   "")
     echo "FAIL: the phone never texted the watch's breach within ${TIMEOUT}s" >&2
