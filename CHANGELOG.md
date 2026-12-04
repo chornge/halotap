@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-04
+
+On Wear OS, a disarm that races the alarm now recalls a breach the watch already handed to the
+phone, so the phone does not text it, even if the phone was out of reach when the watch was
+disarmed. `make wear-pair-check` matches what the phone logs for a sent relay, and now also checks
+a recall. `make test-phone` runs a failed iPhone UI test once more before failing the build.
+
 ### Fixed
 
 - **A disarm that races the alarm recalls a breach already handed to the phone.** A Wear OS
