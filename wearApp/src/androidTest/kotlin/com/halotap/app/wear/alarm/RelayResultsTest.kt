@@ -74,6 +74,14 @@ class RelayResultsTest {
     }
 
     @Test
+    fun aRecalledReportSaysThePhoneNeverTexted() {
+        assertEquals(
+            "Canceled before your phone texted",
+            PhoneRelayChannel.settle(handedOver, RelayOutcome.RECALLED).describe(),
+        )
+    }
+
+    @Test
     fun aBreachTheWatchTextedItselfIsLeftAlone() {
         val texted = "sms=sent, http=not-configured"
 

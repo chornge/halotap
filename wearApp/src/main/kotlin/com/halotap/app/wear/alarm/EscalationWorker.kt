@@ -81,7 +81,11 @@ class EscalationWorker internal constructor(
         val texting = if (WatchRadio.canText(applicationContext)) {
             SmsEscalationChannel(applicationContext)
         } else {
-            PhoneRelayChannel(link = DataLayerLink(applicationContext), token = token)
+            PhoneRelayChannel(
+                link = DataLayerLink(applicationContext),
+                token = token,
+                handoffs = PhoneHandoffs(applicationContext),
+            )
         }
         val escalator = Escalator(
             listOf(

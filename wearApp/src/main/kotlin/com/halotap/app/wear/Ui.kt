@@ -155,6 +155,7 @@ internal fun String?.describe(): String = when {
     contains("partial") -> "Some contacts not reached"
     // "delivered" is what alert records saved before "sent" call it.
     hasOutcome("sent") || hasOutcome("delivered") -> "Alert sent"
+    contains("phone=recalled") -> "Canceled before your phone texted"
     contains("phone=unconfirmed") -> "Handed to your phone to text"
     contains("unconfirmed") -> "Alert handed off, not confirmed"
     all { it.isWhitespace() } || !contains("=") -> "Alerting contacts\u2026"
