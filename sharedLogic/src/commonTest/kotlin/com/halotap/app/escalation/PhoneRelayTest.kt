@@ -38,6 +38,25 @@ class PhoneRelayTest {
     }
 
     @Test
+    fun aRecallSurvivesTheRoundTrip() {
+        val recall = RelayRecall(token = 42, occurredAtMillis = 1_000_000)
+
+        assertEquals(recall, PhoneRelay.decodeRecall(PhoneRelay.encodeRecall(recall)))
+    }
+
+    @Test
+    fun aPhoneThatOnlyKnowsBreachesRefusesARecallRatherThanTextingIt() {
+        val recall = RelayRecall(token = 42, occurredAtMillis = 1_000_000)
+
+        assertNull(PhoneRelay.decodeBreach(PhoneRelay.encodeRecall(recall)))
+    }
+
+    @Test
+    fun aBreachIsNotMistakenForARecall() {
+        assertNull(PhoneRelay.decodeRecall(PhoneRelay.encodeBreach(breach)))
+    }
+
+    @Test
     fun anOnTimeBreachIsSentInTheWatchsOwnWords() {
         val now = breach.occurredAtMillis + PhoneRelay.LATE_AFTER_MILLIS - 1
 
