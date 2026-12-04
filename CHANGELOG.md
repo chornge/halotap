@@ -11,6 +11,19 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A disarm that races the alarm recalls a breach already handed to the phone.** A Wear OS
+  watch that cannot text hands each breach to the phone, and canceling the escalation stopped
+  nothing once it had: the phone texted every contact, or, if it was out of reach, texted them
+  once it was back in reach. The watch now sends a recall in the breach's place, and the phone
+  does not text a breach it receives recalled. No recall is sent while an earlier breach is still
+  waiting on the phone, because the recall would replace it. The watch's last alert then reads
+  "Canceled before your phone texted"
+- **`make wear-pair-check` passes a relay the phone reports as sent.** It still looked for
+  "delivered", which the phone stopped logging in 0.4.6, so a working relay failed the check.
+  It now also checks that a breach recalled while the phone is out of reach is never texted
+
 ## [0.4.6] - 2026-12-03
 
 Settings saved on the Wear OS watch or the Android phone are written in one step before the save

@@ -128,7 +128,7 @@ make test-watch     # watch unit and UI tests on the watch simulator
 make phone-build    # the iPhone app, with the watch app inside it
 make test-phone     # iPhone app UI tests on an iPhone simulator
 make pair-check     # iPhone -> watch over WatchConnectivity, on paired simulators
-make wear-pair-check # phone -> watch over the Data Layer, on paired emulators (see below)
+make wear-pair-check # phone <-> watch over the Data Layer, on paired emulators (see below)
 make test-device    # Wear, shared and phone app tests on a watch or emulator
 ```
 
@@ -188,7 +188,11 @@ Layer, and the phone texts the contacts from its own radio. That works whenever 
 Bluetooth range, or both are online, because the Data Layer also relays through Google's
 servers. A handover that arrives late is still texted, with the time the alert was raised added.
 The phone then reports back, so the watch's alert screen and its last-alert record say whether
-the contacts were texted, rather than only that the phone has the breach.
+the contacts were texted, rather than only that the phone has the breach. A disarm that races
+the alarm recalls a handover the phone has not texted yet. The recall replaces the breach in the
+Data Layer, so a phone that was out of reach never receives the breach at all. No recall is sent
+while an earlier handover is still waiting on the phone, because replacing that one would lose
+its alert.
 The watch's settings say which way a breach will go, or warn when it can reach no one: no
 contacts, or a watch that cannot text with a phone not allowed to.
 
