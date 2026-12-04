@@ -171,7 +171,7 @@ internal fun formEncode(value: String): String = buildString {
     }
 }
 
-/** Hand-written to keep this module dependency-free. */
+/** Hand-written, so this module needs no encoding library. */
 @Suppress("MagicNumber") // Bit offsets and masks; naming them would obscure the algorithm.
 internal fun base64(value: String): String {
     val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

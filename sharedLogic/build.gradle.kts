@@ -50,7 +50,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            // Deliberately empty: no third-party dependencies.
+            implementation(libs.kotlinx.coroutines.core)
         }
         // Apple only: Swift reaches kmpeer through this framework, while the Android apps depend
         // on kmpeer directly.

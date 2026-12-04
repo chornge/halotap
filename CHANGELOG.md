@@ -29,6 +29,12 @@ refuses a tag that disagrees with the catalog.
   The first launch after a restart now clears both, recognizing the restart by the boot
   identifier watchOS gives each boot
 
+### Changed
+
+- **`:sharedLogic` depends on kotlinx-coroutines.** Cancellation is what stops a send during a
+  disarm, and the standard library alone cannot see it. The module still has no HTTP or JSON
+  library
+
 ## [0.4.5] - 2026-12-03
 
 A watch catching up at launch applies the newest settings, not whichever it read first, and the

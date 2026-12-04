@@ -202,8 +202,9 @@ credentials. Twilio texts every contact; a webhook receives the breach and the c
 reaching them is up to the server behind it. Unconfigured, it reports `NotConfigured`, which is
 treated as a non-event rather than a failure, unless the saved settings could not be read: a
 storage fault that hides the contacts or the channel is a failure, and is retried. It is written against a small `HttpPoster`
-interface, so `:sharedLogic` still has **no third-party dependencies at all**, which is worth
-something in an app asked to carry an emergency path.
+interface over each platform's own HTTP client, so `:sharedLogic` needs no HTTP library. Its
+only dependencies are kotlinx-coroutines and, on Apple, kmpeer, which is worth something in an
+app asked to carry an emergency path.
 
 > **On Apple Watch it is set in the iPhone app.** Typing an HTTPS URL or a Twilio token on a
 > watch is not reasonable, so the iPhone app has one screen for exactly this, sends it over
