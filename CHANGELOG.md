@@ -33,6 +33,12 @@ refuses a tag that disagrees with the catalog.
   HTTP requests it had queued ran to the end anyway. Canceling now stops every text not yet
   handed to the radio and closes an HTTP request in flight. Each send also started a thread
   that was never shut down; sends now share one pool
+- **The watch learns what the phone texted even if the first report was lost.** When the Wear
+  OS watch hands a breach to the phone, the phone texts the contacts and reports back. If that
+  report did not reach the watch, a second delivery of the same breach was skipped, so the
+  watch kept showing "Handed to your phone to text" although the texts had gone out. The phone
+  now keeps each breach's result and reports it again on a repeat delivery, without texting
+  anyone twice. It also stores the result with a write that finishes before it reports
 
 ### Changed
 

@@ -2,6 +2,7 @@ package com.halotap.app.sync
 
 import android.content.Context
 import android.util.Log
+import com.halotap.app.escalation.EmergencyContact
 import com.halotap.app.escalation.EscalationOutcome
 import com.halotap.app.escalation.PhoneRelay
 import com.halotap.app.escalation.RelayOutcome
@@ -10,15 +11,22 @@ import com.halotap.app.escalation.SmsEscalationChannel
 import com.halotap.app.escalation.outcomeGiven
 import com.halotap.app.settings.KeystoreSettingsStore
 import io.github.chornge.kmpeer.DataLayerLink
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DateFormat
 import java.util.Date
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.Continuation
-import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.startCoroutine
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 
-class BreachRelay(private val context: Context) {
+class BreachRelay(
+    private val context: Context,
+    private val sendTexts: suspend (List<EmergencyContact>, String) -> EscalationOutcome =
+        { contacts, message -> SmsEscalationChannel(context).text(contacts, message) },
+    private val publishResult: suspend (Map<String, Any?>) -> Unit = { result ->
+        DataLayerLink(context).publish(PhoneRelay.RESULT_PATH, result)
+    },
+    private val preferencesName: String = PREFERENCES,
+) {
 
     fun text(payload: Map<String, Any?>) {
         val breach = PhoneRelay.decodeBreach(payload)
@@ -27,9 +35,16 @@ class BreachRelay(private val context: Context) {
             return
         }
 
-        val relayed = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        val relayed = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
         if (relayed.getLong(KEY_LAST_TOKEN, 0L) == breach.token) {
-            Log.i(TAG, "breach relay skipped: already texted")
+            val earlier = relayed.getString(KEY_LAST_OUTCOME, null)
+                ?.let { name -> RelayOutcome.entries.firstOrNull { it.name == name } }
+            if (earlier == null) {
+                Log.i(TAG, "breach relay skipped: already texted")
+            } else {
+                Log.i(TAG, "breach relay already texted: reporting its result again")
+                report(RelayResult(breach.token, breach.occurredAtMillis, earlier))
+            }
             return
         }
 
@@ -38,39 +53,37 @@ class BreachRelay(private val context: Context) {
         val text = PhoneRelay.textToSend(breach, nowMillis = System.currentTimeMillis()) { millis ->
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(millis))
         }
-        val sent = await { SmsEscalationChannel(context).text(contacts, text) }
+        val sent = await { sendTexts(contacts, text) }
             ?.getOrElse { EscalationOutcome.Failed(it.message ?: "send threw") }
             ?: EscalationOutcome.Unconfirmed("still sending")
         val outcome = outcomeGiven(sent, settingsUnreadable = settings.unreadable)
+        val result = RelayResult(breach.token, breach.occurredAtMillis, RelayOutcome.of(outcome))
 
         // After the attempt: texting twice on a redelivery beats never texting.
-        relayed.edit().putLong(KEY_LAST_TOKEN, breach.token).apply()
+        relayed.edit()
+            .putLong(KEY_LAST_TOKEN, breach.token)
+            .putString(KEY_LAST_OUTCOME, result.outcome.name)
+            .commit()
 
         // Counts and outcomes only: never log names, numbers or the message.
         Log.i(TAG, "breach relayed: ${outcome.label()} to ${contacts.size} contact(s)")
+        report(result)
+    }
 
-        val result = RelayResult(breach.token, breach.occurredAtMillis, RelayOutcome.of(outcome))
-        val reported = await {
-            DataLayerLink(context).publish(PhoneRelay.RESULT_PATH, PhoneRelay.encodeResult(result))
-        }
+    private fun report(result: RelayResult) {
+        val reported = await { publishResult(PhoneRelay.encodeResult(result)) }
         when {
             reported == null -> Log.w(TAG, "breach result not sent: timed out")
             reported.isFailure -> Log.w(TAG, "breach result not sent", reported.exceptionOrNull())
-            else -> Log.i(TAG, "breach result sent: ${outcome.label()}")
+            else -> Log.i(TAG, "breach result sent: ${result.outcome.name.lowercase()}")
         }
     }
 
     // Blocks kmpeer's listener thread: returning early would let the process go mid-send.
-    private fun <T> await(work: suspend () -> T): Result<T>? {
-        val done = CountDownLatch(1)
-        var outcome: Result<T>? = null
-        work.startCoroutine(
-            Continuation(EmptyCoroutineContext) { result ->
-                outcome = result
-                done.countDown()
-            },
-        )
-        return if (done.await(SEND_WAIT_SECONDS, TimeUnit.SECONDS)) outcome else null
+    private fun <T> await(work: suspend () -> T): Result<T>? = runBlocking {
+        withTimeoutOrNull(SEND_WAIT) {
+            runCatching { work() }.onFailure { if (it is CancellationException) throw it }
+        }
     }
 
     private fun EscalationOutcome.label(): String = when (this) {
@@ -85,8 +98,9 @@ class BreachRelay(private val context: Context) {
         const val TAG = "HalotapRelay"
         const val PREFERENCES = "halotap.relay"
         const val KEY_LAST_TOKEN = "lastToken"
+        const val KEY_LAST_OUTCOME = "lastOutcome"
 
         // Past the SMS channel's own 30 s wait, so that wait always decides.
-        const val SEND_WAIT_SECONDS = 45L
+        val SEND_WAIT = 45.seconds
     }
 }
