@@ -17,6 +17,8 @@ class BreachCoordinator(private val context: Context) : Breaches {
 
     private val relayResults = RelayResults(context)
 
+    private val handoffs = PhoneHandoffs(context, relayResults)
+
     /**
      * Deliberately does not cancel escalation work: a previous breach's failed send may still
      * be retrying, and [summaries] already ignores finished runs from other breaches.
@@ -34,11 +36,14 @@ class BreachCoordinator(private val context: Context) : Breaches {
 
     /**
      * Cancels only this challenge's escalation, which exists only if its alarm raced an in-time
-     * disarm. An earlier breach may still be sending, and a later disarm must not recall it.
+     * disarm, and recalls it from the phone if it was handed over. An earlier breach may still be
+     * sending, and a later disarm must not recall it.
      */
     override fun standDown() {
         alarms.cancel()
-        EscalationWorker.cancel(context, tokens.openToken())
+        val token = tokens.openToken()
+        if (handoffs.markRecalled(token)) RecallWorker.enqueue(context, token)
+        EscalationWorker.cancel(context, token)
         // Must clear, or the next boot would announce a power loss after an ordinary disarm.
         tokens.clearOpen()
     }

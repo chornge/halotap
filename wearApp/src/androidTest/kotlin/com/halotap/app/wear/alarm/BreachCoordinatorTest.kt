@@ -15,6 +15,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.halotap.app.BreachReason
 import com.halotap.app.PowerLoss
+import com.halotap.app.escalation.RelayedBreach
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -37,8 +38,9 @@ class BreachCoordinatorTest {
     @BeforeTest
     @AfterTest
     fun clearTokens() {
-        context.getSharedPreferences(BreachTokens.PREFERENCES, Context.MODE_PRIVATE)
-            .edit().clear().commit()
+        listOf(BreachTokens.PREFERENCES, PhoneHandoffs.PREFERENCES).forEach {
+            context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit()
+        }
     }
 
     /** Stands in for a send still waiting on the radio: its work never finishes on its own. */
@@ -202,6 +204,28 @@ class BreachCoordinatorTest {
         coordinator().standDown()
 
         assertEquals(WorkInfo.State.CANCELLED, escalations().single().state)
+    }
+
+    @Test
+    fun disarmingInTimeRecallsABreachAlreadyHandedToThePhone() {
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+        runBlocking {
+            PhoneHandoffs(context).handOver(RelayedBreach(40_000, 1_000, "Help.")) {}
+        }
+
+        coordinator().standDown()
+
+        val recalls = WorkManager.getInstance(context).getWorkInfosForUniqueWork("halotap-recall-40000").get()
+        assertEquals(1, recalls.size, "no recall was sent to the phone")
+    }
+
+    @Test
+    fun anOrdinaryDisarmSendsNoRecall() {
+        coordinator().challengeOpened(deadlineElapsedRealtime = 40_000)
+
+        coordinator().standDown()
+
+        assertEquals(emptyList(), escalations())
     }
 
     @Test

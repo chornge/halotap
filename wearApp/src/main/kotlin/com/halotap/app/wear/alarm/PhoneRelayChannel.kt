@@ -11,6 +11,7 @@ import io.github.chornge.kmpeer.PeerLink
 class PhoneRelayChannel(
     private val link: PeerLink,
     private val token: Long,
+    private val handoffs: PhoneHandoffs,
 ) : EscalationChannel {
 
     override val id: String = ID
@@ -23,7 +24,7 @@ class PhoneRelayChannel(
             occurredAtMillis = context.occurredAtMillis,
             message = context.message,
         )
-        link.publish(PhoneRelay.BREACH_PATH, PhoneRelay.encodeBreach(breach))
+        handoffs.handOver(breach) { payload -> link.publish(PhoneRelay.BREACH_PATH, payload) }
         // Never Sent: the Data Layer taking it says nothing about the phone having texted.
         return EscalationOutcome.Unconfirmed("handed to the phone to text")
     }
@@ -39,6 +40,7 @@ class PhoneRelayChannel(
                 RelayOutcome.FAILED -> "failed"
                 RelayOutcome.NO_CONTACTS -> "not-configured"
                 RelayOutcome.PARTIAL -> "partial"
+                RelayOutcome.RECALLED -> "recalled"
             }
             return summary.replace("$ID=unconfirmed", "$ID=$label")
         }

@@ -19,6 +19,7 @@ object PhoneRelay {
     private const val KEY_MESSAGE = "message"
     private const val KEY_TEXTS = "texts"
     private const val KEY_OUTCOME = "outcome"
+    private const val KEY_RECALLED = "recalled"
 
     fun encodeBreach(breach: RelayedBreach): Map<String, Any?> = mapOf(
         KEY_VERSION to VERSION,
@@ -34,6 +35,25 @@ object PhoneRelay {
         val occurredAt = (payload[KEY_OCCURRED_AT] as? Number)?.toLong() ?: return null
         val message = (payload[KEY_MESSAGE] as? String)?.takeIf { it.isNotBlank() } ?: return null
         return RelayedBreach(token = token, occurredAtMillis = occurredAt, message = message)
+    }
+
+    /**
+     * Sent on [BREACH_PATH] in place of the breach it recalls, so a phone that has not received
+     * the breach yet never does. It has no message, so a phone that predates recalls refuses it
+     * rather than texting it.
+     */
+    fun encodeRecall(recall: RelayRecall): Map<String, Any?> = mapOf(
+        KEY_VERSION to VERSION,
+        KEY_TOKEN to recall.token,
+        KEY_OCCURRED_AT to recall.occurredAtMillis,
+        KEY_RECALLED to true,
+    )
+
+    fun decodeRecall(payload: Map<String, Any?>): RelayRecall? {
+        if (!readable(payload) || payload[KEY_RECALLED] != true) return null
+        val token = (payload[KEY_TOKEN] as? Number)?.toLong() ?: return null
+        val occurredAt = (payload[KEY_OCCURRED_AT] as? Number)?.toLong() ?: return null
+        return RelayRecall(token = token, occurredAtMillis = occurredAt)
     }
 
     // A late alert is still sent: the phone may have been out of reach for the very reason
@@ -80,6 +100,8 @@ data class RelayedBreach(
     val message: String,
 )
 
+data class RelayRecall(val token: Long, val occurredAtMillis: Long)
+
 /** What the phone did with a [RelayedBreach], which [token] and [occurredAtMillis] echo back. */
 data class RelayResult(val token: Long, val occurredAtMillis: Long, val outcome: RelayOutcome)
 
@@ -91,6 +113,7 @@ enum class RelayOutcome(internal val wire: String) {
 
     /** Some contacts were texted and the rest failed. */
     PARTIAL("partial"),
+    RECALLED("recalled"),
     ;
 
     companion object {
