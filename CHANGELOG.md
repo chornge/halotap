@@ -23,6 +23,11 @@ refuses a tag that disagrees with the catalog.
 - **`make wear-pair-check` passes a relay the phone reports as sent.** It still looked for
   "delivered", which the phone stopped logging in 0.4.6, so a working relay failed the check.
   It now also checks that a breach recalled while the phone is out of reach is never texted
+- **`make test-phone` runs a failed iPhone UI test once more before failing.** On CI runners the
+  simulator sometimes drops typed characters or stops answering accessibility queries
+  (`kAXErrorIPCTimeout`), which fails a test that passes when run again. The second run starts in
+  a new test runner process, and every test launches the app from a reset state, so it starts
+  clean. A test that fails twice still fails the build, and the first failure stays in the log
 
 ## [0.4.6] - 2026-12-03
 
