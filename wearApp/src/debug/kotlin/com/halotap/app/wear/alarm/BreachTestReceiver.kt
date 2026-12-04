@@ -8,6 +8,16 @@ import com.halotap.app.BreachReason
 class BreachTestReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        EscalationWorker.enqueue(context, BreachReason.DEADLINE_PASSED, token = System.nanoTime())
+        if (intent.getBooleanExtra(EXTRA_DISARM, false)) {
+            BreachCoordinator(context).standDown()
+            return
+        }
+        val token = System.nanoTime()
+        BreachTokens(context).open(token)
+        EscalationWorker.enqueue(context, BreachReason.DEADLINE_PASSED, token)
+    }
+
+    private companion object {
+        const val EXTRA_DISARM = "disarm"
     }
 }

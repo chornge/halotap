@@ -3,7 +3,8 @@
 # W5 of docs/hardware-test-plan.md, on emulators: settings the phone app saves cross the real
 # Data Layer to a watch app that is not running, and changes made while the watch is unreachable
 # arrive once it is back. Then the other way: a breach on a watch that cannot text is handed to
-# the phone, which texts it.
+# the phone, which texts it, and one recalled by a disarm while the phone is out of reach is
+# never texted once it is back.
 # Needs a pair bridged by wear-pair.sh, and the debug build of both apps (the test receivers
 # exist only there).
 #
@@ -185,4 +186,40 @@ case "$reported" in
   *) echo "FAIL: the watch heard back an outcome the phone never logged: ${reported#*HalotapRelay: }" >&2; exit 1 ;;
 esac
 
-echo "wear-pair-check passed: settings reached a closed watch app and survived a disconnect, and the watch's breach reached the phone, which reported back"
+await_log() {
+  local serial=$1 tag=$2 line=$3 start=$SECONDS
+  while [ "$SECONDS" -lt "$((start + TIMEOUT))" ]; do
+    if "$ADB" -s "$serial" logcat -d -s "$tag:I" | grep -q "$line"; then return 0; fi
+    sleep 2
+  done
+  echo "FAIL: never logged \"$line\" within ${TIMEOUT}s" >&2
+  return 1
+}
+
+echo "--- watch breach recalled by a disarm while the phone is out of reach"
+"$ADB" -s "$WATCH" shell cmd connectivity airplane-mode enable
+"$ADB" -s "$WATCH" reverse --remove tcp:5601
+refresh
+await_link false || exit 1
+"$ADB" -s "$PHONE" logcat -c
+"$ADB" -s "$WATCH" logcat -c
+"$ADB" -s "$WATCH" shell am broadcast -n "$APP_ID/$APP_ID.wear.alarm.BreachTestReceiver" >/dev/null
+await_log "$WATCH" HalotapEscalation "escalation finished" || exit 1
+"$ADB" -s "$WATCH" shell am broadcast -n "$APP_ID/$APP_ID.wear.alarm.BreachTestReceiver" \
+  --ez disarm true >/dev/null
+await_log "$WATCH" HalotapEscalation "breach recalled from the phone" || exit 1
+reconnect
+await_link true || exit 1
+await_log "$PHONE" HalotapRelay "breach relay recalled before texting" || {
+  "$ADB" -s "$PHONE" logcat -d -s HalotapRelay:I >&2 || true
+  exit 1
+}
+if "$ADB" -s "$PHONE" logcat -d -s HalotapRelay:I | grep -q "breach relayed"; then
+  echo "FAIL: the phone texted a breach the watch had recalled" >&2
+  exit 1
+fi
+echo "ok:   phone got only the recall and texted no one"
+await_log "$WATCH" HalotapRelay "phone's breach result: recalled" || exit 1
+echo "ok:   watch heard back that the phone did not text"
+
+echo "wear-pair-check passed: settings reached a closed watch app and survived a disconnect, the watch's breach reached the phone, which reported back, and a recalled breach was never texted"
