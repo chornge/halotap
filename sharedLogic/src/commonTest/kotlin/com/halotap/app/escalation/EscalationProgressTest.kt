@@ -96,6 +96,21 @@ class EscalationProgressTest {
     }
 
     @Test
+    fun aRetryWhoseRestAreUnconfirmedIsNotReportedAsSent() = runTest {
+        val unconfirmed = EscalationOutcome.Unconfirmed("handed to the radio")
+        val sms = ScriptedChannel(
+            "sms",
+            EscalationOutcome.Partial(setOf(ada.phoneNumber), "Grace: no service"),
+            unconfirmed,
+        )
+
+        val retry = Escalator(listOf(sms)).runTwice()
+
+        assertEquals(unconfirmed, retry.single().outcome)
+        assertEquals(EscalationVerdict.DONE, EscalationVerdicts.verdictFor(retry, runAttemptCount = 1))
+    }
+
+    @Test
     fun nothingConfiguredIsAFailureWhenTheSettingsCouldNotBeRead() = runTest {
         val sms = ScriptedChannel("sms", EscalationOutcome.NotConfigured)
 

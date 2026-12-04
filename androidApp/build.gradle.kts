@@ -13,6 +13,7 @@ kotlin {
 dependencies {
     implementation(project(":sharedLogic"))
     implementation(libs.kmpeer)
+    implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.play.services.wearable)

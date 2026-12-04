@@ -28,6 +28,33 @@ refuses a tag that disagrees with the catalog.
   the restart, and a challenge left open could raise an alert for a walk that ended with it.
   The first launch after a restart now clears both, recognizing the restart by the boot
   identifier watchOS gives each boot
+- **A disarm that races the alarm stops the texts and webhook calls not yet made.** On Wear OS,
+  disarming in time cancels an escalation the alarm had already started, but the texts and
+  HTTP requests it had queued ran to the end anyway. Canceling now stops every text not yet
+  handed to the radio and closes an HTTP request in flight. Each send also started a thread
+  that was never shut down; sends now share one pool
+- **The watch learns what the phone texted even if the first report was lost.** When the Wear
+  OS watch hands a breach to the phone, the phone texts the contacts and reports back. If that
+  report did not reach the watch, a second delivery of the same breach was skipped, so the
+  watch kept showing "Handed to your phone to text" although the texts had gone out. The phone
+  now keeps each breach's result and reports it again on a repeat delivery, without texting
+  anyone twice. It also stores the result with a write that finishes before it reports
+- **A retry whose remaining texts are unconfirmed is no longer reported as sent.** If one run
+  reached some contacts and failed the rest, and the retry handed the rest to the radio without
+  a confirmation, the alert was reported as sent. It now stays "Alert handed off, not
+  confirmed"
+- **On Apple Watch, a PIN or duress code that could not be saved is reported.** A Keychain
+  write that failed was only logged, so setup finished and the watch returned to setup with no
+  explanation, and a changed PIN or duress code could disappear: the old one was deleted before
+  the new one was added. The Keychain item is now updated in place, so a failed save keeps the
+  old code, and setup and the Security screen say "Could not save" instead of carrying on.
+  Setup saves the PIN and the duress code together or not at all
+
+### Changed
+
+- **`:sharedLogic` depends on kotlinx-coroutines.** Cancellation is what stops a send during a
+  disarm, and the standard library alone cannot see it. The module still has no HTTP or JSON
+  library
 
 ## [0.4.5] - 2026-12-03
 

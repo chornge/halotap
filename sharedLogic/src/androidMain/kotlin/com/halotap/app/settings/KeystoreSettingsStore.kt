@@ -63,9 +63,11 @@ class KeystoreSettingsStore(
         preferences.edit().remove(KEY_PROGRESS_TOKEN).remove(KEY_PROGRESS).commit()
     }
 
-    override fun saveSecret(secret: DisarmSecret?) = edit { put(KEY_SECRET, secret?.encoded) }
+    override fun saveSecret(secret: DisarmSecret?): Boolean =
+        preferences.edit().apply { put(KEY_SECRET, secret?.encoded) }.commit()
 
-    override fun saveDuressSecret(secret: DisarmSecret?) = edit { put(KEY_DURESS, secret?.encoded) }
+    override fun saveDuressSecret(secret: DisarmSecret?): Boolean =
+        preferences.edit().apply { put(KEY_DURESS, secret?.encoded) }.commit()
 
     override fun saveContacts(contacts: List<EmergencyContact>) = edit {
         // Rewrite wholesale: a shorter list must not leave the tail of a longer one behind.

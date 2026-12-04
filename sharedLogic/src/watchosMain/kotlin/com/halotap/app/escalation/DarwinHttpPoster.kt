@@ -1,6 +1,7 @@
 package com.halotap.app.escalation
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.suspendCancellableCoroutine
 import platform.Foundation.NSData
 import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSMutableURLRequest
@@ -15,7 +16,6 @@ import platform.Foundation.setHTTPBody
 import platform.Foundation.setHTTPMethod
 import platform.Foundation.setValue
 import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 @OptIn(ExperimentalForeignApi::class)
 class DarwinHttpPoster(
@@ -26,11 +26,11 @@ class DarwinHttpPoster(
         url: String,
         headers: Map<String, String>,
         body: String,
-    ): HttpPostResult = suspendCoroutine { continuation ->
+    ): HttpPostResult = suspendCancellableCoroutine { continuation ->
         val target = NSURL.URLWithString(url)
         if (target == null) {
             continuation.resume(HttpPostResult.TransportFailure("malformed URL"))
-            return@suspendCoroutine
+            return@suspendCancellableCoroutine
         }
 
         val request = NSMutableURLRequest(uRL = target).apply {
@@ -39,7 +39,7 @@ class DarwinHttpPoster(
             setHTTPBody(body.toNSData())
         }
 
-        session.dataTaskWithRequest(request) { data, response, error ->
+        val task = session.dataTaskWithRequest(request) { data, response, error ->
             // Resumed exactly once on every path; NSURLSession calls this handler once.
             when {
                 error != null ->
@@ -52,7 +52,9 @@ class DarwinHttpPoster(
                     continuation.resume(HttpPostResult.Response(status, data.decodeToString()))
                 }
             }
-        }.resume()
+        }
+        continuation.invokeOnCancellation { task.cancel() }
+        task.resume()
     }
 }
 

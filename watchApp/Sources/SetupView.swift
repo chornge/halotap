@@ -6,13 +6,14 @@ struct SetupView: View {
     let store: SettingsStore
     let onFinished: () -> Void
 
-    @State private var flow = PinSetupFlow(
-        pinLength: Int32(pinLength),
-        askForDuress: true,
-        existingSecret: nil
-    )
+    @State private var flow = Self.newFlow()
     @State private var state: any PinSetupState = PinSetupStateChoosePin(afterMismatch: false)
     @State private var entry = ""
+    @State private var saveFailed = false
+
+    private static func newFlow() -> PinSetupFlow {
+        PinSetupFlow(pinLength: Int32(pinLength), askForDuress: true, existingSecret: nil)
+    }
 
     var body: some View {
         ZStack {
@@ -33,11 +34,12 @@ struct SetupView: View {
     }
 
     private var isProblem: Bool {
-        (state as? PinSetupStateChoosePin)?.afterMismatch == true ||
+        saveFailed || (state as? PinSetupStateChoosePin)?.afterMismatch == true ||
             (state as? PinSetupStateChooseDuress)?.sameAsPin == true
     }
 
     private var caption: String {
+        if saveFailed { return "Could not save. Start again" }
         if let choose = state as? PinSetupStateChoosePin {
             return choose.afterMismatch ? "Did not match. Start again" : "Choose a PIN"
         }
@@ -78,10 +80,18 @@ struct SetupView: View {
     /// Saving happens here rather than in the flow, which performs no I/O by design.
     private func advance(_ next: any PinSetupState) {
         state = next
+        saveFailed = false
         guard let done = next as? PinSetupStateComplete else { return }
 
-        store.saveSecret(secret: done.secret)
-        store.saveDuressSecret(secret: done.duress)
+        // All or nothing: a PIN kept without the duress code the user just chose would let them
+        // believe it is set.
+        guard store.saveSecret(secret: done.secret), store.saveDuressSecret(secret: done.duress) else {
+            _ = store.saveSecret(secret: nil)
+            flow = Self.newFlow()
+            state = PinSetupStateChoosePin(afterMismatch: false)
+            saveFailed = true
+            return
+        }
 
         // Not awaited: setup is finished whatever the answer.
         Task { await BreachScheduler.requestNotificationAuthorization() }

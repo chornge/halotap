@@ -38,11 +38,14 @@ data class HalotapSettings(
 interface SettingsStore {
     fun load(): HalotapSettings
 
-    /** Pass null to clear the secret, which returns the app to its unconfigured state. */
-    fun saveSecret(secret: DisarmSecret?)
+    /**
+     * Pass null to clear the secret, which returns the app to its unconfigured state. False when
+     * it could not be stored, so the caller must not tell the user it was.
+     */
+    fun saveSecret(secret: DisarmSecret?): Boolean
 
-    /** Pass null to remove the duress code. */
-    fun saveDuressSecret(secret: DisarmSecret?)
+    /** Pass null to remove the duress code. False when it could not be stored. */
+    fun saveDuressSecret(secret: DisarmSecret?): Boolean
 
     fun saveContacts(contacts: List<EmergencyContact>)
 
@@ -67,12 +70,14 @@ class InMemorySettingsStore(
 ) : SettingsStore {
     override fun load(): HalotapSettings = settings
 
-    override fun saveSecret(secret: DisarmSecret?) {
+    override fun saveSecret(secret: DisarmSecret?): Boolean {
         settings = settings.copy(secret = secret)
+        return true
     }
 
-    override fun saveDuressSecret(secret: DisarmSecret?) {
+    override fun saveDuressSecret(secret: DisarmSecret?): Boolean {
         settings = settings.copy(duressSecret = secret)
+        return true
     }
 
     override fun saveContacts(contacts: List<EmergencyContact>) {
