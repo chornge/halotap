@@ -115,6 +115,10 @@ struct StandbyView: View {
     }
 
     var body: some View {
+        NavigationStack { screen }
+    }
+
+    private var screen: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -171,23 +175,14 @@ struct StandbyView: View {
                 }
             } else {
                 holdPad(armed: state is StandbyStateArmed, interruptedFor: interruptedFor)
-
-                // Only while idle: armed, the whole screen is a hold target.
-                if state is StandbyStateIdle {
-                    VStack {
-                        HStack {
-                            Spacer()
-                            Button { showingSettings = true } label: {
-                                Image(systemName: "gearshape.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.gray)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Settings")
-                        }
-                        Spacer()
-                    }
-                    .padding(.trailing, 6)
+            }
+        }
+        // Not over the hold area, where a tap that misses it would arm. Only while idle: armed,
+        // the whole screen is a hold target.
+        .toolbar {
+            if state is StandbyStateIdle {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Settings", systemImage: "gearshape.fill") { showingSettings = true }
                 }
             }
         }
