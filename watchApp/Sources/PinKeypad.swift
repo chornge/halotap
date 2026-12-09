@@ -32,30 +32,41 @@ struct PinKeypad: View {
                 .foregroundColor(captionTint)
                 .multilineTextAlignment(.center)
 
-            ForEach(["123", "456", "789"], id: \.self) { row in
-                HStack(spacing: 4) {
-                    ForEach(Array(row), id: \.self) { digit in
-                        key(String(digit)) { onDigit(digit) }
+            GeometryReader { geometry in
+                let height = max(0, (geometry.size.height - 3 * Self.spacing) / 4)
+                VStack(spacing: Self.spacing) {
+                    ForEach(["123", "456", "789"], id: \.self) { row in
+                        HStack(spacing: Self.spacing) {
+                            ForEach(Array(row), id: \.self) { digit in
+                                key(String(digit), height: height) { onDigit(digit) }
+                            }
+                        }
+                    }
+                    HStack(spacing: Self.spacing) {
+                        Color.clear
+                        key("0", height: height) { onDigit("0") }
+                        key("⌫", height: height, action: onBackspace)
+                            .padding(.trailing, 22)
                     }
                 }
             }
-            HStack(spacing: 4) {
-                key("0") { onDigit("0") }
-                key("⌫", action: onBackspace)
-            }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
-    private func key(_ label: String, action: @escaping () -> Void) -> some View {
+    private static let spacing: CGFloat = 4
+
+    private func key(_ label: String, height: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 15))
+                .font(.system(size: 18))
                 .foregroundColor(.white)
-                .frame(width: 32, height: 28)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .background(Color(white: 0.12), in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .background(Color(white: 0.12))
-        .clipShape(Capsule())
     }
 }
 
