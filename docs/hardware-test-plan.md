@@ -18,7 +18,7 @@ each other: a Series 10, 11 and 12 run the same watchOS, and Halotap uses the sa
 
 | Watch | What only it covers | Tests |
 |---|---|---|
-| A current Apple Watch (Series 12) | The newest watchOS, with the iPhone app | A1 to A14 |
+| A current Apple Watch (Series 12) | The newest watchOS, with the iPhone app | A1 to A15 |
 | An older Apple Watch, cellular if the current one is GPS | A worn battery; the call with the iPhone switched off | A12, A8 step 2 |
 | A Pixel Watch 5 with LTE | Wear OS as Google ships it, at its newest; texting from the watch's own radio | W1 to W10 |
 | An older Samsung Galaxy Watch | Samsung's power management; a worn battery; maybe a Wear OS older than 5 | W1, W6, W9 |
@@ -272,6 +272,23 @@ a reboot".
 2. Restart the watch, open Halotap within two minutes of it starting, arm, and let go. During
    the challenge, restart the watch again. Open Halotap once it has been on for three minutes.
    **Expect:** HOLD, and no alert.
+
+### A15. A hold through a walk
+
+A walk to a car can take ten minutes, and a simulator never dims, lowers a wrist or swings an
+arm. On a Series 12 a hold has broken about two minutes in, within Bluetooth range of the
+iPhone, while the iPhone's log showed Halotap still in front and no notification on its way to
+the watch.
+
+**Changes:** README, "An interruption is not a release", and the hold handling in
+`StandbyView`.
+
+1. Arm and walk for ten minutes, the way you would to a car. **Expect:** the wrist is tapped
+   every two seconds throughout, and the screen never shows "Hold to resume".
+2. If it does: **Write down** the time, whether the screen was lit, and what Settings, Last
+   broken hold says.
+3. Lower your wrist while "Hold to resume" shows. **Expect:** the dimmed screen shows "Alert at"
+   a clock time, and raising the wrist brings the countdown back.
 
 ## Wear OS
 
