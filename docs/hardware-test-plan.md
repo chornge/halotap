@@ -288,7 +288,7 @@ still is not a new touch, so watchOS dims the screen, and it gives apps no way t
    Last broken hold says "Screen dimmed". If there is no buzz, a dimmed app cannot play one, and
    the break needs another way to reach the wrist.
 2. While the dimmed screen shows "Hold to resume", press and hold once without raising the
-   wrist. **Write down** whether the taps restart on that press or only on a second one.
+   wrist. **Expect:** the taps restart on that one press, as they did on 0.4.9.
 3. Lower the wrist mid-hold, and have a notification arrive mid-hold. **Expect:** the taps carry
    on through both.
 4. Lower your wrist while "Hold to resume" shows. **Expect:** the dimmed screen shows "Alert at"
