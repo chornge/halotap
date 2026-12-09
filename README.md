@@ -76,8 +76,15 @@ deadline five minutes out and renews it every minute, so if the app stops withou
 a crash or the system ending it, the alert goes out once that deadline passes. Reopen Halotap
 before then and it comes back on watch with that deadline; hold again to carry on.
 
-On Apple Watch, a dimmed screen shows the time the alert goes out instead of the countdown,
-because watchOS redraws a dimmed app only about once a minute. Settings shows the last broken
+On Apple Watch, the screen dims a minute or two into a hold, even with the wrist
+raised, because a finger held still is not a new touch and watchOS gives apps no way to keep the
+screen lit. A dimmed app is not active, so the hold becomes an interruption and the watch buzzes
+once. Hold again to carry on. Lowering the wrist and incoming notifications do not break a hold
+by themselves. Wear OS keeps the screen on while Halotap is open, so a hold there lasts the
+whole walk.
+
+A dimmed screen shows the time the alert goes out instead of the countdown, because watchOS
+redraws a dimmed app only about once a minute. Settings shows the last broken
 hold: when it broke, what watchOS reported (the screen dimmed, Halotap was sent to the
 background, Halotap was paused with the screen lit, or Halotap restarted), and how long Halotap
 took to be active again. A hold that breaks with no call or notification to blame can be traced

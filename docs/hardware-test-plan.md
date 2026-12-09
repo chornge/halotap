@@ -276,18 +276,22 @@ a reboot".
 ### A15. A hold through a walk
 
 A walk to a car can take ten minutes, and a simulator never dims, lowers a wrist or swings an
-arm. On a Series 12 a hold has broken about two minutes in, within Bluetooth range of the
-iPhone, while the iPhone's log showed Halotap still in front and no notification on its way to
-the watch.
+arm. On a Series 12 a hold broke a minute or two in, walking and also standing with the wrist
+raised and still, and Settings, Last broken hold said "Screen dimmed" both times. A finger held
+still is not a new touch, so watchOS dims the screen, and it gives apps no way to keep it lit.
 
 **Changes:** README, "An interruption is not a release", and the hold handling in
 `StandbyView`.
 
-1. Arm and walk for ten minutes, the way you would to a car. **Expect:** the wrist is tapped
-   every two seconds throughout, and the screen never shows "Hold to resume".
-2. If it does: **Write down** the time, whether the screen was lit, and what Settings, Last
-   broken hold says.
-3. Lower your wrist while "Hold to resume" shows. **Expect:** the dimmed screen shows "Alert at"
+1. Arm and hold still with the wrist raised. **Expect:** the wrist is tapped every two seconds
+   until the screen dims, a minute or two in; then one buzz, "Hold to resume", and Settings,
+   Last broken hold says "Screen dimmed". If there is no buzz, a dimmed app cannot play one, and
+   the break needs another way to reach the wrist.
+2. While the dimmed screen shows "Hold to resume", press and hold once without raising the
+   wrist. **Write down** whether the taps restart on that press or only on a second one.
+3. Lower the wrist mid-hold, and have a notification arrive mid-hold. **Expect:** the taps carry
+   on through both.
+4. Lower your wrist while "Hold to resume" shows. **Expect:** the dimmed screen shows "Alert at"
    a clock time, and raising the wrist brings the countdown back.
 
 ## Wear OS
