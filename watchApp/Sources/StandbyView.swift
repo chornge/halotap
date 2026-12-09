@@ -232,11 +232,7 @@ struct StandbyView: View {
             if phase == .active { holdBreaks.markBack(atMillis: AppClock.epochMillis()) }
             guard phase != .active, isHolding else { return }
             isHolding = false
-            holdBreaks.record(
-                HoldBreak.cause(phase: phase, dimmed: isLuminanceReduced),
-                atMillis: AppClock.epochMillis()
-            )
-            state = session.interrupt(nowMillis: AppClock.nowMillis())
+            breakHold(phase: phase, nowMillis: AppClock.nowMillis())
             handOverDeadline()
         }
         .onChange(of: isLuminanceReduced) { _, dimmed in
@@ -298,11 +294,7 @@ struct StandbyView: View {
                     if scenePhase == .active {
                         state = session.release(nowMillis: now)
                     } else {
-                        holdBreaks.record(
-                            HoldBreak.cause(phase: scenePhase, dimmed: isLuminanceReduced),
-                            atMillis: AppClock.epochMillis()
-                        )
-                        state = session.interrupt(nowMillis: now)
+                        breakHold(phase: scenePhase, nowMillis: now)
                     }
                     handOverDeadline()
                     // A leftover marker would re-arm the app on its next launch.
@@ -471,6 +463,17 @@ struct StandbyView: View {
               now - holdPulsedAt >= StandbySession.companion.HOLD_PULSE_MILLIS else { return }
         holdPulsedAt = now
         WKInterfaceDevice.current().play(.start)
+    }
+
+    /// watchOS dims the screen a minute or two into a still hold, and no API keeps it lit. Without
+    /// the buzz, the only sign is a pulse that stops.
+    private func breakHold(phase: ScenePhase, nowMillis: Int64) {
+        holdBreaks.record(
+            HoldBreak.cause(phase: phase, dimmed: isLuminanceReduced),
+            atMillis: AppClock.epochMillis()
+        )
+        state = session.interrupt(nowMillis: nowMillis)
+        WKInterfaceDevice.current().play(.retry)
     }
 
     private func pulseTwice() {
