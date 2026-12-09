@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.9] - 2026-12-09
+
+Apple Watch Settings shows the last hold that watchOS broke: when it broke, what watchOS
+reported, and how long Halotap took to be active again. A dimmed "Hold to resume" screen shows
+the clock time the alert goes out, instead of a countdown that sat frozen until the wrist was
+raised.
+
 ### Added
 
 - **Apple Watch Settings shows the last broken hold.** When watchOS takes the screen during a
