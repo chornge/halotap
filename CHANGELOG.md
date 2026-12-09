@@ -13,11 +13,12 @@ refuses a tag that disagrees with the catalog.
 
 ### Added
 
-- **Apple Watch taps the wrist while a hold is armed, and twice for a wrong PIN.** While the
+- **Both watches tap the wrist while a hold is armed, and twice for a wrong PIN.** While the
   finger is down, a tap every two seconds says without looking that the touch armed the watch,
   so a wearer who meant to open Settings finds out before walking away. The taps stop when the
   finger lifts. A wrong PIN, in the challenge or when standing down an alert, taps twice. The
-  right PIN and the duress code do not tap, so the duress code still looks like a disarm
+  right PIN and the duress code do not tap, so the duress code still looks like a disarm. The
+  interval is `StandbySession.HOLD_PULSE_MILLIS`, shared by both apps
 
 ### Changed
 
