@@ -1,6 +1,7 @@
 import CallKit
 import Combine
 import SwiftUI
+import WatchKit
 import SharedLogic
 
 /// The call channel is always present; the user's HTTP channel is appended, never substituted,
@@ -53,6 +54,10 @@ struct StandbyView: View {
     @State private var interruptedFor: Int64 = 0
     /// When the unbroken hold's lease was last handed over; zero when none is held.
     @State private var leaseRenewedAt: Int64 = 0
+    /// When the wrist was last tapped to say the hold is armed; zero at the start of a hold.
+    @State private var holdPulsedAt: Int64 = 0
+
+    private static let holdPulseMillis: Int64 = 2_000
 
     // Drives the challenge deadline, so that waiting in silence still escalates.
     private let heartbeat = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
@@ -216,6 +221,7 @@ struct StandbyView: View {
             }
             interruptedFor = session.interruptedRemainingMillis(nowMillis: now)
             renewHoldLease(now: now)
+            pulseWhileHolding(now: now)
         }
         // The backstop for a teardown, such as an incoming call, that ends the gesture late.
         .onChange(of: scenePhase) { _, phase in
@@ -256,6 +262,7 @@ struct StandbyView: View {
                 .onChanged { _ in
                     guard !isHolding else { return }
                     isHolding = true
+                    holdPulsedAt = 0
                     let resuming = state is StandbyStateArmed && session.deadlineMillis() != nil
                     state = session.hold(nowMillis: AppClock.nowMillis())
                     if let armed = state as? StandbyStateArmed {
@@ -433,8 +440,25 @@ struct StandbyView: View {
         guard entry.count >= pinLength else { return }
         state = session.submit(entry: entry, nowMillis: AppClock.nowMillis())
         entry = ""
+        if state is StandbyStateChallenge { pulseTwice() }
         // A wrong PIN restarts the deadline; the system must not breach at the old one.
         handOverDeadline()
+    }
+
+    private func pulseWhileHolding(now: Int64) {
+        guard isHolding, state is StandbyStateArmed, now - holdPulsedAt >= Self.holdPulseMillis else {
+            return
+        }
+        holdPulsedAt = now
+        WKInterfaceDevice.current().play(.start)
+    }
+
+    private func pulseTwice() {
+        WKInterfaceDevice.current().play(.failure)
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            WKInterfaceDevice.current().play(.failure)
+        }
     }
 
     /// Hands the pending deadline to the system, so the breach fires if this app does not. Called
@@ -476,7 +500,10 @@ struct StandbyView: View {
         guard entry.count >= pinLength else { return }
         state = session.clearBreach(entry: entry, nowMillis: AppClock.nowMillis())
         entry = ""
-        guard !(state is StandbyStateBreached) else { return }
+        guard !(state is StandbyStateBreached) else {
+            pulseTwice()
+            return
+        }
         clearingAlert = false
         attemptSummary = nil
         tokens.clearOpen()

@@ -409,13 +409,16 @@ and the claim each answer would change, in
 - **Telling the contacts it is over.** The alert screen can be stood down with the disarm
   PIN, but that only clears the watch. Nobody has told the people who were texted, and doing
   that is the same delivery problem as sending the alert in the first place.
-- **Wear OS never buzzes; Apple Watch does at the deadline, and not by choice.** There is no
-  `Vibrator` call anywhere in the Wear app, so a breach there is silent and only visible. Apple
-  Watch taps the wrist whenever the deadline arrives, foreground or background, because watchOS
-  treats a scheduled extended runtime session that played no alarm as a misbehaving app and
-  offers to disable the app's background tasks, which would take the durability with it. So the
-  haptic there is a platform requirement rather than a product decision, and copying it to Wear
-  OS for symmetry would be copying someone else's workaround. **If a Wear haptic is ever added,
+- **Wear OS never buzzes; Apple Watch does.** There is no `Vibrator` call anywhere in the Wear
+  app, so a breach there is silent and only visible. Apple Watch taps the wrist every two
+  seconds while a hold is armed and the finger is down, so the wearer can tell without looking
+  that a touch armed it, and taps twice for a wrong PIN. The right PIN and the duress code get no
+  tap, so they still look the same. It also taps the wrist whenever the deadline arrives,
+  foreground or background, because watchOS treats a scheduled extended runtime session that
+  played no alarm as a misbehaving app and offers to disable the app's background tasks, which
+  would take the durability with it. So that haptic is a platform requirement rather than a
+  product decision, and copying it to Wear OS for symmetry would be copying someone else's
+  workaround. **If a Wear haptic is ever added,
   a duress breach must stay silent.** A buzz is as observable as a pixel: if duress taps the
   wrist and an ordinary disarm does not, an onlooker who sees it twice has learned the tell. The
   duress UI test compares rendered trees and cannot see this.
