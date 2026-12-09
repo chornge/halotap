@@ -76,6 +76,13 @@ deadline five minutes out and renews it every minute, so if the app stops withou
 a crash or the system ending it, the alert goes out once that deadline passes. Reopen Halotap
 before then and it comes back on watch with that deadline; hold again to carry on.
 
+On Apple Watch, a dimmed screen shows the time the alert goes out instead of the countdown,
+because watchOS redraws a dimmed app only about once a minute. Settings shows the last broken
+hold: when it broke, what watchOS reported (the screen dimmed, Halotap was sent to the
+background, Halotap was paused with the screen lit, or Halotap restarted), and how long Halotap
+took to be active again. A hold that breaks with no call or notification to blame can be traced
+from there.
+
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself: `WKApplication` exposes no such call, and Apple's guidelines tell apps never
 to quit themselves. So both platforms return to `Idle` instead. Identical behavior is worth more

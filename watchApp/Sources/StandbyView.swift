@@ -38,6 +38,7 @@ struct StandbyView: View {
     @State private var entry = ""
     @State private var isHolding = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     // Held across escalations: a fresh CXCallObserver may not yet know about a live call, and
     // that check is what stops the dial cutting off a call in progress.
     @State private var callObserver = CXCallObserver()
@@ -45,6 +46,7 @@ struct StandbyView: View {
     @State private var showingSettings = false
     @State private var scheduler = BreachScheduler()
     @State private var tokens = UserDefaultsBreachTokens(defaults: .standard)
+    private let holdBreaks = HoldBreakLog(defaults: .standard)
     @State private var attemptSummary: String?
     // Whether the alert screen shows the stand-down keypad instead of its banner.
     @State private var clearingAlert = false
@@ -95,8 +97,12 @@ struct StandbyView: View {
                     nowMillis: now
                 )
             }
-            // Rebooted, too old, or its deadline passed: drop it so it is not reconsidered.
-            if !(initial is StandbyStateArmed) { markerStore.save(sinceMillis: nil) }
+            if initial is StandbyStateArmed {
+                HoldBreakLog(defaults: .standard).recordRestart(atMillis: AppClock.epochMillis())
+            } else {
+                // Rebooted, too old, or its deadline passed: drop it so it is not reconsidered.
+                markerStore.save(sinceMillis: nil)
+            }
         }
 
         _session = State(initialValue: newSession)
@@ -222,11 +228,19 @@ struct StandbyView: View {
             pulseWhileHolding(now: now)
         }
         // The backstop for a teardown, such as an incoming call, that ends the gesture late.
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { holdBreaks.markBack(atMillis: AppClock.epochMillis()) }
             guard phase != .active, isHolding else { return }
             isHolding = false
+            holdBreaks.record(
+                HoldBreak.cause(phase: phase, dimmed: isLuminanceReduced),
+                atMillis: AppClock.epochMillis()
+            )
             state = session.interrupt(nowMillis: AppClock.nowMillis())
             handOverDeadline()
+        }
+        .onChange(of: isLuminanceReduced) { _, dimmed in
+            if dimmed { holdBreaks.markDimmed() }
         }
     }
 
@@ -242,7 +256,10 @@ struct StandbyView: View {
                 .foregroundColor(armed ? .orange : .gray)
             Group {
                 if armed && interruptedFor > 0 {
-                    Text("Hold to resume\nAlert in \(Self.minutes(interruptedFor))")
+                    // Dimmed, watchOS redraws about once a minute, so a countdown would sit frozen.
+                    Text("Hold to resume\n" + (isLuminanceReduced
+                        ? "Alert at \(alertTime)"
+                        : "Alert in \(Self.minutes(interruptedFor))"))
                         .foregroundColor(.red)
                 } else {
                     Text(armed ? "Release when safe" : "Press and hold to arm")
@@ -278,9 +295,15 @@ struct StandbyView: View {
                     // SwiftUI has no gesture-canceled callback. An inactive scene means the system
                     // took the screen (e.g. an incoming call) and the user has not let go.
                     let now = AppClock.nowMillis()
-                    state = scenePhase == .active
-                        ? session.release(nowMillis: now)
-                        : session.interrupt(nowMillis: now)
+                    if scenePhase == .active {
+                        state = session.release(nowMillis: now)
+                    } else {
+                        holdBreaks.record(
+                            HoldBreak.cause(phase: scenePhase, dimmed: isLuminanceReduced),
+                            atMillis: AppClock.epochMillis()
+                        )
+                        state = session.interrupt(nowMillis: now)
+                    }
                     handOverDeadline()
                     // A leftover marker would re-arm the app on its next launch.
                     if !(state is StandbyStateArmed) { markers.save(sinceMillis: nil) }
@@ -480,6 +503,13 @@ struct StandbyView: View {
         leaseRenewedAt = now
         tokens.open(token: lease)
         scheduler.challengeOpened(deadline: Date().addingTimeInterval(Double(lease - now) / 1000))
+    }
+
+    private var alertTime: String {
+        let left = session.interruptedRemainingMillis(nowMillis: AppClock.nowMillis())
+        return Date()
+            .addingTimeInterval(Double(left) / 1000)
+            .formatted(date: .omitted, time: .shortened)
     }
 
     private static func minutes(_ millis: Int64) -> String {

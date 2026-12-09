@@ -92,6 +92,21 @@ struct SettingsView: View {
                     .font(.system(size: 13))
             }
 
+            if let broken = HoldBreakLog(defaults: .standard).last() {
+                Section {
+                    Text(Date(timeIntervalSince1970: Double(broken.atMillis) / 1000)
+                        .formatted(.dateTime.month(.abbreviated).day().hour().minute().second()))
+                        .font(.system(size: 12))
+                    Text(broken.summary)
+                        .font(.system(size: 12))
+                        .foregroundColor(.gray)
+                } header: {
+                    Text("Last broken hold")
+                } footer: {
+                    Text("What watchOS did when it last took the screen during a hold.")
+                }
+            }
+
             #if DEBUG
             Section {
                 // A sheet, not a NavigationLink: this view has no navigation stack to push onto.
