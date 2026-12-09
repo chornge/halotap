@@ -188,13 +188,15 @@ final class StandbyUITests: HalotapUITestCase {
     }
 
     private func openSettings(file: StaticString = #filePath, line: UInt = #line) {
-        let gear = app.buttons["Settings"]
+        let gears = app.buttons.matching(identifier: "Settings")
         XCTAssertTrue(
-            gear.waitForExistence(timeout: timeout),
+            gears.firstMatch.waitForExistence(timeout: timeout),
             "no way into settings",
             file: file,
             line: line
         )
+        // watchOS lists a toolbar button more than once, and only one copy is on screen.
+        let gear = gears.allElementsBoundByIndex.first(where: \.isHittable) ?? gears.firstMatch
         gear.tap()
         // The first header, the only one guaranteed on screen when the sheet opens: where later
         // sections sit depends on the simulator's notification permission.

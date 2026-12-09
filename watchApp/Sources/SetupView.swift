@@ -26,6 +26,7 @@ struct SetupView: View {
                     entry: entry,
                     caption: caption,
                     captionTint: isProblem ? .red : .gray,
+                    showsDigits: true,
                     onDigit: append,
                     onBackspace: { entry = String(entry.dropLast()) }
                 )

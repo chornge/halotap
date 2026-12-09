@@ -270,6 +270,9 @@ class StandbySession(
         /** How often an unbroken hold renews its [holdLeaseMillis]. */
         const val HOLD_LEASE_RENEW_MILLIS: Long = 60 * 1000
 
+        /** How often both watch apps tap the wrist during an unbroken hold. */
+        const val HOLD_PULSE_MILLIS: Long = 2_000
+
         const val FIRST_STAND_DOWN_PENALTY_MILLIS: Long = 2_000
 
         /** At this ceiling, ten thousand four-digit guesses take about a week. */

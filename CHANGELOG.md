@@ -11,6 +11,27 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Added
+
+- **Both watches tap the wrist while a hold is armed, and twice for a wrong PIN.** While the
+  finger is down, a tap every two seconds says without looking that the touch armed the watch,
+  so a wearer who meant to open Settings finds out before walking away. The taps stop when the
+  finger lifts. A wrong PIN, in the challenge or when standing down an alert, taps twice. The
+  right PIN and the duress code do not tap, so the duress code still looks like a disarm. The
+  interval is `StandbySession.HOLD_PULSE_MILLIS`, shared by both apps
+
+### Changed
+
+- **Settings opens from the toolbar, outside the hold area.** The gear was a 12-point icon
+  drawn over the hold area, which arms on any touch, so a tap that missed it armed the watch. It
+  is now a toolbar button beside the clock, shown only while idle
+- **The PIN keypad fills the screen.** Its keys were a fixed 32 by 28 points on every watch.
+  They now share the space below the entry, about 58 by 30 points on a 42 mm watch, and the
+  backspace key stays clear of the display's rounded corner
+- **Choosing a PIN or duress code shows the digits.** First-run setup and the Security editor
+  show what was typed, so a wrong digit can be caught before confirming. Disarming and standing
+  down an alert still show dots
+
 ## [0.4.7] - 2026-12-04
 
 On Wear OS, a disarm that races the alarm now recalls a breach the watch already handed to the

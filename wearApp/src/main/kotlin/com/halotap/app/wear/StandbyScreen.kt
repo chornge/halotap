@@ -79,6 +79,7 @@ fun StandbyScreen(
     val summary by breaches.summaries().collectAsState(initial = null)
 
     val context = LocalContext.current
+    val haptics = remember { Haptics(context) }
     val lowBattery = remember { batteryPercent(context)?.takeIf { it <= LOW_BATTERY_PERCENT } }
 
     // Nothing else advances a pending deadline, so it needs its own tick. Keyed on the deadline,
@@ -97,6 +98,7 @@ fun StandbyScreen(
     }
 
     HoldLease(session, state, breaches)
+    HoldPulse(state, haptics)
 
     // Done here, not in the effect above: the activity may be on its way out, and the deadline
     // must reach the system before it goes.
@@ -183,6 +185,7 @@ fun StandbyScreen(
                             if (entry.length >= PIN_LENGTH) {
                                 state = session.submit(entry, SystemClock.elapsedRealtime())
                                 entry = ""
+                                if (state is StandbyState.Challenge) haptics.wrongPin()
                             }
                         },
                         onBackspace = { entry = entry.dropLast(n = 1) },
@@ -204,6 +207,8 @@ fun StandbyScreen(
                         if (cleared) {
                             breaches.alertCleared()
                             armedMarkers.save(sinceMillis = null)
+                        } else {
+                            haptics.wrongPin()
                         }
                         cleared
                     },
@@ -221,6 +226,17 @@ private fun HoldLease(session: StandbySession, state: StandbyState, breaches: Br
         while (holding) {
             session.holdLeaseMillis(SystemClock.elapsedRealtime())?.let(breaches::holdLeased)
             delay(StandbySession.HOLD_LEASE_RENEW_MILLIS)
+        }
+    }
+}
+
+@Composable
+private fun HoldPulse(state: StandbyState, haptics: Haptics) {
+    val holding = state is StandbyState.Armed && state.deadlineMillis == null
+    LaunchedEffect(holding) {
+        while (holding) {
+            haptics.holdArmed()
+            delay(StandbySession.HOLD_PULSE_MILLIS)
         }
     }
 }
