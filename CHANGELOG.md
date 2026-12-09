@@ -19,6 +19,12 @@ refuses a tag that disagrees with the catalog.
   to be active again. On a Series 12, holds broke about two minutes in with no call or
   notification to blame, and the iPhone's log could not show why
 
+### Changed
+
+- **A dimmed "Hold to resume" screen shows the alert time.** watchOS redraws a dimmed app only
+  about once a minute, so the countdown sat frozen until the wrist was raised. Dimmed, the
+  screen now shows the clock time the alert goes out, which stays right without redrawing
+
 ## [0.4.8] - 2026-12-08
 
 Both watches tap the wrist every two seconds while a hold is armed, and twice for a wrong PIN, so

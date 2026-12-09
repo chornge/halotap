@@ -256,7 +256,10 @@ struct StandbyView: View {
                 .foregroundColor(armed ? .orange : .gray)
             Group {
                 if armed && interruptedFor > 0 {
-                    Text("Hold to resume\nAlert in \(Self.minutes(interruptedFor))")
+                    // Dimmed, watchOS redraws about once a minute, so a countdown would sit frozen.
+                    Text("Hold to resume\n" + (isLuminanceReduced
+                        ? "Alert at \(alertTime)"
+                        : "Alert in \(Self.minutes(interruptedFor))"))
                         .foregroundColor(.red)
                 } else {
                     Text(armed ? "Release when safe" : "Press and hold to arm")
@@ -500,6 +503,13 @@ struct StandbyView: View {
         leaseRenewedAt = now
         tokens.open(token: lease)
         scheduler.challengeOpened(deadline: Date().addingTimeInterval(Double(lease - now) / 1000))
+    }
+
+    private var alertTime: String {
+        let left = session.interruptedRemainingMillis(nowMillis: AppClock.nowMillis())
+        return Date()
+            .addingTimeInterval(Double(left) / 1000)
+            .formatted(date: .omitted, time: .shortened)
     }
 
     private static func minutes(_ millis: Int64) -> String {
