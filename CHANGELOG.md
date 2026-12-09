@@ -11,6 +11,11 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.10] - 2026-12-09
+
+Apple Watch buzzes once when watchOS dims the screen and breaks a hold, so the wearer knows to
+hold again. Every app shows its version at the end of its settings.
+
 ### Added
 
 - **The version in Settings.** Apple Watch and Wear OS Settings, the iPhone channel screen and
