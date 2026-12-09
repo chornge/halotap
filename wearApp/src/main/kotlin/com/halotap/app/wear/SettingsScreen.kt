@@ -216,6 +216,8 @@ private fun Overview(
 
         SettingsButton(label = "Security", onClick = onSecurity)
         SettingsButton(label = "Done", onClick = onClose)
+
+        Text(text = "Version ${BuildConfig.VERSION_NAME}", color = Dim, fontSize = 9.sp)
     }
 }
 

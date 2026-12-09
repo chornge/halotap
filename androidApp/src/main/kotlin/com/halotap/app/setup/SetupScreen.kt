@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.halotap.app.BreachReason
+import com.halotap.app.BuildConfig
 import com.halotap.app.escalation.BreachMessages
 import com.halotap.app.escalation.ChannelForm
 import com.halotap.app.escalation.ChannelFormResult
@@ -76,6 +77,8 @@ fun SetupScreen(
         TextingCard(allowed = textingAllowed, onAllow = onAllowTexting)
         AlertMessageCard(settings = settings, store = store, onChanged = onSettingsChanged)
         EndpointCard(settings = settings, store = store, onChanged = onSettingsChanged)
+
+        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
     }
 }
 

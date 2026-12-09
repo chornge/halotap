@@ -11,6 +11,12 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Added
+
+- **The version in Settings.** Apple Watch and Wear OS Settings, the iPhone channel screen and
+  the Android phone's setup screen end with a "Version" line, so the build a device runs is
+  known without opening TestFlight or the Play Store
+
 ### Changed
 
 - **Apple Watch buzzes when a hold breaks.** watchOS dims the screen a minute or two into a
