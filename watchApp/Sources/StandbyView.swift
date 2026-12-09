@@ -57,8 +57,6 @@ struct StandbyView: View {
     /// When the wrist was last tapped to say the hold is armed; zero at the start of a hold.
     @State private var holdPulsedAt: Int64 = 0
 
-    private static let holdPulseMillis: Int64 = 2_000
-
     // Drives the challenge deadline, so that waiting in silence still escalates.
     private let heartbeat = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
@@ -446,9 +444,8 @@ struct StandbyView: View {
     }
 
     private func pulseWhileHolding(now: Int64) {
-        guard isHolding, state is StandbyStateArmed, now - holdPulsedAt >= Self.holdPulseMillis else {
-            return
-        }
+        guard isHolding, state is StandbyStateArmed,
+              now - holdPulsedAt >= StandbySession.companion.HOLD_PULSE_MILLIS else { return }
         holdPulsedAt = now
         WKInterfaceDevice.current().play(.start)
     }
