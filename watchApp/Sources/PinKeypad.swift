@@ -7,6 +7,8 @@ struct PinKeypad: View {
     let entry: String
     let caption: String
     let captionTint: Color
+    /// Only while choosing a code: disarming can happen in front of other people.
+    var showsDigits = false
     /// The disarm window left, 1.0 down to 0.0; nil where there is no deadline.
     var remainingFraction: (() -> Double)?
     let onDigit: (Character) -> Void
@@ -14,10 +16,11 @@ struct PinKeypad: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(String(repeating: "●", count: entry.count)
+            Text((showsDigits ? entry : String(repeating: "●", count: entry.count))
                 .padding(toLength: pinLength, withPad: "·", startingAt: 0))
-                .font(.system(size: 18, weight: .bold))
+                .font(.system(size: 18, weight: .bold).monospacedDigit())
                 .foregroundColor(.orange)
+                .accessibilityIdentifier("pinEntry")
 
             if let remainingFraction {
                 // Redrawn from the clock, not animated, so the bar cannot drift from the real
