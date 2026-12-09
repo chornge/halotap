@@ -11,6 +11,13 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-08
+
+Both watches tap the wrist every two seconds while a hold is armed, and twice for a wrong PIN, so
+a wearer can tell without looking that a touch armed the watch. On Apple Watch, Settings moved
+out of the hold area into the toolbar, where a tap that misses it no longer arms the watch. The
+PIN keypad fills the screen, and choosing a PIN or duress code shows the digits.
+
 ### Added
 
 - **Both watches tap the wrist while a hold is armed, and twice for a wrong PIN.** While the
