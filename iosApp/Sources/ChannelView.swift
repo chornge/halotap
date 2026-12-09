@@ -61,8 +61,15 @@ struct ChannelView: View {
                 } footer: {
                     Text("This is all the iPhone app does. Contacts, your alert message, your PIN and your duress code are set on the watch and never leave it.")
                 }
+
+                Section {
+                    LabeledContent("Version", value: Self.version)
+                }
             }
             .navigationTitle("Halotap")
         }
     }
+
+    private static let version =
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
 }

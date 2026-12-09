@@ -107,6 +107,12 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                Text("Version \(Self.version)")
+                    .font(.system(size: 12))
+                    .foregroundColor(.gray)
+            }
+
             #if DEBUG
             Section {
                 // A sheet, not a NavigationLink: this view has no navigation stack to push onto.
@@ -175,6 +181,9 @@ struct SettingsView: View {
             .font(.system(size: 12))
             .foregroundColor(.red)
     }
+
+    private static let version =
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
 
     private static let unnoticed =
         "If Halotap is closed when time runs out, nothing will tell you to send the alert."
