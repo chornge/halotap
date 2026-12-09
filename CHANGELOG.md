@@ -11,6 +11,14 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Changed
+
+- **Apple Watch buzzes when a hold breaks.** watchOS dims the screen a minute or two into a
+  hold, even with the wrist raised, because a finger held still is not a new touch, and it
+  gives apps no way to keep the screen lit. A dimmed app is not active, so the hold becomes an
+  interruption. Until now the only sign was a pulse that stopped; the watch now buzzes once,
+  so the wearer can hold again right away
+
 ## [0.4.9] - 2026-12-09
 
 Apple Watch Settings shows the last hold that watchOS broke: when it broke, what watchOS
