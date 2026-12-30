@@ -57,9 +57,9 @@ for W2.
 ### Borrowed watches
 
 - **Installing:** an Apple Watch gets Halotap through TestFlight, with its owner as an internal
-  tester on the App Store Connect team, or as an external tester once the build has passed Beta
-  App Review. A Wear OS watch gets it from the Play internal testing track, or over `adb` with
-  developer options on.
+  tester on the App Store Connect team. Builds are never submitted for Beta App Review, so there
+  are no external testers. A Wear OS watch gets `halotap-wear-<version>.apk` from the latest
+  GitHub release, installed over `adb` with wireless debugging on.
 - **A breach is real.** It texts or calls real people, so use test contacts who expect it, or
   the owner's second number.
 - **Run what the watch is for**, from the table above, not the whole plan on someone else's
@@ -79,7 +79,8 @@ for W2.
   For most apps that is an inconvenience. For this one it means a watch that looks protected and
   cannot even launch, so do not rely on a free-provisioned build for a real walk, and re-run from
   Xcode to renew it.
-- **Run the Debug configuration.** The clock probe (A7) only exists there.
+- **Run the Debug configuration for A7.** The clock probe only exists there. TestFlight builds
+  are Release builds, and can run every other test.
 - **Write down:** model, watchOS version, cellular or not, Battery Health's maximum capacity,
   free or paid Apple ID.
 
@@ -108,8 +109,8 @@ because a simulator never suspends.
 4. Raise your wrist. Do not tap anything yet.
 
 **Write down:** whether the wrist was tapped, and at about what time after release; what was on
-screen when you raised it; whether a call was placed, and when; and what Settings, Last alert
-says. Then repeat with step 3 replaced by pressing the crown to leave the app before lowering
+screen when you raised it; whether a call was placed, and when; and what Settings, Security,
+Last alert says. Then repeat with step 3 replaced by pressing the crown to leave the app before lowering
 your wrist, which is the "app not on screen" case.
 
 ### A2. Does a Focus hold back the breach notification?
@@ -389,7 +390,7 @@ mid-hold, which turns it off: **expect** the same countdown when it comes back.
 ### W9. Battery over a long hold
 
 The hold keeps the screen on (`FLAG_KEEP_SCREEN_ON`). Hold for 30 minutes. **Write down:**
-battery before and after, and whether the low-battery warning appears below 15%.
+battery before and after, and whether the low-battery warning appears at 15% or below.
 
 ### W10. Duress, felt rather than drawn
 
