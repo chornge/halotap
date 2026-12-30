@@ -14,7 +14,7 @@ struct ChannelView: View {
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    Text("Without a channel, a breach on your Apple Watch calls one contact. With one, every contact is alerted as well.")
+                    Text("Without a channel, a breach on your Apple Watch can only call one contact, and watchOS asks you to tap Call first. With one, the alert also goes to your webhook, or Twilio texts every contact.")
                 }
 
                 switch model.kind {
@@ -59,7 +59,7 @@ struct ChannelView: View {
                 Section {
                     EmptyView()
                 } footer: {
-                    Text("This is all the iPhone app does. Contacts, your alert message, your PIN and your duress code are set on the watch and never leave it.")
+                    Text("This is all the iPhone app does. Contacts, your alert message, your PIN and your duress code are set on the watch, and this app never receives them.")
                 }
 
                 Section {

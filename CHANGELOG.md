@@ -11,6 +11,14 @@ refuses a tag that disagrees with the catalog.
 
 ## [Unreleased]
 
+### Changed
+
+- **The iPhone app says what a breach can do.** Without a channel, an Apple Watch breach can only
+  call one contact, and watchOS asks the wearer to tap Call first. With one, the alert also goes
+  to the webhook, or Twilio texts every contact. The last footer no longer says the contacts never
+  leave the watch, since a breach sends them to the alert channel; it says the iPhone app never
+  receives them
+
 ## [0.4.10] - 2026-12-09
 
 Apple Watch buzzes once when watchOS dims the screen and breaks a hold, so the wearer knows to
