@@ -47,7 +47,7 @@ not surprises:
   watchOS tells apps nothing about a boot, so on Apple Watch the first launch after a restart
   only clears the hold and any open breach the previous boot left behind.
 - **The battery running out** has the same effect, and is far more likely than an attacker.
-  Halotap warns below 15% rather than refusing to arm: someone walking to their car at 8%
+  Halotap warns at 15% or below rather than refusing to arm: someone walking to their car at 8%
   needs it more than someone at 80%, and locking them out would be the worse failure.
 - **Force-stopping the app** from system settings cancels its alarms. That is Android
   behavior and cannot be overridden.

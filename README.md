@@ -36,7 +36,8 @@ time, it alerts your contacts.
   a computer: turn on wireless debugging on the watch, then `adb pair`, `adb connect` and
   `adb install`.
 - **Apple Watch**: there is no public build. TestFlight builds go to internal testers only,
-  so build it from source; see [Building](#building).
+  so build it from source; see [Building](#building), and for a real watch, "Before the first
+  run" in [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
 ## How it behaves
 

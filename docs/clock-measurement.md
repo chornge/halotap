@@ -81,8 +81,8 @@ The same misreading breaks the guard in the other direction: the two-minute "too
 window is elapsed time too, so a breach from ten minutes ago can read as recent and alert
 contacts about a walk that is long over.
 
-Both are pinned in `MissedBreachTest` ("What the clock has to be"), so the stakes sit next to
-the function whose contract depends on them.
+Both are pinned in `MissedBreachTest` ("Why nowMillis must count time spent asleep"), so the
+stakes sit next to the function whose contract depends on them.
 
 ## The on-device procedure
 
