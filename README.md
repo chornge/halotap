@@ -64,8 +64,8 @@ If the watch dies while on watch, no alert is sent: nothing runs on a powered-of
 Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
 watching rather than letting you assume it had you covered. Apple Watch does neither.
 
-An interruption is not a release. If the screen is taken, by an incoming call or a wrist
-dropping, the session stays armed rather than starting a challenge nobody can see. It is not a
+An interruption is not a release. If the screen is taken, by an incoming call or the screen
+dimming, the session stays armed rather than starting a challenge nobody can see. It is not a
 hold either: an interrupted hold stays on watch for five minutes, long enough for most calls,
 and the screen counts them down. Hold again to carry on, or let go and enter your PIN as usual;
 otherwise the alert goes out, so covering the screen cannot end a walk's protection. The
@@ -81,17 +81,17 @@ before then and it comes back on watch with that deadline; hold again to carry o
 
 On Apple Watch, the screen dims a minute or two into a hold, even with the wrist raised, because
 a finger held still is not a new touch and watchOS gives apps no way to keep the screen lit. A
-dimmed app is not active, so the hold becomes an interruption and the watch buzzes once. One
+dimmed app is not active, so the hold becomes an interruption, and the watch tries to buzz once;
+whether watchOS plays a haptic for an app that is no longer active is not yet confirmed. One
 press on the dimmed screen carries the hold on. Lowering the wrist and incoming notifications do
-not break a hold by themselves. Wear OS keeps the screen on while Halotap is open, so a hold
-there lasts the whole walk.
+not break a hold by themselves. Wear OS keeps the screen on while Halotap is open, so dimming
+does not break a hold there; that is not yet checked on a real watch.
 
 A dimmed screen shows the time the alert goes out instead of the countdown, because watchOS
-redraws a dimmed app only about once a minute. Settings shows the last broken
-hold: when it broke, what watchOS reported (the screen dimmed, Halotap was sent to the
-background, Halotap was paused with the screen lit, or Halotap restarted), and how long Halotap
-took to be active again. A hold that breaks with no call or notification to blame can be traced
-from there.
+redraws a dimmed app only about once a minute. Apple Watch Settings shows the last broken hold:
+when it broke, what watchOS reported (the screen dimmed, Halotap was sent to the background,
+Halotap was paused with the screen lit, or Halotap restarted), and how long Halotap took to be
+active again. A hold that breaks with no call or notification to blame can be traced from there.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself: `WKApplication` exposes no such call, and Apple's guidelines tell apps never
@@ -432,17 +432,18 @@ and the claim each answer would change, in
   that is the same delivery problem as sending the alert in the first place.
 - **Both watches tap the wrist during a hold; only Apple Watch buzzes at the deadline.** Each
   taps every two seconds while a hold is armed and the finger is down, so the wearer can tell
-  without looking that a touch armed it, and taps twice for a wrong PIN. The right PIN and the
-  duress code get no tap, so they still look the same. Wear OS vibrates for nothing else, so a
-  breach there is silent and only visible. Apple Watch also taps the wrist whenever the deadline
-  arrives, foreground or background, because watchOS treats a scheduled extended runtime session
-  that played no alarm as a misbehaving app and offers to disable the app's background tasks,
-  which would take the durability with it. So that haptic is a platform requirement rather than
-  a product decision, and copying it to Wear OS for symmetry would be copying someone else's
-  workaround. **If a Wear breach haptic is ever added, a duress breach must stay silent.** A buzz
-  is as observable as a pixel: if duress taps the wrist and an ordinary disarm does not, an
-  onlooker who sees it twice has learned the tell. The duress UI test compares rendered trees and
-  cannot see this.
+  without looking that a touch armed it, and taps twice for a wrong PIN. Apple Watch also tries
+  to buzz once when watchOS breaks a hold, which is not yet confirmed to play. The right PIN and
+  the duress code get no tap, so they still look the same. Wear OS vibrates for nothing else, so
+  a breach there is silent and only visible. Apple Watch also taps the wrist whenever the
+  deadline arrives, foreground or background, because watchOS treats a scheduled extended
+  runtime session that played no alarm as a misbehaving app and offers to disable the app's
+  background tasks, which would take the durability with it. So that haptic is a platform
+  requirement rather than a product decision, and copying it to Wear OS for symmetry would be
+  copying someone else's workaround. **If a Wear breach haptic is ever added, a duress breach
+  must stay silent.** A buzz is as observable as a pixel: if duress taps the wrist and an
+  ordinary disarm does not, an onlooker who sees it twice has learned the tell. The duress UI
+  test compares rendered trees and cannot see this.
 - **The alert screen does not survive a force-quit.** Killing the app returns it to standby
   with the red screen gone, and no in-app gate can prevent that. The *delay* is not
   skippable with it: the wrong-code count and its doubling wait are persisted, so relaunching

@@ -46,8 +46,8 @@ Worth knowing before they bite you too:
   default is still required on the Apple side, spelled out at the call site. This has silently
   split behavior between the two watches twice: the Apple Watch once ran three disarm attempts
   while Wear ran two. Read values from shared constants rather than retyping them.
-- **A canceled gesture is not a release.** If the system takes the screen, by a call or a wrist
-  dropping, the user has not let go. Treating that as a release starts a silent challenge
+- **A canceled gesture is not a release.** If the system takes the screen, by a call or the
+  screen dimming, the user has not let go. Treating that as a release starts a silent challenge
   that breaches ten seconds later and texts somebody's emergency contacts for nothing.
 - **Do not escalate from the UI.** Escalation goes through `EscalationWorker` so it survives
   the app dying. Anything that sends from a composable will simply not happen when it matters.

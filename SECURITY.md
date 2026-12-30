@@ -52,11 +52,14 @@ not surprises:
 - **Force-stopping the app** from system settings cancels its alarms. That is Android
   behavior and cannot be overridden.
 - **An interrupted hold breaches after five minutes, not ten seconds.** A call, a dialog, the
-  side button or a palm over the screen takes the hold away without a release. Treating that as
-  a release would raise a false alarm behind every incoming call, so the hold stays on watch on
-  a five-minute deadline instead, handed to the system at once. Someone who covers the screen
-  therefore delays the alert by up to five minutes; in 0.2.0 to 0.4.2, an interrupted hold had no
-  deadline at all. On Apple Watch the deadline has the same limits as any other (see below).
+  side button or a palm over the screen takes the hold away without a release. So does the
+  screen dimming, which on Apple Watch happens about 90 seconds into any hold without a new
+  touch, and no watchOS API prevents it: a hold longer than that becomes an interrupted hold
+  unless the wearer presses again. Treating that as a release would raise a false alarm behind
+  every incoming call, so the hold stays on watch on a five-minute deadline instead, handed to
+  the system at once. Someone who covers the screen therefore delays the alert by up to five
+  minutes; in 0.2.0 to 0.4.2, an interrupted hold had no deadline at all. On Apple Watch the
+  deadline has the same limits as any other (see below).
 - **A hold the app stops watching breaches after five minutes.** If the app stops while the
   hold is unbroken, from a crash or the system ending it without warning, nothing on screen can
   report a release. So while the hold lasts, the app keeps a five-minute deadline with the

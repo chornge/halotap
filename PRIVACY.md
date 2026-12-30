@@ -15,6 +15,7 @@ trouble, or unless you configured somewhere for it to go.
 | Alert channel, if set: a webhook URL or Twilio credentials | On the watch, and in the phone app that set it (the Android phone app or the iPhone app) | So a breach can reach it |
 | The last alert | On the watch | So you can see what a breach did |
 | Whether a hold is in progress | Plain app storage on the watch, as a clock reading | So an incoming call does not silently end your session |
+| The last broken hold, on Apple Watch: when it broke, what watchOS reported and how long Halotap took to be active again | Plain app storage on the watch | So you can see why a hold ended |
 
 How it is protected:
 
