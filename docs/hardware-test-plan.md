@@ -276,9 +276,8 @@ a reboot".
 ### A15. A hold through a walk
 
 A walk to a car can take ten minutes, and a simulator never dims, lowers a wrist or swings an
-arm. On a Series 12 a hold broke a minute or two in, walking and also standing with the wrist
-raised and still, and Settings, Last broken hold said "Screen dimmed" both times. A finger held
-still is not a new touch, so watchOS dims the screen, and it gives apps no way to keep it lit.
+arm. A finger held still is not a new touch, so watchOS dims the screen about 90 seconds into a
+hold, and it gives apps no way to keep it lit (see Results).
 
 **Changes:** README, "An interruption is not a release", and the hold handling in
 `StandbyView`.
@@ -402,3 +401,24 @@ differs.
 Add a `## Results` section at the end of this file: the date, the device and OS version, the
 test id and what happened. Then change the claim the test names, in the same commit, so the
 README never says something a result has already contradicted.
+
+## Results
+
+### 2026-12-09: Apple Watch Series 12 and iPhone 13 Pro Max
+
+Apple Watch Series 12, 42 mm, GPS, on watchOS 27, paired with an iPhone 13 Pro Max on iOS
+27.2.1. Halotap from TestFlight.
+
+- **A13 step 1, watch app closed (0.4.7).** A webhook saved in the iPhone app reached the watch
+  when its app came to the foreground, about 9 seconds after the save, and the watch's
+  confirmation came back: the iPhone showed "On your Apple Watch." The case with the watch app
+  open, and steps 2 to 4, are not yet run.
+- **A8 step 1 (0.4.8 and 0.4.9).** A breach with the iPhone nearby and one contact showed
+  watchOS's own Call/Cancel prompt; the call is not placed until the wearer taps Call. After Call,
+  the watch handed the call to the iPhone, which dialed the contact, and it was ringing about two
+  seconds later. Steps 2 and 3 are not yet run.
+- **A15 (0.4.9).** Walking, and also standing with the wrist raised and still, a hold broke about
+  90 seconds in, and Settings, Last broken hold said "Screen dimmed" both times (step 1, without
+  the buzz, which 0.4.10 added). One press on the dimmed "Hold to resume" screen restarted the
+  taps (step 2). Lowering the wrist mid-hold, and two notifications arriving mid-hold, did not
+  break it (step 3).

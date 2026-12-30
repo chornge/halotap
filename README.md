@@ -17,8 +17,11 @@ time, it alerts your contacts.
        alt="Halotap side by side, captioned Wear OS (Android) on the left and watchOS (Apple) on the right: hold to arm, release, then enter the PIN before the countdown drains">
 </p>
 
-> **Status: pre-1.0.** Both watches work end to end: set a PIN on the watch itself, add
-> emergency contacts, and a breach alerts them. On Wear OS the alert survives the app being
+> **Status: pre-1.0.** Both watches work end to end on emulators and simulators: set a PIN on
+> the watch itself, add emergency contacts, and a breach alerts them. On real hardware, an Apple
+> Watch Series 12 paired with an iPhone has armed, held, breached and called a contact, and
+> received the iPhone's alert channel; a breach posting to a webhook has not been checked there
+> yet, and no Wear OS watch has been tested. On Wear OS the alert survives the app being
 > killed, because a system alarm hands the sending to a background worker. On Apple Watch a
 > breach is guaranteed to be **noticed** but not necessarily **sent**: watchOS has no equivalent
 > of `AlarmManager`, and that gap cannot be closed. See [Open decisions](#open-decisions) and
@@ -194,7 +197,7 @@ so a retry waits until the app runs again.
 | Platform | Built-in channel | Why |
 | --- | --- | --- |
 | Wear OS | SMS to every contact, no tap: from the watch's own radio, or through the phone | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
-| Apple Watch | Calls the first contact | watchOS ships no `MessageUI`, so it **cannot** text at all |
+| Apple Watch | Calls the first contact, once the wearer taps Call on watchOS's own prompt | watchOS ships no `MessageUI`, so it **cannot** text at all, and it asks the wearer to confirm every call an app starts |
 
 Most Wear OS watches have no cellular radio, and an LTE one without an active line, or without
 the SMS permission, cannot text either. Such a watch hands the breach to its phone over the Data
@@ -231,8 +234,9 @@ app asked to carry an emergency path.
 > so the watch confirms each channel back, and the iPhone shows "On your Apple Watch" once it
 > has. Without it (no iPhone, or never set up), an Apple Watch breach dials one person and that
 > is all, reported `Unconfirmed` because `openSystemURL` reports nothing back. On Wear OS the
-> phone companion sets it, and it reaches everyone alongside the SMS. Proven between paired
-> simulators (`make pair-check`); not yet on real paired hardware, see
+> phone companion sets it, and it reaches everyone alongside the SMS. The iPhone's channel
+> reaches the watch between paired simulators (`make pair-check`) and between a real iPhone and
+> Apple Watch; a breach posting to it has not yet been checked on real hardware. See
 > [Open decisions](#open-decisions).
 
 ### What the contacts are told
@@ -315,14 +319,17 @@ Several of these can only be settled on a real watch. Those questions are collec
 and the claim each answer would change, in
 [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
-- **Neither sync transport has been exercised on paired hardware.** Both have been, between
-  paired emulators and simulators. `make wear-pair-check` sends settings from a phone emulator
-  over the real Data Layer to a Wear emulator whose app is closed, then sends again while the
-  watch is unreachable and confirms the change arrives once it is back. `make pair-check` sends
-  the iPhone's channel to a paired watch simulator, where it is applied and survives a relaunch.
-  Delivery between a real phone and a real watch is the link still unproven on either platform.
-  On Wear OS a watch with its own internet connection also gets the settings through Google's
-  cloud relay when it is away from the phone, so only airplane mode makes it truly unreachable.
+- **The Wear OS sync has not been exercised on paired hardware. The Apple one has.** A webhook
+  saved in the iPhone app reached a real Apple Watch whose app was closed, as soon as the app
+  opened, and the watch's confirmation came back to the iPhone (hardware test plan, A13). Both
+  have been exercised between paired emulators and simulators. `make wear-pair-check` sends
+  settings from a phone emulator over the real Data Layer to a Wear emulator whose app is
+  closed, then sends again while the watch is unreachable and confirms the change arrives once
+  it is back. `make pair-check` sends the iPhone's channel to a paired watch simulator, where it
+  is applied and survives a relaunch. Delivery between a real Android phone and a real Wear OS
+  watch is still unproven. On Wear OS a watch with its own internet connection also gets the
+  settings through Google's cloud relay when it is away from the phone, so only airplane mode
+  makes it truly unreachable.
 
   The emulator pair takes one setup: `make wear-avd` and `make android-avd`, boot both with
   `make wear-emulator` and `make android-emulator`, sign in to the Play Store on the phone and
