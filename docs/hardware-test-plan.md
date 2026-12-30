@@ -57,9 +57,9 @@ for W2.
 ### Borrowed watches
 
 - **Installing:** an Apple Watch gets Halotap through TestFlight, with its owner as an internal
-  tester on the App Store Connect team, or as an external tester once the build has passed Beta
-  App Review. A Wear OS watch gets it from the Play internal testing track, or over `adb` with
-  developer options on.
+  tester on the App Store Connect team. Builds are never submitted for Beta App Review, so there
+  are no external testers. A Wear OS watch gets `halotap-wear-<version>.apk` from the latest
+  GitHub release, installed over `adb` with wireless debugging on.
 - **A breach is real.** It texts or calls real people, so use test contacts who expect it, or
   the owner's second number.
 - **Run what the watch is for**, from the table above, not the whole plan on someone else's
@@ -79,7 +79,8 @@ for W2.
   For most apps that is an inconvenience. For this one it means a watch that looks protected and
   cannot even launch, so do not rely on a free-provisioned build for a real walk, and re-run from
   Xcode to renew it.
-- **Run the Debug configuration.** The clock probe (A7) only exists there.
+- **Run the Debug configuration for A7.** The clock probe only exists there. TestFlight builds
+  are Release builds, and can run every other test.
 - **Write down:** model, watchOS version, cellular or not, Battery Health's maximum capacity,
   free or paid Apple ID.
 
@@ -108,8 +109,8 @@ because a simulator never suspends.
 4. Raise your wrist. Do not tap anything yet.
 
 **Write down:** whether the wrist was tapped, and at about what time after release; what was on
-screen when you raised it; whether a call was placed, and when; and what Settings, Last alert
-says. Then repeat with step 3 replaced by pressing the crown to leave the app before lowering
+screen when you raised it; whether a call was placed, and when; and what Settings, Security,
+Last alert says. Then repeat with step 3 replaced by pressing the crown to leave the app before lowering
 your wrist, which is the "app not on screen" case.
 
 ### A2. Does a Focus hold back the breach notification?
@@ -276,9 +277,8 @@ a reboot".
 ### A15. A hold through a walk
 
 A walk to a car can take ten minutes, and a simulator never dims, lowers a wrist or swings an
-arm. On a Series 12 a hold broke a minute or two in, walking and also standing with the wrist
-raised and still, and Settings, Last broken hold said "Screen dimmed" both times. A finger held
-still is not a new touch, so watchOS dims the screen, and it gives apps no way to keep it lit.
+arm. A finger held still is not a new touch, so watchOS dims the screen about 90 seconds into a
+hold, and it gives apps no way to keep it lit (see Results).
 
 **Changes:** README, "An interruption is not a release", and the hold handling in
 `StandbyView`.
@@ -390,15 +390,36 @@ mid-hold, which turns it off: **expect** the same countdown when it comes back.
 ### W9. Battery over a long hold
 
 The hold keeps the screen on (`FLAG_KEEP_SCREEN_ON`). Hold for 30 minutes. **Write down:**
-battery before and after, and whether the low-battery warning appears below 15%.
+battery before and after, and whether the low-battery warning appears at 15% or below.
 
 ### W10. Duress, felt rather than drawn
 
-The Wear app never vibrates, so expect nothing on either path. **Write down:** anything that
-differs.
+The Wear app taps the wrist during a hold and twice for a wrong PIN, but not for the right PIN
+or the duress code, so expect nothing on either path. **Write down:** anything that differs.
 
 ## Recording results
 
 Add a `## Results` section at the end of this file: the date, the device and OS version, the
 test id and what happened. Then change the claim the test names, in the same commit, so the
 README never says something a result has already contradicted.
+
+## Results
+
+### 2026-12-09: Apple Watch Series 12 and iPhone 13 Pro Max
+
+Apple Watch Series 12, 42 mm, GPS, on watchOS 27, paired with an iPhone 13 Pro Max on iOS
+27.2.1. Halotap from TestFlight.
+
+- **A13 step 1, watch app closed (0.4.7).** A webhook saved in the iPhone app reached the watch
+  when its app came to the foreground, about 9 seconds after the save, and the watch's
+  confirmation came back: the iPhone showed "On your Apple Watch." The case with the watch app
+  open, and steps 2 to 4, are not yet run.
+- **A8 step 1 (0.4.8 and 0.4.9).** A breach with the iPhone nearby and one contact showed
+  watchOS's own Call/Cancel prompt; the call is not placed until the wearer taps Call. After Call,
+  the watch handed the call to the iPhone, which dialed the contact, and it was ringing about two
+  seconds later. Steps 2 and 3 are not yet run.
+- **A15 (0.4.9).** Walking, and also standing with the wrist raised and still, a hold broke about
+  90 seconds in, and Settings, Last broken hold said "Screen dimmed" both times (step 1, without
+  the buzz, which 0.4.10 added). One press on the dimmed "Hold to resume" screen restarted the
+  taps (step 2). Lowering the wrist mid-hold, and two notifications arriving mid-hold, did not
+  break it (step 3).

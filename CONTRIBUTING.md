@@ -46,11 +46,13 @@ Worth knowing before they bite you too:
   default is still required on the Apple side, spelled out at the call site. This has silently
   split behavior between the two watches twice: the Apple Watch once ran three disarm attempts
   while Wear ran two. Read values from shared constants rather than retyping them.
-- **A canceled gesture is not a release.** If the system takes the screen, by a call or a wrist
-  dropping, the user has not let go. Treating that as a release starts a silent challenge
+- **A canceled gesture is not a release.** If the system takes the screen, by a call or the
+  screen dimming, the user has not let go. Treating that as a release starts a silent challenge
   that breaches ten seconds later and texts somebody's emergency contacts for nothing.
-- **Do not escalate from the UI.** Escalation goes through `EscalationWorker` so it survives
-  the app dying. Anything that sends from a composable will simply not happen when it matters.
+- **On Wear OS, do not escalate from the UI.** Escalation goes through `EscalationWorker` so it
+  survives the app dying. Anything that sends from a composable will simply not happen when it
+  matters. watchOS has no equivalent, so Apple Watch escalates from `StandbyView` and uses
+  `BreachScheduler` to ask watchOS to run the app again at the deadline.
 - **Never force-unwrap or subscript unguarded in a Swift test.** `thing!` and `array[1]`
   raise a fatal error, which kills the whole test runner, so one regression hides every
   test after it, and the output reads "Executed 1 test" with no hint why. Use
@@ -69,9 +71,9 @@ Worth knowing before they bite you too:
 
 ## The alarm path
 
-Changes to `StandbySession`, the escalation channels, `EscalationWorker` or `BreachAlarms`
-need tests, and ideally a note in the PR describing how you checked them on a real device.
-"It compiles" is not evidence that an alarm fires.
+Changes to `StandbySession`, the escalation channels, `EscalationWorker`, `BreachAlarms` or
+`BreachScheduler` need tests, and ideally a note in the PR describing how you checked them on a
+real device. "It compiles" is not evidence that an alarm fires.
 
 `StandbySession` performs no I/O and takes time as a parameter. Please keep it that way; it
 is why the state machine can be tested without waiting and without a device.

@@ -47,16 +47,19 @@ not surprises:
   watchOS tells apps nothing about a boot, so on Apple Watch the first launch after a restart
   only clears the hold and any open breach the previous boot left behind.
 - **The battery running out** has the same effect, and is far more likely than an attacker.
-  Halotap warns below 15% rather than refusing to arm: someone walking to their car at 8%
+  Halotap warns at 15% or below rather than refusing to arm: someone walking to their car at 8%
   needs it more than someone at 80%, and locking them out would be the worse failure.
 - **Force-stopping the app** from system settings cancels its alarms. That is Android
   behavior and cannot be overridden.
 - **An interrupted hold breaches after five minutes, not ten seconds.** A call, a dialog, the
-  side button or a palm over the screen takes the hold away without a release. Treating that as
-  a release would raise a false alarm behind every incoming call, so the hold stays on watch on
-  a five-minute deadline instead, handed to the system at once. Someone who covers the screen
-  therefore delays the alert by up to five minutes; in 0.2.0 to 0.4.2, an interrupted hold had no
-  deadline at all. On Apple Watch the deadline has the same limits as any other (see below).
+  side button or a palm over the screen takes the hold away without a release. So does the
+  screen dimming, which on Apple Watch happens about 90 seconds into any hold without a new
+  touch, and no watchOS API prevents it: a hold longer than that becomes an interrupted hold
+  unless the wearer presses again. Treating that as a release would raise a false alarm behind
+  every incoming call, so the hold stays on watch on a five-minute deadline instead, handed to
+  the system at once. Someone who covers the screen therefore delays the alert by up to five
+  minutes; in 0.2.0 to 0.4.2, an interrupted hold had no deadline at all. On Apple Watch the
+  deadline has the same limits as any other (see below).
 - **A hold the app stops watching breaches after five minutes.** If the app stops while the
   hold is unbroken, from a crash or the system ending it without warning, nothing on screen can
   report a release. So while the hold lasts, the app keeps a five-minute deadline with the
@@ -82,7 +85,7 @@ not surprises:
   non-exportable Android Keystore key, so reading it requires executing code as the app, and
   each value is bound to the preference key it is stored under so the ciphertexts cannot be
   swapped for one another. A key-derivation function would be stronger and is open work.
-- **The phone-to-watch sync has not been exercised on paired hardware.** The payload, the
+- **The Wear OS phone-to-watch sync has not been exercised on paired hardware.** The payload, the
   `DataMap` round trip and the watch applying it are covered by tests on a device, and delivery
   over the real Data Layer between paired emulators by `make wear-pair-check`, including to a
   closed watch app and after a disconnect; between a real phone and a real watch it is not yet
@@ -120,14 +123,16 @@ not surprises:
   tells nobody, the user included; Settings says so in red rather than letting it lapse
   silently, which before 0.3.0 it did. A Focus may also hold the notification back, which is
   unmeasured; see `docs/hardware-test-plan.md`.
-- **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at
-  all, so the built-in channel places a call to the first contact, and `openSystemURL`
-  reports nothing back, so even that is recorded as unconfirmed rather than sent. The
-  bring-your-own channel that reaches everybody is set in the iPhone app and sent to the watch
-  over WatchConnectivity; a user without the iPhone app, or who never sets it, has the single
-  call only, and the watch's settings say so. Wear OS texts every contact and runs the user's
-  own channel alongside it. The iPhone-to-watch delivery is proven between paired simulators,
-  not yet between real devices; see README.md.
+- **An Apple Watch breach reaches one contact, by dialing.** watchOS cannot send a text at all,
+  so the built-in channel places a call to the first contact, and `openSystemURL` reports
+  nothing back, so even that is recorded as unconfirmed rather than sent. watchOS also shows its
+  own Call/Cancel prompt before the call, which an app cannot skip, so a wearer who cannot tap
+  Call is not reached by it. The bring-your-own channel that reaches everybody is set in the
+  iPhone app and sent to the watch over WatchConnectivity; a user without the iPhone app, or who
+  never sets it, has the single call only, and the watch's settings say so. Wear OS texts every
+  contact and runs the user's own channel alongside it. The iPhone-to-watch delivery and the
+  watch's confirmation back have worked between a real iPhone and Apple Watch; a breach reaching
+  the channel has not yet been checked on real devices (`docs/hardware-test-plan.md`, A13).
 - **"Alert sent" means a channel took the alert, not that a contact received it.** A text counts
   as sent once the network accepts it, since Halotap requests no delivery report; Twilio's
   answer means the message was queued, and a webhook's 2xx means the endpoint accepted it.

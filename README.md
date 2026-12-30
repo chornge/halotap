@@ -17,8 +17,11 @@ time, it alerts your contacts.
        alt="Halotap side by side, captioned Wear OS (Android) on the left and watchOS (Apple) on the right: hold to arm, release, then enter the PIN before the countdown drains">
 </p>
 
-> **Status: pre-1.0.** Both watches work end to end: set a PIN on the watch itself, add
-> emergency contacts, and a breach alerts them. On Wear OS the alert survives the app being
+> **Status: pre-1.0.** Both watches work end to end on emulators and simulators: set a PIN on
+> the watch itself, add emergency contacts, and a breach alerts them. On real hardware, an Apple
+> Watch Series 12 paired with an iPhone has armed, held, breached and called a contact, and
+> received the iPhone's alert channel; a breach posting to a webhook has not been checked there
+> yet, and no Wear OS watch has been tested. On Wear OS the alert survives the app being
 > killed, because a system alarm hands the sending to a background worker. On Apple Watch a
 > breach is guaranteed to be **noticed** but not necessarily **sent**: watchOS has no equivalent
 > of `AlarmManager`, and that gap cannot be closed. See [Open decisions](#open-decisions) and
@@ -33,7 +36,8 @@ time, it alerts your contacts.
   a computer: turn on wireless debugging on the watch, then `adb pair`, `adb connect` and
   `adb install`.
 - **Apple Watch**: there is no public build. TestFlight builds go to internal testers only,
-  so build it from source; see [Building](#building).
+  so build it from source; see [Building](#building), and for a real watch, "Before the first
+  run" in [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
 ## How it behaves
 
@@ -61,8 +65,8 @@ If the watch dies while on watch, no alert is sent: nothing runs on a powered-of
 Wear OS, Halotap warns at 15% battery or below and, on the next boot, tells you it stopped
 watching rather than letting you assume it had you covered. Apple Watch does neither.
 
-An interruption is not a release. If the screen is taken, by an incoming call or a wrist
-dropping, the session stays armed rather than starting a challenge nobody can see. It is not a
+An interruption is not a release. If the screen is taken, by an incoming call or the screen
+dimming, the session stays armed rather than starting a challenge nobody can see. It is not a
 hold either: an interrupted hold stays on watch for five minutes, long enough for most calls,
 and the screen counts them down. Hold again to carry on, or let go and enter your PIN as usual;
 otherwise the alert goes out, so covering the screen cannot end a walk's protection. The
@@ -78,17 +82,17 @@ before then and it comes back on watch with that deadline; hold again to carry o
 
 On Apple Watch, the screen dims a minute or two into a hold, even with the wrist raised, because
 a finger held still is not a new touch and watchOS gives apps no way to keep the screen lit. A
-dimmed app is not active, so the hold becomes an interruption and the watch buzzes once. One
+dimmed app is not active, so the hold becomes an interruption, and the watch tries to buzz once;
+whether watchOS plays a haptic for an app that is no longer active is not yet confirmed. One
 press on the dimmed screen carries the hold on. Lowering the wrist and incoming notifications do
-not break a hold by themselves. Wear OS keeps the screen on while Halotap is open, so a hold
-there lasts the whole walk.
+not break a hold by themselves. Wear OS keeps the screen on while Halotap is open, so dimming
+does not break a hold there; that is not yet checked on a real watch.
 
 A dimmed screen shows the time the alert goes out instead of the countdown, because watchOS
-redraws a dimmed app only about once a minute. Settings shows the last broken
-hold: when it broke, what watchOS reported (the screen dimmed, Halotap was sent to the
-background, Halotap was paused with the screen lit, or Halotap restarted), and how long Halotap
-took to be active again. A hold that breaks with no call or notification to blame can be traced
-from there.
+redraws a dimmed app only about once a minute. Apple Watch Settings shows the last broken hold:
+when it broke, what watchOS reported (the screen dimmed, Halotap was sent to the background,
+Halotap was paused with the screen lit, or Halotap restarted), and how long Halotap took to be
+active again. A hold that breaks with no call or notification to blame can be traced from there.
 
 Disarming does not close the app. It could on Wear OS, but watchOS has no API for an app to
 terminate itself: `WKApplication` exposes no such call, and Apple's guidelines tell apps never
@@ -194,7 +198,7 @@ so a retry waits until the app runs again.
 | Platform | Built-in channel | Why |
 | --- | --- | --- |
 | Wear OS | SMS to every contact, no tap: from the watch's own radio, or through the phone | `SEND_SMS` under Play's *Physical safety/emergency alerts* exception |
-| Apple Watch | Calls the first contact | watchOS ships no `MessageUI`, so it **cannot** text at all |
+| Apple Watch | Calls the first contact, once the wearer taps Call on watchOS's own prompt | watchOS ships no `MessageUI`, so it **cannot** text at all, and it asks the wearer to confirm every call an app starts |
 
 Most Wear OS watches have no cellular radio, and an LTE one without an active line, or without
 the SMS permission, cannot text either. Such a watch hands the breach to its phone over the Data
@@ -212,8 +216,9 @@ contacts, or a watch that cannot text with a phone not allowed to.
 
 The Apple Watch asymmetry is not an oversight. `MFMessageComposeViewController` is iOS-only, and
 even there it needs a human to tap Send, which is useless at the moment someone cannot act.
-Dialing is the only alarm watchOS raises without a server, and it reaches one person, which is
-why configuring a bring-your-own channel matters much more on Apple Watch.
+Dialing is the only alarm watchOS raises without a server, and it has the same flaw: watchOS
+asks the wearer to tap Call first, and it reaches one person. That is why configuring a
+bring-your-own channel matters much more on Apple Watch.
 
 **Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
 credentials. Twilio texts every contact; a webhook receives the breach and the contact list, and
@@ -231,8 +236,9 @@ app asked to carry an emergency path.
 > so the watch confirms each channel back, and the iPhone shows "On your Apple Watch" once it
 > has. Without it (no iPhone, or never set up), an Apple Watch breach dials one person and that
 > is all, reported `Unconfirmed` because `openSystemURL` reports nothing back. On Wear OS the
-> phone companion sets it, and it reaches everyone alongside the SMS. Proven between paired
-> simulators (`make pair-check`); not yet on real paired hardware, see
+> phone companion sets it, and it reaches everyone alongside the SMS. The iPhone's channel
+> reaches the watch between paired simulators (`make pair-check`) and between a real iPhone and
+> Apple Watch; a breach posting to it has not yet been checked on real hardware. See
 > [Open decisions](#open-decisions).
 
 ### What the contacts are told
@@ -315,14 +321,17 @@ Several of these can only be settled on a real watch. Those questions are collec
 and the claim each answer would change, in
 [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
-- **Neither sync transport has been exercised on paired hardware.** Both have been, between
-  paired emulators and simulators. `make wear-pair-check` sends settings from a phone emulator
-  over the real Data Layer to a Wear emulator whose app is closed, then sends again while the
-  watch is unreachable and confirms the change arrives once it is back. `make pair-check` sends
-  the iPhone's channel to a paired watch simulator, where it is applied and survives a relaunch.
-  Delivery between a real phone and a real watch is the link still unproven on either platform.
-  On Wear OS a watch with its own internet connection also gets the settings through Google's
-  cloud relay when it is away from the phone, so only airplane mode makes it truly unreachable.
+- **The Wear OS sync has not been exercised on paired hardware. The Apple one has.** A webhook
+  saved in the iPhone app reached a real Apple Watch whose app was closed, as soon as the app
+  opened, and the watch's confirmation came back to the iPhone (hardware test plan, A13). Both
+  have been exercised between paired emulators and simulators. `make wear-pair-check` sends
+  settings from a phone emulator over the real Data Layer to a Wear emulator whose app is
+  closed, then sends again while the watch is unreachable and confirms the change arrives once
+  it is back. `make pair-check` sends the iPhone's channel to a paired watch simulator, where it
+  is applied and survives a relaunch. Delivery between a real Android phone and a real Wear OS
+  watch is still unproven. On Wear OS a watch with its own internet connection also gets the
+  settings through Google's cloud relay when it is away from the phone, so only airplane mode
+  makes it truly unreachable.
 
   The emulator pair takes one setup: `make wear-avd` and `make android-avd`, boot both with
   `make wear-emulator` and `make android-emulator`, sign in to the Play Store on the phone and
@@ -425,17 +434,18 @@ and the claim each answer would change, in
   that is the same delivery problem as sending the alert in the first place.
 - **Both watches tap the wrist during a hold; only Apple Watch buzzes at the deadline.** Each
   taps every two seconds while a hold is armed and the finger is down, so the wearer can tell
-  without looking that a touch armed it, and taps twice for a wrong PIN. The right PIN and the
-  duress code get no tap, so they still look the same. Wear OS vibrates for nothing else, so a
-  breach there is silent and only visible. Apple Watch also taps the wrist whenever the deadline
-  arrives, foreground or background, because watchOS treats a scheduled extended runtime session
-  that played no alarm as a misbehaving app and offers to disable the app's background tasks,
-  which would take the durability with it. So that haptic is a platform requirement rather than
-  a product decision, and copying it to Wear OS for symmetry would be copying someone else's
-  workaround. **If a Wear breach haptic is ever added, a duress breach must stay silent.** A buzz
-  is as observable as a pixel: if duress taps the wrist and an ordinary disarm does not, an
-  onlooker who sees it twice has learned the tell. The duress UI test compares rendered trees and
-  cannot see this.
+  without looking that a touch armed it, and taps twice for a wrong PIN. Apple Watch also tries
+  to buzz once when watchOS breaks a hold, which is not yet confirmed to play. The right PIN and
+  the duress code get no tap, so they still look the same. Wear OS vibrates for nothing else, so
+  a breach there is silent and only visible. Apple Watch also taps the wrist whenever the
+  deadline arrives, foreground or background, because watchOS treats a scheduled extended
+  runtime session that played no alarm as a misbehaving app and offers to disable the app's
+  background tasks, which would take the durability with it. So that haptic is a platform
+  requirement rather than a product decision, and copying it to Wear OS for symmetry would be
+  copying someone else's workaround. **If a Wear breach haptic is ever added, a duress breach
+  must stay silent.** A buzz is as observable as a pixel: if duress taps the wrist and an
+  ordinary disarm does not, an onlooker who sees it twice has learned the tell. The duress UI
+  test compares rendered trees and cannot see this.
 - **The alert screen does not survive a force-quit.** Killing the app returns it to standby
   with the red screen gone, and no in-app gate can prevent that. The *delay* is not
   skippable with it: the wrong-code count and its doubling wait are persisted, so relaunching
