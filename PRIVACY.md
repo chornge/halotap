@@ -70,7 +70,7 @@ not request location permission at all.
 | Wear OS watch | `INTERNET` | To reach an alert channel you set |
 | Wear OS watch | `SCHEDULE_EXACT_ALARM` | So the breach alarm is exact where the system grants it. Never requested: without it, an alarm due within ten seconds is not delayed anyway. |
 | Wear OS watch | `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS` | To tell you after a restart that it stopped watching |
-| Wear OS watch | `WAKE_LOCK`, `VIBRATE` | To keep the watch awake while it sends an alert. `VIBRATE` is declared, but the app never vibrates. |
+| Wear OS watch | `WAKE_LOCK`, `VIBRATE` | To keep the watch awake while it sends an alert, and to tap the wrist every two seconds during a hold and twice for a wrong PIN. |
 | Android phone | `SEND_SMS` | To text your contacts for a watch that cannot text itself. Asked for only when you allow texting. |
 | Apple Watch | Contacts | To list your contacts so you can choose who to alert |
 | Apple Watch | Notifications | To tell you a breach deadline passed while Halotap was closed |

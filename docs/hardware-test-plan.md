@@ -393,8 +393,8 @@ battery before and after, and whether the low-battery warning appears below 15%.
 
 ### W10. Duress, felt rather than drawn
 
-The Wear app never vibrates, so expect nothing on either path. **Write down:** anything that
-differs.
+The Wear app taps the wrist during a hold and twice for a wrong PIN, but not for the right PIN
+or the duress code, so expect nothing on either path. **Write down:** anything that differs.
 
 ## Recording results
 
