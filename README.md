@@ -216,8 +216,9 @@ contacts, or a watch that cannot text with a phone not allowed to.
 
 The Apple Watch asymmetry is not an oversight. `MFMessageComposeViewController` is iOS-only, and
 even there it needs a human to tap Send, which is useless at the moment someone cannot act.
-Dialing is the only alarm watchOS raises without a server, and it reaches one person, which is
-why configuring a bring-your-own channel matters much more on Apple Watch.
+Dialing is the only alarm watchOS raises without a server, and it has the same flaw: watchOS
+asks the wearer to tap Call first, and it reaches one person. That is why configuring a
+bring-your-own channel matters much more on Apple Watch.
 
 **Bring your own** (`HttpEscalationChannel`) takes either an HTTPS webhook or Twilio
 credentials. Twilio texts every contact; a webhook receives the breach and the contact list, and
