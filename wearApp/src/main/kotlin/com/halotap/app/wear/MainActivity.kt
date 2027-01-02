@@ -18,7 +18,6 @@ import com.halotap.app.settings.AndroidArmedMarkerStore
 import com.halotap.app.settings.AndroidStandDownPenaltyStore
 import com.halotap.app.settings.ArmedMarkerStore
 import com.halotap.app.settings.KeystoreSettingsStore
-import com.halotap.app.settings.SettingsStore
 import com.halotap.app.settings.StandDownPenaltyStore
 import com.halotap.app.wear.alarm.BreachCoordinator
 import com.halotap.app.wear.alarm.RelayResults
@@ -44,7 +43,7 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.RequestMultiplePermissions(),
         ) { /* best effort */ }
 
-    private lateinit var store: SettingsStore
+    private lateinit var store: KeystoreSettingsStore
     private lateinit var armedMarkers: ArmedMarkerStore
     private lateinit var standDownPenalties: StandDownPenaltyStore
     private lateinit var breaches: BreachCoordinator
@@ -64,7 +63,7 @@ class MainActivity : ComponentActivity() {
         requestPermissions.launch(permissionsNeeded())
 
         setContent {
-            var settings by remember { mutableStateOf(store.load()) }
+            var settings by rememberStoredSettings(store)
 
             LaunchedEffect(Unit) {
                 if (SettingsCatchUp(applicationContext).refresh(store)) settings = store.load()

@@ -19,6 +19,13 @@ refuses a tag that disagrees with the catalog.
   leave the watch, since a breach sends them to the alert channel; it says the iPhone app never
   receives them
 
+### Fixed
+
+- **The Wear OS watch shows settings from the phone as they arrive.** Contacts, the alert message
+  and the alert channel set on the phone were saved on the watch, but its screens kept showing the
+  old ones until Halotap was started again, and swiping it away does not do that. The watch now
+  redraws whenever its stored settings change.
+
 ## [0.4.10] - 2026-12-09
 
 Apple Watch buzzes once when watchOS dims the screen and breaks a hold, so the wearer knows to
