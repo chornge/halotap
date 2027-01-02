@@ -15,6 +15,10 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 
 /**
  * Settings held in SharedPreferences, every value encrypted with platform crypto under a
@@ -33,6 +37,12 @@ class KeystoreSettingsStore(
 
     private val preferences: SharedPreferences =
         context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
+
+    val changes: Flow<Unit> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(Unit) }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate()
 
     override fun load(): HalotapSettings {
         val reader = Reader()

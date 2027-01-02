@@ -14,6 +14,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 
 class KeystoreSettingsStoreTest {
 
@@ -95,6 +101,16 @@ class KeystoreSettingsStoreTest {
         val loaded = store().load().contacts
         assertEquals(listOf("Ada", "Grace"), loaded.map { it.name })
         assertEquals("+15550002", loaded[1].phoneNumber)
+    }
+
+    @Test
+    fun aSaveThroughAnotherInstanceIsReported() = runBlocking {
+        val change = async(start = CoroutineStart.UNDISPATCHED) { store().changes.first() }
+        yield()
+
+        store().saveAlertMessage("Call me")
+
+        withTimeout(5_000) { change.await() }
     }
 
     @Test
