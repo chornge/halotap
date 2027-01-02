@@ -85,12 +85,13 @@ not surprises:
   non-exportable Android Keystore key, so reading it requires executing code as the app, and
   each value is bound to the preference key it is stored under so the ciphertexts cannot be
   swapped for one another. A key-derivation function would be stronger and is open work.
-- **The Wear OS phone-to-watch sync has not been exercised on paired hardware.** The payload, the
-  `DataMap` round trip and the watch applying it are covered by tests on a device, and delivery
-  over the real Data Layer between paired emulators by `make wear-pair-check`, including to a
-  closed watch app and after a disconnect; between a real phone and a real watch it is not yet
-  tested; see `docs/hardware-test-plan.md`, W5. A watch that never
-  receives its contacts has nobody to alert, and says so on its own settings screen.
+- **A Wear OS watch gets its contacts only from the phone.** The payload, the `DataMap` round
+  trip and the watch applying it are covered by tests on a device, and delivery over the real
+  Data Layer between paired emulators by `make wear-pair-check`, including to a closed watch app
+  and after a disconnect. Between a Galaxy S20+ and a Pixel Watch 5, contacts and the alert
+  message arrived within a second, and after a disconnect once the watch reconnected; see
+  `docs/hardware-test-plan.md`, W5. A watch that never receives its contacts has nobody to
+  alert, and says so on its own settings screen.
 - **Clearing the alert screen is cosmetic, and a force-quit does it for free.** Standing down
   needs the disarm PIN, not the duress code, and wrong codes buy a doubling delay, up
   to a minute. The delay is persisted, so killing the app does not hand back a fresh set of
