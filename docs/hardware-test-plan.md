@@ -359,15 +359,16 @@ seconds after it reconnects. This checks the same over a real Bluetooth link.
 
 A watch with its own Wi-Fi or LTE still gets Data Layer items through Google's cloud relay when
 it is away from the phone, which the emulators showed: with only their direct link cut, the
-change arrived anyway. So step 2 needs airplane mode, and a delivery while the watch is merely
-out of Bluetooth range is expected, not a failure.
+change arrived anyway. Airplane mode on a Pixel Watch leaves Bluetooth to the phone on, so step
+2 needs airplane mode on the watch and Bluetooth off on the phone, and a delivery while the watch
+is merely out of Bluetooth range is expected, not a failure.
 
 **Changes:** README and SECURITY.md, "has not been exercised on paired hardware".
 
 1. On the phone, add contacts, write a message and set an endpoint. Confirm each arrives in the
    watch's settings.
-2. Put the watch in airplane mode, change all three on the phone, then reconnect.
-   **Write down:** whether and when the changes arrived.
+2. Put the watch in airplane mode and turn off the phone's Bluetooth, change all three on the
+   phone, then reconnect. **Write down:** whether and when the changes arrived.
 
 ### W6. Doze and battery saver
 
@@ -423,3 +424,35 @@ Apple Watch Series 12, 42 mm, GPS, on watchOS 27, paired with an iPhone 13 Pro M
   the buzz, which 0.4.10 added). One press on the dimmed "Hold to resume" screen restarted the
   taps (step 2). Lowering the wrist mid-hold, and two notifications arriving mid-hold, did not
   break it (step 3).
+
+### 2027-01-02: Pixel Watch 5 and Galaxy S20+
+
+Pixel Watch 5, 41 mm, LTE with no line active, on Wear OS 7 (Android 17, API 37), paired with a
+Galaxy S20+ (SM-G986U) on Android 13. Halotap 0.4.10 from the GitHub release APKs. The phone's
+SIM had no service, so no text could go out. Release times come from the watch's touch events
+read over `adb`, and breach times from the phone logging the handoff, less the 0.8 seconds the
+handoff took.
+
+- **W1 (0.4.10).** A fresh install was not granted `SCHEDULE_EXACT_ALARM`. With the screen
+  covered after release, the breach alarm fired about 10.0 and 10.1 seconds after release in two
+  runs.
+- **W3 step 4, when the phone cannot text (0.4.10).** The watch handed the breach to the phone,
+  the phone reported the failure back within a second, and the alert screen said "Could not
+  reach contacts". Steps 2 and 3, and step 4 with a text that goes out, are not yet run.
+- **W4 step 1 (0.4.10).** Both permission prompts appeared together at first launch. Step 2 is
+  not yet run.
+- **W5 (0.4.10).** Step 1: each change to the contacts and the alert message reached the watch
+  within a second. No endpoint was set. Step 2: with the watch in airplane mode and the phone's
+  Bluetooth off, nothing arrived, and three message changes made meanwhile arrived as one, about
+  7 seconds after the watch left airplane mode. Airplane mode alone did not cut the watch off.
+  The watch saved every change, but its screens kept showing the old settings until Halotap
+  restarted, which 0.4.11 fixes.
+- **W6 (0.4.10).** The second W1 run had the Pixel Watch's Battery Saver on. That Battery Saver
+  is a Wear OS mode: Android's own low-power mode stayed off, and `cmd power set-mode 1` did not
+  turn it on, so a breach under Android's low-power mode is not yet measured.
+- **W7 (0.4.10).** With Halotap already running, the hold screen opened 0.3 seconds after the
+  tile was tapped, 2.8 seconds after the first swipe on the watch face. The first touch arms.
+- **W10 (0.4.10).** The watch tapped the wrist during the hold and twice for a wrong PIN, and
+  not for the right PIN or the duress code. The duress code sent a breach while the screen
+  showed a normal disarm.
+- **Not yet run:** W2 (no line on the watch), W8 (needs an incoming call) and W9.

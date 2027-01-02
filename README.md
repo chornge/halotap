@@ -21,11 +21,13 @@ time, it alerts your contacts.
 > the watch itself, add emergency contacts, and a breach alerts them. On real hardware, an Apple
 > Watch Series 12 paired with an iPhone has armed, held, breached and called a contact, and
 > received the iPhone's alert channel; a breach posting to a webhook has not been checked there
-> yet, and no Wear OS watch has been tested. On Wear OS the alert survives the app being
-> killed, because a system alarm hands the sending to a background worker. On Apple Watch a
-> breach is guaranteed to be **noticed** but not necessarily **sent**: watchOS has no equivalent
-> of `AlarmManager`, and that gap cannot be closed. See [Open decisions](#open-decisions) and
-> [SECURITY.md](SECURITY.md).
+> yet. A Pixel Watch 5 paired with an Android phone has armed, held and breached on time, handed
+> the breach to the phone, and received contacts and the alert message from it; a text actually
+> sent, by the phone or by the watch's own line, has not been checked there yet. On Wear OS the
+> alert survives the app being killed, because a system alarm hands the sending to a background
+> worker. On Apple Watch a breach is guaranteed to be **noticed** but not necessarily **sent**:
+> watchOS has no equivalent of `AlarmManager`, and that gap cannot be closed. See
+> [Open decisions](#open-decisions) and [SECURITY.md](SECURITY.md).
 
 ## Try it
 
@@ -321,17 +323,19 @@ Several of these can only be settled on a real watch. Those questions are collec
 and the claim each answer would change, in
 [docs/hardware-test-plan.md](docs/hardware-test-plan.md).
 
-- **The Wear OS sync has not been exercised on paired hardware. The Apple one has.** A webhook
-  saved in the iPhone app reached a real Apple Watch whose app was closed, as soon as the app
-  opened, and the watch's confirmation came back to the iPhone (hardware test plan, A13). Both
-  have been exercised between paired emulators and simulators. `make wear-pair-check` sends
+- **Both syncs have been exercised on paired hardware.** A webhook saved in the iPhone app
+  reached a real Apple Watch whose app was closed, as soon as the app opened, and the watch's
+  confirmation came back to the iPhone (hardware test plan, A13). Contacts and an alert message
+  set on an Android phone reached a Pixel Watch 5 within a second, and a change made while the
+  watch was unreachable arrived about 7 seconds after it reconnected (W5). Both have also been
+  exercised between paired emulators and simulators. `make wear-pair-check` sends
   settings from a phone emulator over the real Data Layer to a Wear emulator whose app is
   closed, then sends again while the watch is unreachable and confirms the change arrives once
   it is back. `make pair-check` sends the iPhone's channel to a paired watch simulator, where it
-  is applied and survives a relaunch. Delivery between a real Android phone and a real Wear OS
-  watch is still unproven. On Wear OS a watch with its own internet connection also gets the
-  settings through Google's cloud relay when it is away from the phone, so only airplane mode
-  makes it truly unreachable.
+  is applied and survives a relaunch. On Wear OS a watch with its own internet connection also
+  gets the settings through Google's cloud relay when it is away from the phone, and airplane
+  mode on the watch leaves Bluetooth to the phone on, so a watch is truly unreachable only in
+  airplane mode with the phone's Bluetooth off.
 
   The emulator pair takes one setup: `make wear-avd` and `make android-avd`, boot both with
   `make wear-emulator` and `make android-emulator`, sign in to the Play Store on the phone and
