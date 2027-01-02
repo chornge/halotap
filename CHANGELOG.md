@@ -15,9 +15,13 @@ refuses a tag that disagrees with the catalog.
 
 The Wear OS watch shows contacts, the alert message and the alert channel from the phone as soon
 as they arrive, instead of after Halotap restarts. The iPhone app says what an Apple Watch breach
-can do with and without an alert channel.
+can do with and without an alert channel. Halotap uses kmpeer 1.0.0.
 
 ### Changed
+
+- **kmpeer 1.0.0.** The first stable release has the same API as 0.1.3, so Halotap's code does
+  not change. Both syncs it carries were exercised on a paired iPhone and Apple Watch and on a
+  paired Android phone and Wear OS watch before the release.
 
 - **The iPhone app says what a breach can do.** Without a channel, an Apple Watch breach can only
   call one contact, and watchOS asks the wearer to tap Call first. With one, the alert also goes
